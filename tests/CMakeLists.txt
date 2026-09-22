@@ -1,0 +1,28 @@
+include(FetchContent)
+FetchContent_Declare(
+    Catch2
+    GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+    GIT_TAG v3.7.1
+)
+FetchContent_MakeAvailable(Catch2)
+
+add_executable(rc_tests
+    input/KeyDispatcherTest.cpp
+    filesystem/DirectoryListingTest.cpp
+    operations/CopyJobTest.cpp
+    settings/AppSettingsTest.cpp
+)
+target_include_directories(rc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_link_libraries(rc_tests PRIVATE
+    rc_core
+    rc_filesystem
+    rc_input
+    rc_operations
+    rc_settings
+    Qt6::Core
+    Catch2::Catch2WithMain
+)
+
+include(CTest)
+include(Catch)
+catch_discover_tests(rc_tests)

@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <QMetaType>
+#include <QString>
+#include <QVector>
+
+namespace rc::operations {
+
+struct CopyProgress {
+    qint64 totalFiles = 0;
+    qint64 filesCopied = 0;
+    qint64 totalBytes = 0;
+    qint64 bytesCopied = 0;
+    QString currentFile;
+
+    /// Progress within the file(s) presently being copied (chunked read/write), for a
+    /// "current file" bar alongside the overall one -- matches Norton Commander's
+    /// classic dual-bar copy dialog. With parallel workers, several files are "current"
+    /// at once; this is the sum across in-flight files, which degrades gracefully to a
+    /// single accurate bar when maxDegreeOfParallelism is 1.
+    qint64 currentFileBytesCopied = 0;
+    qint64 currentFileTotalBytes = 0;
+};
+
+struct CopyError {
+    QString path;
+    QString message;
+};
+
+struct CopyResult {
+    qint64 totalFiles = 0;
+    qint64 filesCopied = 0;
+    qint64 totalBytes = 0;
+    qint64 bytesCopied = 0;
+    bool wasCancelled = false;
+    QVector<CopyError> errors;
+};
+
+} // namespace rc::operations
+
+Q_DECLARE_METATYPE(rc::operations::CopyProgress)
+Q_DECLARE_METATYPE(rc::operations::CopyError)
+Q_DECLARE_METATYPE(rc::operations::CopyResult)

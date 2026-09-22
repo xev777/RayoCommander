@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "operations/CopyJob.h"
+#include "filesystem/PathUtils.h"
+
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QMetaObject>
+#include <QRunnable>
+#include <QStack>
+
+namespace rc::operations {
+
+namespace {
+
+/// Copies exactly one file on a QThreadPool worker thread, then marshals the result
+/// back onto CopyJob's own thread via a queued invokeMethod -- workers never touch
+/// CopyJob's state directly. Copies in chunks (not QFile::copy()'s single atomic call)
+/// so large files move the "current file" progress bar smoothly instead of jumping
+/// straight from 0% to 100%.
+class CopyFileRunnable : public QRunnable {
+public:
+    CopyFileRunnable(CopyJob* job, QString source, QString dest, qint64 sizeBytes,
+                      std::shared_ptr<std::atomic<bool>> cancelled,
+                      std::shared_ptr<std::atomic<qint64>> inFlightTotalBytes,
+                      std::shared_ptr<std::atomic<qint64>> inFlightBytesCopied)
+        : m_job(job)
+        , m_source(std::move(source))
+        , m_dest(std::move(dest))
+        , m_sizeBytes(sizeBytes)
+        , m_cancelled(std::move(cancelled))
+        , m_inFlightTotalBytes(std::move(inFlightTotalBytes))
+        , m_inFlightBytesCopied(std::move(inFlightBytesCopied)) {
+        setAutoDelete(true);
+    }
+
+    void run() override {
+        if (m_cancelled->load(std::memory_order_relaxed)) {
+            report(0, false, QStringLiteral("Cancelado"));
+            return;
+        }
+
+        if (QFile::exists(m_dest)) {
+            // v1's only conflict policy: skip. Counted as "completed", not an error.
+            report(0, true, QString());
+            return;
+        }
+
+        QDir().mkpath(QFileInfo(m_dest).absolutePath());
+        copyChunked();
+    }
+
+private:
+    static constexpr qint64 kChunkSize = 1024 * 1024; // 1 MiB
+
+    void copyChunked() {
+        QFile source(m_source);
+        QFile dest(m_dest);
+        if (!source.open(QIODevice::ReadOnly)) {
+            report(0, false, QStringLiteral("No se pudo abrir el archivo de origen"));
+            return;
+        }
+        if (!dest.open(QIODevice::WriteOnly)) {
+            report(0, false, QStringLiteral("No se pudo crear el archivo de destino"));
+            return;
+        }
+
+        m_inFlightTotalBytes->fetch_add(m_sizeBytes, std::memory_order_relaxed);
+        qint64 written = 0;
+        QElapsedTimer chunkReportTimer;
+        chunkReportTimer.start();
+
+        while (!source.atEnd()) {
+            if (m_cancelled->load(std::memory_order_relaxed)) {
+                dest.close();
+                dest.remove(); // don't leave a truncated partial file behind
+                m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
+                m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
+                report(0, false, QStringLiteral("Cancelado"));
+                return;
+            }
+
+            const QByteArray chunk = source.read(kChunkSize);
+            if (chunk.isEmpty() && source.error() != QFile::NoError) {
+                m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
+                m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
+                report(0, false, QStringLiteral("Error al leer el archivo de origen"));
+                return;
+            }
+            if (dest.write(chunk) != chunk.size()) {
+                m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
+                m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
+                report(0, false, QStringLiteral("Error al escribir el archivo de destino"));
+                return;
+            }
+
+            written += chunk.size();
+            m_inFlightBytesCopied->fetch_add(chunk.size(), std::memory_order_relaxed);
+
+            if (chunkReportTimer.elapsed() >= 100) {
+                chunkReportTimer.restart();
+                QMetaObject::invokeMethod(
+                    m_job, [job = m_job]() { job->handleChunkProgress(); }, Qt::QueuedConnection);
+            }
+        }
+
+        m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
+        m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
+        report(m_sizeBytes, true, QString());
+    }
+
+    void report(qint64 bytes, bool ok, const QString& message) {
+        CopyJob* job = m_job;
+        QString source = m_source;
+        QMetaObject::invokeMethod(
+            job,
+            [job, bytes, ok, source, message]() { job->handleFileCompleted(bytes, ok, source, message); },
+            Qt::QueuedConnection);
+    }
+
+    CopyJob* m_job;
+    QString m_source;
+    QString m_dest;
+    qint64 m_sizeBytes;
+    std::shared_ptr<std::atomic<bool>> m_cancelled;
+    std::shared_ptr<std::atomic<qint64>> m_inFlightTotalBytes;
+    std::shared_ptr<std::atomic<qint64>> m_inFlightBytesCopied;
+};
+
+} // namespace
+
+CopyJob::CopyJob(QVector<QString> sourcePaths, QString destinationDir, CopyOptions options, QObject* parent)
+    : QObject(parent)
+    , m_sourcePaths(std::move(sourcePaths))
+    , m_destinationDir(std::move(destinationDir))
+    , m_options(options)
+    , m_cancelled(std::make_shared<std::atomic<bool>>(false)) {
+    m_pool.setMaxThreadCount(m_options.maxDegreeOfParallelism);
+}
+
+void CopyJob::cancel() {
+    m_cancelled->store(true, std::memory_order_relaxed);
+}
+
+void CopyJob::enumerate() {
+    QDir().mkpath(m_destinationDir);
+
+    for (const QString& rawPath : m_sourcePaths) {
+        const QFileInfo info(rawPath);
+        const QString sourcePath = info.absoluteFilePath();
+
+        if (info.isDir() && !filesystem::isSymlinkOrJunction(sourcePath)) {
+            const QString topName = info.fileName();
+
+            // Depth-first walk; never descend into a symlink/junction (matches
+            // filesystem::DirectoryListing's traversal policy -- avoids infinite loops
+            // and copying outside the tree the user actually selected).
+            QStack<QPair<QString, QString>> pending; // (absoluteDir, relativeDir)
+            pending.push({ sourcePath, topName });
+
+            while (!pending.isEmpty()) {
+                const auto [absDir, relDir] = pending.pop();
+                QDir dir(absDir);
+                const auto entries = dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+                for (const QFileInfo& entry : entries) {
+                    const QString relPath = relDir + QLatin1Char('/') + entry.fileName();
+                    if (entry.isDir()) {
+                        if (!filesystem::isSymlinkOrJunction(entry.absoluteFilePath()))
+                            pending.push({ entry.absoluteFilePath(), relPath });
+                    } else {
+                        m_files.push_back({ entry.absoluteFilePath(),
+                                             QDir(m_destinationDir).filePath(relPath),
+                                             entry.size() });
+                        m_totalBytes += entry.size();
+                    }
+                }
+            }
+        } else if (info.isFile()) {
+            m_files.push_back({ sourcePath, QDir(m_destinationDir).filePath(info.fileName()), info.size() });
+            m_totalBytes += info.size();
+        }
+        // Anything else (vanished/inaccessible path) is silently skipped, same as
+        // RayoCopy.Core's behaviour: nothing meaningful to report per-item here.
+    }
+}
+
+void CopyJob::start() {
+    enumerate();
+    m_progressTimer.start();
+
+    if (m_files.isEmpty()) {
+        finalize();
+        return;
+    }
+
+    for (const FileEntry& file : m_files) {
+        auto* runnable = new CopyFileRunnable(this, file.sourcePath, file.destPath, file.sizeBytes, m_cancelled,
+                                               m_inFlightTotalBytes, m_inFlightBytesCopied);
+        m_pool.start(runnable);
+    }
+}
+
+void CopyJob::handleFileCompleted(qint64 bytesCopied, bool ok, const QString& path, const QString& message) {
+    m_lastCompletedFile = path; // only ever touched here, which always runs on this object's own thread
+    if (ok) {
+        m_filesCopied.fetch_add(1, std::memory_order_relaxed);
+        m_bytesCopied.fetch_add(bytesCopied, std::memory_order_relaxed);
+    } else {
+        QMutexLocker locker(&m_errorsMutex);
+        m_errors.push_back({ path, message });
+        locker.unlock();
+        emit fileFailed({ path, message });
+    }
+
+    const qint64 completed = m_filesCompleted.fetch_add(1, std::memory_order_relaxed) + 1;
+    emitProgress(completed == m_files.size());
+
+    if (completed == m_files.size())
+        finalize();
+}
+
+void CopyJob::handleChunkProgress() {
+    emitProgress(false);
+}
+
+void CopyJob::emitProgress(bool force) {
+    if (!force && m_progressTimer.elapsed() < 100)
+        return;
+    m_progressTimer.restart();
+
+    CopyProgress progress;
+    progress.totalFiles = m_files.size();
+    progress.filesCopied = m_filesCompleted.load(std::memory_order_relaxed);
+    progress.totalBytes = m_totalBytes;
+    progress.bytesCopied = m_bytesCopied.load(std::memory_order_relaxed);
+    progress.currentFileTotalBytes = m_inFlightTotalBytes->load(std::memory_order_relaxed);
+    progress.currentFileBytesCopied = m_inFlightBytesCopied->load(std::memory_order_relaxed);
+    progress.currentFile = m_lastCompletedFile;
+    emit progressChanged(progress);
+}
+
+void CopyJob::finalize() {
+    CopyResult result;
+    result.totalFiles = m_files.size();
+    result.filesCopied = m_filesCopied.load(std::memory_order_relaxed);
+    result.totalBytes = m_totalBytes;
+    result.bytesCopied = m_bytesCopied.load(std::memory_order_relaxed);
+    result.wasCancelled = m_cancelled->load(std::memory_order_relaxed);
+
+    QMutexLocker locker(&m_errorsMutex);
+    result.errors = m_errors;
+    locker.unlock();
+
+    emit finished(result);
+}
+
+} // namespace rc::operations

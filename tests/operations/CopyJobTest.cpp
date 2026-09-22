@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "operations/CopyJob.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QTimer>
+
+#include <catch2/catch_test_macros.hpp>
+
+using namespace rc::operations;
+
+namespace {
+
+/// CopyJob reports completion via queued connections, so the test needs a running Qt
+/// event loop. QCoreApplication is fine here (no widgets needed) and is safe to
+/// construct/destroy per test case as long as only one exists at a time.
+struct QtEventLoopFixture {
+    int argc = 1;
+    char argv0[8] = "rc_test";
+    char* argv[1] = { argv0 };
+    QCoreApplication app{ argc, argv };
+};
+
+void runUntilFinished(CopyJob& job, CopyResult& outResult) {
+    QEventLoop loop;
+    QObject::connect(&job, &CopyJob::finished, &loop, [&](const CopyResult& result) {
+        outResult = result;
+        loop.quit();
+    });
+
+    QTimer safetyTimeout;
+    safetyTimeout.setSingleShot(true);
+    QObject::connect(&safetyTimeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    safetyTimeout.start(10000);
+
+    job.start();
+    loop.exec();
+}
+
+QByteArray readAll(const QString& path) {
+    QFile f(path);
+    f.open(QIODevice::ReadOnly);
+    return f.readAll();
+}
+
+} // namespace
+
+TEST_CASE("Copies files and directories, skips an existing conflict", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+    QDir dest(destDir.path());
+
+    REQUIRE(source.mkdir("subdir"));
+    {
+        QFile f(source.filePath("loose.txt"));
+        f.open(QIODevice::WriteOnly);
+        f.write("loose-content");
+    }
+    {
+        QFile f(source.filePath("subdir/nested.txt"));
+        f.open(QIODevice::WriteOnly);
+        f.write("nested-content");
+    }
+
+    // Pre-existing collision: this exact destination file already exists, so the v1
+    // "skip" policy must leave it untouched rather than overwrite it.
+    {
+        QFile f(dest.filePath("loose.txt"));
+        f.open(QIODevice::WriteOnly);
+        f.write("do-not-overwrite-me");
+    }
+
+    QVector<QString> sources = { source.filePath("loose.txt"), source.filePath("subdir") };
+    CopyJob job(sources, destDir.path(), CopyOptions{});
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE_FALSE(result.wasCancelled);
+    REQUIRE(result.totalFiles == 2);
+    REQUIRE(result.errors.isEmpty());
+
+    // The collision was skipped, not overwritten.
+    REQUIRE(readAll(dest.filePath("loose.txt")) == "do-not-overwrite-me");
+    // The non-conflicting nested file copied byte-for-byte.
+    REQUIRE(readAll(dest.filePath("subdir/nested.txt")) == "nested-content");
+}
+
+TEST_CASE("Cancelling mid-copy stops before every file completes", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+
+    QVector<QString> sources;
+    for (int i = 0; i < 50; ++i) {
+        const QString name = QStringLiteral("file_%1.txt").arg(i);
+        QFile f(source.filePath(name));
+        f.open(QIODevice::WriteOnly);
+        f.write(QByteArray(1024, 'x')); // large enough that cancel can plausibly beat completion
+        sources.push_back(source.filePath(name));
+    }
+
+    CopyOptions options;
+    options.maxDegreeOfParallelism = 1; // force serial execution so cancel reliably wins the race
+    CopyJob job(sources, destDir.path(), options);
+    job.cancel(); // cancel before start(): every file must observe the flag and no-op
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE(result.wasCancelled);
+    REQUIRE(result.filesCopied < result.totalFiles);
+}

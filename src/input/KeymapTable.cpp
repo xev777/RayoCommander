@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "input/KeymapTable.h"
+
+namespace rc::input {
+
+using core::CommandId;
+
+const QVector<KeyBinding>& defaultBindings() {
+    static const QVector<KeyBinding> table = {
+        // Spec keyboard matrix (section 6), vertical-slice subset.
+        { QKeySequence(Qt::Key_F2), CommandId::UserMenu },
+        { QKeySequence(Qt::Key_F5), CommandId::CopySelected },
+        { QKeySequence(Qt::Key_F9), CommandId::ToggleAppMenu },
+        { QKeySequence(Qt::Key_F10), CommandId::Quit },
+        { QKeySequence(Qt::Key_Tab), CommandId::SwitchPanel },
+        { QKeySequence(Qt::Key_Insert), CommandId::ToggleSelection },
+        { QKeySequence(Qt::Key_Escape), CommandId::Cancel },
+        { QKeySequence(Qt::ALT | Qt::Key_F1), CommandId::SelectLeftPanelLocation },
+        { QKeySequence(Qt::ALT | Qt::Key_F2), CommandId::SelectRightPanelLocation },
+        { QKeySequence(Qt::CTRL | Qt::Key_R), CommandId::RefreshPanel },
+
+        // Panel navigation (FR-003): arrows, Home/End, PageUp/PageDown, Enter/Backspace.
+        { QKeySequence(Qt::Key_Up), CommandId::MoveSelectionUp },
+        { QKeySequence(Qt::Key_Down), CommandId::MoveSelectionDown },
+        { QKeySequence(Qt::Key_Left), CommandId::MoveSelectionLeft },
+        { QKeySequence(Qt::Key_Right), CommandId::MoveSelectionRight },
+        { QKeySequence(Qt::Key_Home), CommandId::MoveSelectionHome },
+        { QKeySequence(Qt::Key_End), CommandId::MoveSelectionEnd },
+        { QKeySequence(Qt::Key_PageUp), CommandId::MoveSelectionPageUp },
+        { QKeySequence(Qt::Key_PageDown), CommandId::MoveSelectionPageDown },
+        { QKeySequence(Qt::Key_Return), CommandId::EnterDirectory },
+        { QKeySequence(Qt::Key_Enter), CommandId::EnterDirectory },
+        { QKeySequence(Qt::Key_Backspace), CommandId::ParentDirectory },
+    };
+    return table;
+}
+
+} // namespace rc::input

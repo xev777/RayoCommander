@@ -1,0 +1,44 @@
+set(RC_UI_SOURCES
+    app_main.cpp
+    MainWindow.cpp
+    PanelTableModel.cpp
+    PanelTableView.cpp
+    PanelItemDelegate.cpp
+    FunctionKeyBar.cpp
+    CommandLineWidget.cpp
+    ProgressDialog.cpp
+    OptionsDialog.cpp
+    UserMenuDialog.cpp
+    UserMenuEditorDialog.cpp
+    NcdDialog.cpp
+    theme/Theme.h
+    theme/ThemeManager.cpp
+    theme/ClassicTheme.cpp
+)
+
+qt_add_executable(rayocommander_app ${RC_UI_SOURCES})
+
+target_include_directories(rayocommander_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_link_libraries(rayocommander_app PRIVATE
+    rc_core
+    rc_filesystem
+    rc_input
+    rc_operations
+    rc_i18n
+    rc_settings
+    Qt6::Widgets
+)
+
+# Spanish is the tr() source text itself (see TranslationManager) -- only English needs
+# a compiled catalog. rayocommander_en.ts is the one file to keep 0% "unfinished" in.
+qt_add_translations(rayocommander_app
+    TS_FILES ${CMAKE_SOURCE_DIR}/translations/rayocommander_en.ts
+    RESOURCE_PREFIX "/translations"
+)
+
+# Classic theme's DOS-style font (CC BY-SA 4.0, see themes/classic/fonts/ATTRIBUTION.md).
+qt_add_resources(rayocommander_app "classic_theme_fonts"
+    PREFIX "/fonts"
+    BASE ${CMAKE_SOURCE_DIR}/themes/classic/fonts
+    FILES ${CMAKE_SOURCE_DIR}/themes/classic/fonts/Px437_IBM_VGA_8x16.ttf
+)
