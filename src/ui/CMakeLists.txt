@@ -22,6 +22,10 @@ set(RC_UI_SOURCES
     theme/ModernThemes.cpp
 )
 
+if(WIN32)
+    list(APPEND RC_UI_SOURCES ${CMAKE_SOURCE_DIR}/assets/app_icon.rc)
+endif()
+
 qt_add_executable(rayocommander_app ${RC_UI_SOURCES})
 
 target_include_directories(rayocommander_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
@@ -47,4 +51,14 @@ qt_add_resources(rayocommander_app "classic_theme_fonts"
     PREFIX "/fonts"
     BASE ${CMAKE_SOURCE_DIR}/themes/classic/fonts
     FILES ${CMAKE_SOURCE_DIR}/themes/classic/fonts/Px437_IBM_VGA_8x16.ttf
+)
+
+# App/window icon (original artwork, see assets/app_icon.rc for the .exe icon).
+set_source_files_properties(${CMAKE_SOURCE_DIR}/assets/RayoCommander.ico
+    PROPERTIES QT_RESOURCE_ALIAS "app.ico"
+)
+qt_add_resources(rayocommander_app "app_icon"
+    PREFIX "/icons"
+    BASE ${CMAKE_SOURCE_DIR}/assets
+    FILES ${CMAKE_SOURCE_DIR}/assets/RayoCommander.ico
 )

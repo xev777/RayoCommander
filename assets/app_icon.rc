@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Sets the .exe's icon (Explorer, taskbar, Alt+Tab) on Windows. The in-app
+// window icon comes separately from the Qt resource at :/icons/app.ico.
+IDI_ICON1 ICON "RayoCommander.ico"

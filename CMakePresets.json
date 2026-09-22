@@ -11,6 +11,15 @@
       }
     },
     {
+      "name": "windows-msvc-release",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-msvc-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "$env{QT_DIR}"
+      }
+    },
+    {
       "name": "linux-gcc",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/linux-gcc",
@@ -23,6 +32,7 @@
   ],
   "buildPresets": [
     { "name": "windows-msvc", "configurePreset": "windows-msvc" },
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release" },
     { "name": "linux-gcc", "configurePreset": "linux-gcc" }
   ]
 }

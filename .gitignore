@@ -1,3 +1,4 @@
 build/
 *.qm
 CMakeUserPresets.json
+installer_output/

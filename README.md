@@ -61,10 +61,16 @@ velocidad para muchos archivos pequeños (misma estrategia validada en RayoCopy:
 primero, copiar en paralelo con un pool acotado) y funciona igual en Linux y macOS. El
 número de hilos es ajustable desde Opciones si el automático no es el ideal para tu disco.
 
+## Instalador de Windows
+
+`RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),
+autocontenido — no requiere Qt ni el runtime de Visual C++ instalados aparte. Ver
+[docs/packaging.md](docs/packaging.md) para generarlo.
+
 ## Pendiente (fases posteriores)
 
 Archivos ZIP/7z navegables como carpeta (necesita una librería externa), instaladores
-nativos por plataforma, verificación real en Linux/macOS (el CI de GitHub Actions ya
+nativos para Linux/macOS, verificación real en Linux/macOS (el CI de GitHub Actions ya
 compila y corre las pruebas en los 3 sistemas en cada push, pero conviene probarlo a mano
 también).
 
