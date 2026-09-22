@@ -12,8 +12,8 @@ FunctionKeyBar::FunctionKeyBar(QWidget* parent) : QWidget(parent) {
     m_slots = { {
         { tr("Ayuda"), std::nullopt },
         { tr("Menú"), CommandId::UserMenu },
-        { tr("Ver"), std::nullopt },
-        { tr("Editar"), std::nullopt },
+        { tr("Ver"), CommandId::OpenViewer },
+        { tr("Editar"), CommandId::OpenEditor },
         { tr("Copiar"), CommandId::CopySelected },
         { tr("Mover"), std::nullopt },
         { tr("CrearDir"), std::nullopt },

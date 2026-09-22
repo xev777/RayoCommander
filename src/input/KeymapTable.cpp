@@ -9,6 +9,8 @@ const QVector<KeyBinding>& defaultBindings() {
     static const QVector<KeyBinding> table = {
         // Spec keyboard matrix (section 6), vertical-slice subset.
         { QKeySequence(Qt::Key_F2), CommandId::UserMenu },
+        { QKeySequence(Qt::Key_F3), CommandId::OpenViewer },
+        { QKeySequence(Qt::Key_F4), CommandId::OpenEditor },
         { QKeySequence(Qt::Key_F5), CommandId::CopySelected },
         { QKeySequence(Qt::Key_F9), CommandId::ToggleAppMenu },
         { QKeySequence(Qt::Key_F10), CommandId::Quit },
@@ -17,7 +19,10 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::Key_Escape), CommandId::Cancel },
         { QKeySequence(Qt::ALT | Qt::Key_F1), CommandId::SelectLeftPanelLocation },
         { QKeySequence(Qt::ALT | Qt::Key_F2), CommandId::SelectRightPanelLocation },
+        { QKeySequence(Qt::ALT | Qt::Key_F7), CommandId::Search }, // classic NC "Find File"
         { QKeySequence(Qt::CTRL | Qt::Key_R), CommandId::RefreshPanel },
+        { QKeySequence(Qt::CTRL | Qt::Key_D), CommandId::Bookmarks },
+        { QKeySequence(Qt::CTRL | Qt::Key_M), CommandId::MultiRename },
 
         // Panel navigation (FR-003): arrows, Home/End, PageUp/PageDown, Enter/Backspace.
         { QKeySequence(Qt::Key_Up), CommandId::MoveSelectionUp },

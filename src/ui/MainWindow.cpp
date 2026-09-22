@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/MainWindow.h"
 #include "operations/CopyJob.h"
+#include "ui/BookmarksDialog.h"
 #include "ui/CommandLineWidget.h"
+#include "ui/EditorDialog.h"
 #include "ui/FunctionKeyBar.h"
+#include "ui/MultiRenameDialog.h"
 #include "ui/NcdDialog.h"
 #include "ui/OptionsDialog.h"
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 #include "ui/PanelTableView.h"
 #include "ui/ProgressDialog.h"
+#include "ui/SearchDialog.h"
 #include "ui/UserMenuDialog.h"
+#include "ui/ViewerDialog.h"
 #include "ui/theme/ClassicTheme.h"
+#include "ui/theme/ModernThemes.h"
 
+#include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -25,6 +32,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 #include <QVBoxLayout>
@@ -35,6 +43,14 @@ using core::CommandId;
 using core::PanelSide;
 
 namespace {
+
+Theme themeById(const QString& id) {
+    if (id == QLatin1String("dark"))
+        return modernDarkTheme();
+    if (id == QLatin1String("light"))
+        return modernLightTheme();
+    return classicTheme();
+}
 
 MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     MainWindow::Panel p{};
@@ -66,6 +82,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(&m_themeManager, &ThemeManager::themeChanged, this, [this](const Theme&) { applyTheme(); });
     connect(&m_translationManager, &i18n::TranslationManager::languageChanged, this,
             [this](const QLocale&) { retranslateUi(); });
+
+    m_themeManager.setTheme(themeById(m_settings.themeId()));
 
     const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     navigateTo(PanelSide::Left, home);
@@ -123,17 +141,27 @@ void MainWindow::buildAppMenu() {
     menu->setVisible(false);
 
     auto* filesMenu = menu->addMenu(tr("Archivos"));
+    filesMenu->addAction(tr("Ver\tF3"), this, [this]() { execute(CommandId::OpenViewer, m_activeSide); });
     filesMenu->addAction(tr("Copiar\tF5"), this, [this]() { execute(CommandId::CopySelected, m_activeSide); });
+    filesMenu->addAction(tr("Renombrado múltiple...\tCtrl+M"), this,
+                          [this]() { execute(CommandId::MultiRename, m_activeSide); });
     filesMenu->addAction(tr("Comparar archivos..."), this,
                           [this]() { execute(CommandId::CompareFiles, m_activeSide); });
+    filesMenu->addAction(tr("Editar\tF4"), this, [this]() { execute(CommandId::OpenEditor, m_activeSide); });
     filesMenu->addAction(tr("Sumas de verificación (MD5/SHA-256)..."), this,
                           [this]() { execute(CommandId::ComputeChecksum, m_activeSide); });
+    filesMenu->addAction(tr("Dividir archivo..."), this, [this]() { execute(CommandId::SplitFile, m_activeSide); });
+    filesMenu->addAction(tr("Unir archivos..."), this, [this]() { execute(CommandId::JoinFiles, m_activeSide); });
     filesMenu->addSeparator();
     filesMenu->addAction(tr("Salir\tF10"), this, [this]() { execute(CommandId::Quit, m_activeSide); });
 
     auto* commandsMenu = menu->addMenu(tr("Comandos"));
+    commandsMenu->addAction(tr("Buscar archivos...\tAlt+F7"), this,
+                             [this]() { execute(CommandId::Search, m_activeSide); });
     commandsMenu->addAction(tr("Saltar a directorio (NCD)..."), this,
                              [this]() { execute(CommandId::JumpToDirectory, m_activeSide); });
+    commandsMenu->addAction(tr("Marcadores...\tCtrl+D"), this,
+                             [this]() { execute(CommandId::Bookmarks, m_activeSide); });
     commandsMenu->addAction(tr("Comparar directorios"), this,
                              [this]() { execute(CommandId::CompareDirectories, m_activeSide); });
     commandsMenu->addAction(tr("Menú de usuario...\tF2"), this,
@@ -259,6 +287,27 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         if (menuBar()->isVisible())
             menuBar()->setFocus();
         break;
+    case CommandId::OpenViewer:
+        openViewer();
+        break;
+    case CommandId::OpenEditor:
+        openEditor();
+        break;
+    case CommandId::SplitFile:
+        splitFile();
+        break;
+    case CommandId::JoinFiles:
+        joinFiles();
+        break;
+    case CommandId::Search:
+        openSearch();
+        break;
+    case CommandId::Bookmarks:
+        openBookmarks();
+        break;
+    case CommandId::MultiRename:
+        openMultiRename();
+        break;
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
     }
@@ -285,6 +334,7 @@ void MainWindow::startCopy() {
     if (const int configured = m_settings.copyThreadCount(); configured > 0)
         options.maxDegreeOfParallelism = configured;
     // 0 ("Automático") keeps CopyOptions' own default heuristic.
+    options.overwrite = static_cast<operations::OverwritePolicy>(m_settings.copyOverwritePolicy());
 
     auto* job = new operations::CopyJob(selectedPaths, destination.model->currentPath(), options);
     m_activeJob = job;
@@ -436,7 +486,173 @@ void MainWindow::computeChecksum() {
 
 void MainWindow::openOptions() {
     OptionsDialog dialog(m_settings, this);
+    connect(&dialog, &OptionsDialog::themeChanged, this,
+            [this](const QString& id) { m_themeManager.setTheme(themeById(id)); });
     dialog.exec();
+}
+
+void MainWindow::openViewer() {
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0 || p.model->entryAt(row).isDir) {
+        QMessageBox::warning(this, tr("Ver"), tr("Selecciona un archivo."));
+        return;
+    }
+    ViewerDialog dialog(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name), this);
+    dialog.exec();
+}
+
+void MainWindow::openEditor() {
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0 || p.model->entryAt(row).isDir) {
+        QMessageBox::warning(this, tr("Editar"), tr("Selecciona un archivo."));
+        return;
+    }
+    EditorDialog dialog(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name), this);
+    dialog.exec();
+}
+
+void MainWindow::splitFile() {
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0 || p.model->entryAt(row).isDir) {
+        QMessageBox::warning(this, tr("Dividir archivo"), tr("Selecciona un archivo."));
+        return;
+    }
+    const QString path = QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name);
+
+    bool ok = false;
+    const int chunkMb = QInputDialog::getInt(this, tr("Dividir archivo"), tr("Tamaño de cada parte (MB):"), 10, 1,
+                                              4096, 1, &ok);
+    if (!ok)
+        return;
+
+    QFile source(path);
+    if (!source.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, tr("Dividir archivo"), tr("No se pudo abrir el archivo."));
+        return;
+    }
+
+    const qint64 chunkSize = static_cast<qint64>(chunkMb) * 1024 * 1024;
+    constexpr qint64 bufferSize = 1024 * 1024;
+    int partIndex = 0;
+
+    while (!source.atEnd()) {
+        ++partIndex;
+        QFile part(QStringLiteral("%1.%2").arg(path).arg(partIndex, 3, 10, QLatin1Char('0')));
+        if (!part.open(QIODevice::WriteOnly)) {
+            QMessageBox::warning(this, tr("Dividir archivo"), tr("No se pudo crear la parte %1.").arg(partIndex));
+            return;
+        }
+        qint64 written = 0;
+        while (written < chunkSize && !source.atEnd()) {
+            const QByteArray buffer = source.read(std::min(chunkSize - written, bufferSize));
+            part.write(buffer);
+            written += buffer.size();
+        }
+        QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+
+    QMessageBox::information(this, tr("Dividir archivo"), tr("Archivo dividido en %1 parte(s).").arg(partIndex));
+    navigateTo(m_activeSide, p.model->currentPath());
+}
+
+void MainWindow::joinFiles() {
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0 || p.model->entryAt(row).isDir) {
+        QMessageBox::warning(this, tr("Unir archivos"), tr("Selecciona la primera parte (ej: archivo.zip.001)."));
+        return;
+    }
+
+    const QFileInfo info(p.model->entryAt(row).name);
+    static const QRegularExpression partSuffix(QStringLiteral("^\\d{3}$"));
+    if (!partSuffix.match(info.suffix()).hasMatch()) {
+        QMessageBox::warning(this, tr("Unir archivos"),
+                              tr("Selecciona la primera parte de una serie dividida (termina en .001)."));
+        return;
+    }
+
+    const QString baseName = info.completeBaseName();
+    QDir dir(p.model->currentPath());
+
+    QStringList parts;
+    for (int n = 1;; ++n) {
+        const QString partName = QStringLiteral("%1.%2").arg(baseName).arg(n, 3, 10, QLatin1Char('0'));
+        if (!dir.exists(partName))
+            break;
+        parts << partName;
+    }
+    if (parts.isEmpty())
+        return;
+
+    const QString outputPath = dir.filePath(baseName);
+    if (QFile::exists(outputPath)
+        && QMessageBox::question(this, tr("Unir archivos"), tr("%1 ya existe. ¿Sobrescribir?").arg(baseName))
+            != QMessageBox::Yes) {
+        return;
+    }
+
+    QFile output(outputPath);
+    if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        QMessageBox::warning(this, tr("Unir archivos"), tr("No se pudo crear %1.").arg(baseName));
+        return;
+    }
+
+    constexpr qint64 bufferSize = 1024 * 1024;
+    for (const QString& partName : parts) {
+        QFile part(dir.filePath(partName));
+        if (!part.open(QIODevice::ReadOnly))
+            continue;
+        while (!part.atEnd()) {
+            output.write(part.read(bufferSize));
+            QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        }
+    }
+
+    QMessageBox::information(this, tr("Unir archivos"), tr("%1 parte(s) unidas en %2.").arg(parts.size()).arg(baseName));
+    navigateTo(m_activeSide, p.model->currentPath());
+}
+
+void MainWindow::openSearch() {
+    SearchDialog dialog(panel(m_activeSide).model->currentPath(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    navigateTo(m_activeSide, dialog.chosenDirectory());
+
+    Panel& p = panel(m_activeSide);
+    for (int row = 0; row < p.model->rowCount(); ++row) {
+        if (p.model->entryAt(row).name == dialog.chosenFileName()) {
+            p.view->setCurrentIndex(p.model->index(row, 0));
+            break;
+        }
+    }
+}
+
+void MainWindow::openBookmarks() {
+    BookmarksDialog dialog(m_settings, panel(m_activeSide).model->currentPath(), this);
+    if (dialog.exec() == QDialog::Accepted)
+        navigateTo(m_activeSide, dialog.chosenPath());
+}
+
+void MainWindow::openMultiRename() {
+    Panel& p = panel(m_activeSide);
+    QStringList names;
+    for (int row = 0; row < p.model->rowCount(); ++row) {
+        if (p.model->isMarked(row))
+            names << p.model->entryAt(row).name;
+    }
+    if (names.isEmpty()) {
+        QMessageBox::information(this, tr("Renombrado múltiple"),
+                                  tr("Marca los archivos a renombrar con Insert primero."));
+        return;
+    }
+
+    MultiRenameDialog dialog(p.model->currentPath(), names, this);
+    dialog.exec();
+    navigateTo(m_activeSide, p.model->currentPath()); // refresh to show any new names
 }
 
 } // namespace rc::ui

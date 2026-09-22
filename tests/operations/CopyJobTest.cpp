@@ -48,7 +48,7 @@ QByteArray readAll(const QString& path) {
 
 } // namespace
 
-TEST_CASE("Copies files and directories, skips an existing conflict", "[CopyJob]") {
+TEST_CASE("Skip policy leaves an existing conflict untouched", "[CopyJob]") {
     QtEventLoopFixture fixture;
 
     QTemporaryDir sourceDir;
@@ -92,6 +92,57 @@ TEST_CASE("Copies files and directories, skips an existing conflict", "[CopyJob]
     REQUIRE(readAll(dest.filePath("loose.txt")) == "do-not-overwrite-me");
     // The non-conflicting nested file copied byte-for-byte.
     REQUIRE(readAll(dest.filePath("subdir/nested.txt")) == "nested-content");
+}
+
+TEST_CASE("Overwrite policy replaces an existing conflict", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+    QDir dest(destDir.path());
+
+    { QFile f(source.filePath("file.txt")); f.open(QIODevice::WriteOnly); f.write("new-content"); }
+    { QFile f(dest.filePath("file.txt")); f.open(QIODevice::WriteOnly); f.write("stale-content-to-replace"); }
+
+    CopyOptions options;
+    options.overwrite = OverwritePolicy::Overwrite;
+    CopyJob job({ source.filePath("file.txt") }, destDir.path(), options);
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE_FALSE(result.wasCancelled);
+    REQUIRE(result.errors.isEmpty());
+    REQUIRE(readAll(dest.filePath("file.txt")) == "new-content");
+}
+
+TEST_CASE("Rename policy copies alongside an existing conflict instead of replacing it", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+    QDir dest(destDir.path());
+
+    { QFile f(source.filePath("file.txt")); f.open(QIODevice::WriteOnly); f.write("new-content"); }
+    { QFile f(dest.filePath("file.txt")); f.open(QIODevice::WriteOnly); f.write("original-content"); }
+
+    CopyOptions options;
+    options.overwrite = OverwritePolicy::Rename;
+    CopyJob job({ source.filePath("file.txt") }, destDir.path(), options);
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE_FALSE(result.wasCancelled);
+    REQUIRE(result.errors.isEmpty());
+    REQUIRE(readAll(dest.filePath("file.txt")) == "original-content"); // untouched
+    REQUIRE(readAll(dest.filePath("file (2).txt")) == "new-content");  // copied alongside it
 }
 
 TEST_CASE("Cancelling mid-copy stops before every file completes", "[CopyJob]") {

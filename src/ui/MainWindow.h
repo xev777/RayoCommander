@@ -59,6 +59,13 @@ private:
     void compareFiles();
     void computeChecksum();
     void openOptions();
+    void openViewer();
+    void openEditor();
+    void openSearch();
+    void openBookmarks();
+    void openMultiRename();
+    void splitFile();
+    void joinFiles();
 
     Panel m_left;
     Panel m_right;

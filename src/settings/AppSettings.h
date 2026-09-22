@@ -33,12 +33,29 @@ public:
     int copyThreadCount() const;
     void setCopyThreadCount(int count);
 
+    /// Stored as the underlying int of operations::OverwritePolicy; settings doesn't
+    /// depend on the operations module just for this one enum, so it's read/written as
+    /// a plain int and the caller (MainWindow) casts it.
+    int copyOverwritePolicy() const;
+    void setCopyOverwritePolicy(int policy);
+
+    /// One of "classic", "dark", "light" -- see ui::ThemeManager for how these map to
+    /// actual Theme instances. Defaults to "classic".
+    QString themeId() const;
+    void setThemeId(const QString& id);
+
     QVector<UserMenuEntry> userMenuEntries() const;
     void setUserMenuEntries(const QVector<UserMenuEntry>& entries);
 
     /// Most-recently-visited directories per panel, newest first, capped at 20.
     QStringList directoryHistory(core::PanelSide side) const;
     void addToDirectoryHistory(core::PanelSide side, const QString& path);
+
+    /// User-curated favorite directories (unlike history, these don't expire/get
+    /// capped, and order is user-controlled by add/remove order).
+    QStringList bookmarks() const;
+    void addBookmark(const QString& path);
+    void removeBookmark(const QString& path);
 
 private:
     // mutable: QSettings' read-only accessors (beginReadArray etc.) aren't const-qualified

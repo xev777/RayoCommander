@@ -14,6 +14,21 @@ namespace rc::operations {
 
 namespace {
 
+QString findNonCollidingName(const QString& destPath) {
+    const QFileInfo info(destPath);
+    const QString dir = info.absolutePath();
+    const QString name = info.completeBaseName();
+    const QString ext = info.suffix();
+
+    for (int n = 2;; ++n) {
+        const QString candidate = ext.isEmpty()
+            ? QStringLiteral("%1/%2 (%3)").arg(dir, name).arg(n)
+            : QStringLiteral("%1/%2 (%3).%4").arg(dir, name).arg(n).arg(ext);
+        if (!QFile::exists(candidate))
+            return candidate;
+    }
+}
+
 /// Copies exactly one file on a QThreadPool worker thread, then marshals the result
 /// back onto CopyJob's own thread via a queued invokeMethod -- workers never touch
 /// CopyJob's state directly. Copies in chunks (not QFile::copy()'s single atomic call)
@@ -22,13 +37,14 @@ namespace {
 class CopyFileRunnable : public QRunnable {
 public:
     CopyFileRunnable(CopyJob* job, QString source, QString dest, qint64 sizeBytes,
-                      std::shared_ptr<std::atomic<bool>> cancelled,
+                      OverwritePolicy overwrite, std::shared_ptr<std::atomic<bool>> cancelled,
                       std::shared_ptr<std::atomic<qint64>> inFlightTotalBytes,
                       std::shared_ptr<std::atomic<qint64>> inFlightBytesCopied)
         : m_job(job)
         , m_source(std::move(source))
         , m_dest(std::move(dest))
         , m_sizeBytes(sizeBytes)
+        , m_overwrite(overwrite)
         , m_cancelled(std::move(cancelled))
         , m_inFlightTotalBytes(std::move(inFlightTotalBytes))
         , m_inFlightBytesCopied(std::move(inFlightBytesCopied)) {
@@ -42,9 +58,16 @@ public:
         }
 
         if (QFile::exists(m_dest)) {
-            // v1's only conflict policy: skip. Counted as "completed", not an error.
-            report(0, true, QString());
-            return;
+            switch (m_overwrite) {
+            case OverwritePolicy::Skip:
+                report(0, true, QString()); // counted as "completed", not an error
+                return;
+            case OverwritePolicy::Rename:
+                m_dest = findNonCollidingName(m_dest);
+                break;
+            case OverwritePolicy::Overwrite:
+                break; // QFile::WriteOnly below truncates the existing file
+            }
         }
 
         QDir().mkpath(QFileInfo(m_dest).absolutePath());
@@ -123,6 +146,7 @@ private:
     QString m_source;
     QString m_dest;
     qint64 m_sizeBytes;
+    OverwritePolicy m_overwrite;
     std::shared_ptr<std::atomic<bool>> m_cancelled;
     std::shared_ptr<std::atomic<qint64>> m_inFlightTotalBytes;
     std::shared_ptr<std::atomic<qint64>> m_inFlightBytesCopied;
@@ -195,8 +219,9 @@ void CopyJob::start() {
     }
 
     for (const FileEntry& file : m_files) {
-        auto* runnable = new CopyFileRunnable(this, file.sourcePath, file.destPath, file.sizeBytes, m_cancelled,
-                                               m_inFlightTotalBytes, m_inFlightBytesCopied);
+        auto* runnable = new CopyFileRunnable(this, file.sourcePath, file.destPath, file.sizeBytes,
+                                               m_options.overwrite, m_cancelled, m_inFlightTotalBytes,
+                                               m_inFlightBytesCopied);
         m_pool.start(runnable);
     }
 }

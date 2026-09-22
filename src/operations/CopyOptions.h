@@ -6,11 +6,17 @@
 
 namespace rc::operations {
 
-/// v1 has exactly one conflict policy: skip files that already exist at the
-/// destination. Full skip/overwrite/rename/overwrite-all/cancel policies are a later
-/// phase (spec section 9) -- this is the "basic conflict handling is enough for the
-/// vertical slice" scope cut called out in the project plan.
-enum class OverwritePolicy { Skip };
+/// What to do when a destination file already exists. Chosen upfront (in Options, or by
+/// whoever constructs CopyOptions) rather than prompted mid-copy: with many files
+/// copying in parallel, a per-conflict blocking prompt would mean juggling several
+/// worker threads waiting on one dialog at once, for marginal benefit over just picking
+/// a policy once per operation -- the same tradeoff RayoCopy.Core (the C# sibling
+/// engine) made.
+enum class OverwritePolicy {
+    Skip,      // leave the existing destination file untouched
+    Overwrite, // replace it
+    Rename,    // copy alongside it as "name (2).ext"
+};
 
 struct CopyOptions {
     /// Small-file copy throughput is bound by per-file latency (open/create/close, AV

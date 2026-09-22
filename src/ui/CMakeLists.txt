@@ -11,9 +11,15 @@ set(RC_UI_SOURCES
     UserMenuDialog.cpp
     UserMenuEditorDialog.cpp
     NcdDialog.cpp
+    BookmarksDialog.cpp
+    ViewerDialog.cpp
+    EditorDialog.cpp
+    SearchDialog.cpp
+    MultiRenameDialog.cpp
     theme/Theme.h
     theme/ThemeManager.cpp
     theme/ClassicTheme.cpp
+    theme/ModernThemes.cpp
 )
 
 qt_add_executable(rayocommander_app ${RC_UI_SOURCES})

@@ -1,0 +1,49 @@
+name: Build & Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            preset: windows-msvc
+          - os: ubuntu-latest
+            preset: linux-gcc
+          - os: macos-latest
+            preset: linux-gcc # same GCC/Clang-style preset works unmodified on macOS
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.2'
+          modules: 'qtimageformats'
+
+      - name: Install Ninja
+        uses: seanmiddleditch/gha-setup-ninja@master
+
+      - name: Set up MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        shell: bash
+        run: |
+          cmake --preset ${{ matrix.preset }} -DCMAKE_PREFIX_PATH="$Qt6_DIR"
+
+      - name: Build
+        shell: bash
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        shell: bash
+        run: ctest --test-dir build/${{ matrix.preset }} --output-on-failure

@@ -22,6 +22,22 @@ void AppSettings::setCopyThreadCount(int count) {
     m_settings.setValue(QStringLiteral("copy/threadCount"), count);
 }
 
+int AppSettings::copyOverwritePolicy() const {
+    return m_settings.value(QStringLiteral("copy/overwritePolicy"), 0).toInt(); // 0 == OverwritePolicy::Skip
+}
+
+void AppSettings::setCopyOverwritePolicy(int policy) {
+    m_settings.setValue(QStringLiteral("copy/overwritePolicy"), policy);
+}
+
+QString AppSettings::themeId() const {
+    return m_settings.value(QStringLiteral("ui/theme"), QStringLiteral("classic")).toString();
+}
+
+void AppSettings::setThemeId(const QString& id) {
+    m_settings.setValue(QStringLiteral("ui/theme"), id);
+}
+
 QVector<UserMenuEntry> AppSettings::userMenuEntries() const {
     QVector<UserMenuEntry> result;
     const int size = m_settings.beginReadArray(QStringLiteral("userMenu"));
@@ -42,6 +58,24 @@ void AppSettings::setUserMenuEntries(const QVector<UserMenuEntry>& entries) {
         m_settings.setValue(QStringLiteral("command"), entries[i].command);
     }
     m_settings.endArray();
+}
+
+QStringList AppSettings::bookmarks() const {
+    return m_settings.value(QStringLiteral("bookmarks")).toStringList();
+}
+
+void AppSettings::addBookmark(const QString& path) {
+    QStringList list = bookmarks();
+    if (!list.contains(path)) {
+        list.append(path);
+        m_settings.setValue(QStringLiteral("bookmarks"), list);
+    }
+}
+
+void AppSettings::removeBookmark(const QString& path) {
+    QStringList list = bookmarks();
+    if (list.removeAll(path) > 0)
+        m_settings.setValue(QStringLiteral("bookmarks"), list);
 }
 
 QStringList AppSettings::directoryHistory(PanelSide side) const {

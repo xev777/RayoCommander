@@ -34,6 +34,13 @@ enum class CommandId {
     ComputeChecksum,
     OpenOptions,
     ToggleAppMenu, // F9
+    Bookmarks,     // Ctrl+D
+    OpenViewer,    // F3
+    OpenEditor,    // F4
+    Search,        // Alt+F7 (NCD's usual neighbor, "Find File")
+    MultiRename,
+    SplitFile,
+    JoinFiles,
 };
 
 } // namespace rc::core
