@@ -7,7 +7,8 @@ trabajo clásico de Norton Commander (fiel a la última versión que salió al m
 Proyecto separado de [RayoCopy](../Turbocopy) (motor de copia rápida para el menú
 contextual de Windows) — ambos comparten la misma filosofía de copia paralela para
 muchos archivos pequeños, pero son herramientas y códigos distintos. RayoCopy queda en
-pausa por ahora.
+pausa por ahora. Al arrancar, muestra una breve pantalla de bienvenida (~3 segundos)
+con el logo de la aplicación, igual que RayoCopy.
 
 ## Funciones
 
@@ -15,20 +16,31 @@ pausa por ahora.
 - Dos paneles muestran directorios reales, con navegación completa por teclado (flechas,
   Home/End, PgUp/PgDn, Enter entra a carpeta, Backspace sube).
 - Tab cambia el panel activo; Insert marca/desmarca archivos.
-- F5 copia con un motor asíncrono paralelo y **configurable** (F9 → Opciones →
-  Configuración): no bloquea la interfaz, con **doble barra de progreso** (archivo
-  actual + total, avanzando de verdad en archivos grandes gracias a copia por bloques),
-  cancelación, y **política de conflicto configurable** (saltar / sobrescribir /
-  renombrar).
+- F5 copia y **F6 mueve** con el mismo motor asíncrono paralelo y **configurable** (F9 →
+  Opciones → Configuración): no bloquea la interfaz, con **doble barra de progreso**
+  (archivo actual + total, avanzando de verdad en archivos grandes gracias a copia por
+  bloques), cancelación, y **política de conflicto configurable** (saltar / sobrescribir /
+  renombrar). F6 nunca borra un origen antes de confirmar que su copia terminó bien, y
+  solo limpia carpetas de origen que quedaron realmente vacías.
+- **F7 crea directorios**; **F8 borra** enviando a la papelera del sistema
+  (`QFile::moveToTrash`, no un borrado permanente) tras confirmar.
+- **Alt+Enter — Propiedades**: nombre (renombrar), ubicación, tamaño, fechas de
+  creación/modificación/acceso, y atributos editables (solo lectura/oculto/sistema en
+  Windows, permisos rwx de propietario/grupo/otros en Linux/macOS).
 - F10 sale de la aplicación.
 
 **Estilo Norton Commander 5.51:**
+- **F1 — Ayuda**: referencia de todas las teclas, más una pestaña **Acerca de** (versión,
+  licencia, créditos).
 - **F2 — Menú de usuario**: comandos personalizados (etiqueta + línea de comando) que se
   ejecutan en la carpeta del panel activo. Editable desde el propio menú.
 - **F3 — Ver**: visor de solo lectura, texto o hexadecimal.
-- **F4 — Editar**: editor de texto integrado (abrir, modificar, guardar).
+- **F4 — Editar**: editor integrado con números de línea, resaltado de sintaxis
+  (C/C++, Python, JSON, XML/HTML, Markdown, INI, Shell — según la extensión), buscar
+  (Ctrl+F), buscar y reemplazar (Ctrl+H), ir a la línea (Ctrl+G), ajuste de línea
+  opcional, y barra de estado (línea/columna, codificación).
 - **F9 — Menú de aplicación** (oculto hasta pulsar F9, igual que el original): Archivos,
-  Comandos, Opciones.
+  Comandos, Opciones, Ayuda.
 - **Alt+F7 — Buscar archivos**: búsqueda recursiva por patrón de nombre desde el panel
   activo hacia abajo.
 - **Ctrl+D — Marcadores**: carpetas favoritas, agregar/quitar/saltar.
@@ -44,6 +56,10 @@ pausa por ahora.
   seleccionado.
 - **Dividir/unir archivos** (Archivos): parte un archivo en trozos de tamaño configurable
   (`.001`, `.002`...) o los vuelve a unir.
+- **Nombres y rutas largas**: el `.exe` de Windows declara `longPathAware`, así que los
+  nombres de archivo/carpeta y rutas por encima del límite clásico de 260 caracteres
+  funcionan en todo el explorador de archivos y el editor (requiere tener las rutas
+  largas habilitadas también a nivel de Windows).
 
 **Idioma y tema:**
 - Español (idioma nativo/prioritario, texto fuente de la app) e inglés (catálogo de

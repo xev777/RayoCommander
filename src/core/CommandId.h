@@ -41,6 +41,15 @@ enum class CommandId {
     MultiRename,
     SplitFile,
     JoinFiles,
+
+    // Core file-management operations (F6/F7/F8) and extras added alongside the editor
+    // rework: the vertical slice shipped F5 Copy but left Move/CreateDir/Delete as
+    // dimmed, unbound F-key labels -- these close that gap.
+    MoveSelected,     // F6
+    CreateDirectory,  // F7
+    DeleteSelected,   // F8
+    FileProperties,   // Alt+Enter
+    OpenHelp,         // F1
 };
 
 } // namespace rc::core

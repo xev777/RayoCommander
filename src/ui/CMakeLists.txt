@@ -16,6 +16,11 @@ set(RC_UI_SOURCES
     EditorDialog.cpp
     SearchDialog.cpp
     MultiRenameDialog.cpp
+    PropertiesDialog.cpp
+    HelpDialog.cpp
+    SplashWindow.cpp
+    CodeEditor.cpp
+    SyntaxHighlighter.cpp
     theme/Theme.h
     theme/ThemeManager.cpp
     theme/ClassicTheme.cpp
@@ -23,7 +28,10 @@ set(RC_UI_SOURCES
 )
 
 if(WIN32)
-    list(APPEND RC_UI_SOURCES ${CMAKE_SOURCE_DIR}/assets/app_icon.rc)
+    list(APPEND RC_UI_SOURCES
+        ${CMAKE_SOURCE_DIR}/assets/app_icon.rc
+        ${CMAKE_SOURCE_DIR}/assets/RayoCommander.manifest
+    )
 endif()
 
 qt_add_executable(rayocommander_app ${RC_UI_SOURCES})
@@ -53,12 +61,16 @@ qt_add_resources(rayocommander_app "classic_theme_fonts"
     FILES ${CMAKE_SOURCE_DIR}/themes/classic/fonts/Px437_IBM_VGA_8x16.ttf
 )
 
-# App/window icon (original artwork, see assets/app_icon.rc for the .exe icon).
-set_source_files_properties(${CMAKE_SOURCE_DIR}/assets/RayoCommander.ico
-    PROPERTIES QT_RESOURCE_ALIAS "app.ico"
+# App/window icon (original artwork, see assets/app_icon.rc for the .exe icon). The
+# resource carries the .png, not the .ico: PNG decoding is built into Qt Gui itself,
+# while .ico decoding goes through the imageformats/qico(d) plugin, which isn't
+# guaranteed to be present for a Debug Qt kit -- avoids a silent null-pixmap failure in
+# every in-app use of the icon (About tab, splash) that isn't the taskbar/window icon.
+set_source_files_properties(${CMAKE_SOURCE_DIR}/assets/RayoCommander.png
+    PROPERTIES QT_RESOURCE_ALIAS "app.png"
 )
 qt_add_resources(rayocommander_app "app_icon"
     PREFIX "/icons"
     BASE ${CMAKE_SOURCE_DIR}/assets
-    FILES ${CMAKE_SOURCE_DIR}/assets/RayoCommander.ico
+    FILES ${CMAKE_SOURCE_DIR}/assets/RayoCommander.png
 )

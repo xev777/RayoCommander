@@ -5,6 +5,7 @@
 #include "ui/CommandLineWidget.h"
 #include "ui/EditorDialog.h"
 #include "ui/FunctionKeyBar.h"
+#include "ui/HelpDialog.h"
 #include "ui/MultiRenameDialog.h"
 #include "ui/NcdDialog.h"
 #include "ui/OptionsDialog.h"
@@ -12,6 +13,7 @@
 #include "ui/PanelTableModel.h"
 #include "ui/PanelTableView.h"
 #include "ui/ProgressDialog.h"
+#include "ui/PropertiesDialog.h"
 #include "ui/SearchDialog.h"
 #include "ui/UserMenuDialog.h"
 #include "ui/ViewerDialog.h"
@@ -29,6 +31,7 @@
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -142,12 +145,20 @@ void MainWindow::buildAppMenu() {
 
     auto* filesMenu = menu->addMenu(tr("Archivos"));
     filesMenu->addAction(tr("Ver\tF3"), this, [this]() { execute(CommandId::OpenViewer, m_activeSide); });
+    filesMenu->addAction(tr("Editar\tF4"), this, [this]() { execute(CommandId::OpenEditor, m_activeSide); });
+    filesMenu->addSeparator();
     filesMenu->addAction(tr("Copiar\tF5"), this, [this]() { execute(CommandId::CopySelected, m_activeSide); });
+    filesMenu->addAction(tr("Mover\tF6"), this, [this]() { execute(CommandId::MoveSelected, m_activeSide); });
+    filesMenu->addAction(tr("Crear directorio\tF7"), this,
+                          [this]() { execute(CommandId::CreateDirectory, m_activeSide); });
+    filesMenu->addAction(tr("Borrar\tF8"), this, [this]() { execute(CommandId::DeleteSelected, m_activeSide); });
+    filesMenu->addAction(tr("Propiedades...\tAlt+Enter"), this,
+                          [this]() { execute(CommandId::FileProperties, m_activeSide); });
+    filesMenu->addSeparator();
     filesMenu->addAction(tr("Renombrado múltiple...\tCtrl+M"), this,
                           [this]() { execute(CommandId::MultiRename, m_activeSide); });
     filesMenu->addAction(tr("Comparar archivos..."), this,
                           [this]() { execute(CommandId::CompareFiles, m_activeSide); });
-    filesMenu->addAction(tr("Editar\tF4"), this, [this]() { execute(CommandId::OpenEditor, m_activeSide); });
     filesMenu->addAction(tr("Sumas de verificación (MD5/SHA-256)..."), this,
                           [this]() { execute(CommandId::ComputeChecksum, m_activeSide); });
     filesMenu->addAction(tr("Dividir archivo..."), this, [this]() { execute(CommandId::SplitFile, m_activeSide); });
@@ -169,6 +180,10 @@ void MainWindow::buildAppMenu() {
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
+
+    auto* helpMenu = menu->addMenu(tr("Ayuda"));
+    helpMenu->addAction(tr("Ayuda\tF1"), this, [this]() { execute(CommandId::OpenHelp, m_activeSide); });
+    helpMenu->addAction(tr("Acerca de..."), this, [this]() { openHelp(1); });
 }
 
 void MainWindow::applyTheme() {
@@ -255,7 +270,22 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     }
     case CommandId::CopySelected:
-        startCopy();
+        startCopyOrMove(false);
+        break;
+    case CommandId::MoveSelected:
+        startCopyOrMove(true);
+        break;
+    case CommandId::CreateDirectory:
+        createDirectory();
+        break;
+    case CommandId::DeleteSelected:
+        deleteSelected();
+        break;
+    case CommandId::FileProperties:
+        openFileProperties();
+        break;
+    case CommandId::OpenHelp:
+        openHelp();
         break;
     case CommandId::Cancel:
         if (m_activeJob)
@@ -313,39 +343,50 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     }
 }
 
-void MainWindow::startCopy() {
+QVector<QString> MainWindow::selectedPaths(Panel& p) const {
+    QVector<QString> paths;
+    for (int row = 0; row < p.model->rowCount(); ++row) {
+        if (p.model->isMarked(row))
+            paths.push_back(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name));
+    }
+    if (paths.isEmpty()) {
+        const int row = p.view->currentIndex().row();
+        if (row >= 0)
+            paths.push_back(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name));
+    }
+    return paths;
+}
+
+void MainWindow::startCopyOrMove(bool move) {
     Panel& source = panel(m_activeSide);
     Panel& destination = panel(core::otherPanel(m_activeSide));
 
-    QVector<QString> selectedPaths;
-    const int rowCount = source.model->rowCount();
-    for (int row = 0; row < rowCount; ++row) {
-        if (source.model->isMarked(row))
-            selectedPaths.push_back(QDir(source.model->currentPath()).filePath(source.model->entryAt(row).name));
-    }
-    if (selectedPaths.isEmpty()) {
-        const int row = source.view->currentIndex().row();
-        if (row < 0)
-            return;
-        selectedPaths.push_back(QDir(source.model->currentPath()).filePath(source.model->entryAt(row).name));
-    }
+    const QVector<QString> paths = selectedPaths(source);
+    if (paths.isEmpty())
+        return;
 
     operations::CopyOptions options;
     if (const int configured = m_settings.copyThreadCount(); configured > 0)
         options.maxDegreeOfParallelism = configured;
     // 0 ("Automático") keeps CopyOptions' own default heuristic.
     options.overwrite = static_cast<operations::OverwritePolicy>(m_settings.copyOverwritePolicy());
+    options.moveAfterCopy = move;
 
-    auto* job = new operations::CopyJob(selectedPaths, destination.model->currentPath(), options);
+    auto* job = new operations::CopyJob(paths, destination.model->currentPath(), options);
     m_activeJob = job;
 
     auto* dialog = new ProgressDialog(this);
     connect(job, &operations::CopyJob::progressChanged, dialog, &ProgressDialog::onProgress);
     connect(job, &operations::CopyJob::fileFailed, dialog, &ProgressDialog::onFileFailed);
     connect(job, &operations::CopyJob::finished, dialog, &ProgressDialog::onFinished);
-    connect(job, &operations::CopyJob::finished, this, [this, job]() {
+    connect(job, &operations::CopyJob::finished, this, [this, job, move]() {
+        // A move can change the source panel's own contents (files/directories removed),
+        // not just the destination's, so both need refreshing -- a plain copy only
+        // touches the destination.
         const PanelSide destinationSide = core::otherPanel(m_activeSide);
         navigateTo(destinationSide, panel(destinationSide).model->currentPath());
+        if (move)
+            navigateTo(m_activeSide, panel(m_activeSide).model->currentPath());
         job->deleteLater();
     });
     connect(dialog, &ProgressDialog::cancelRequested, job, &operations::CopyJob::cancel);
@@ -353,6 +394,45 @@ void MainWindow::startCopy() {
 
     dialog->show();
     job->start();
+}
+
+void MainWindow::createDirectory() {
+    Panel& p = panel(m_activeSide);
+    bool ok = false;
+    const QString name =
+        QInputDialog::getText(this, tr("Crear directorio"), tr("Nombre:"), QLineEdit::Normal, QString(), &ok);
+    if (!ok || name.isEmpty())
+        return;
+
+    if (!QDir(p.model->currentPath()).mkpath(name)) {
+        QMessageBox::warning(this, tr("Crear directorio"), tr("No se pudo crear \"%1\".").arg(name));
+        return;
+    }
+    navigateTo(m_activeSide, p.model->currentPath());
+}
+
+void MainWindow::deleteSelected() {
+    Panel& p = panel(m_activeSide);
+    const QVector<QString> paths = selectedPaths(p);
+    if (paths.isEmpty())
+        return;
+
+    const auto answer = QMessageBox::question(
+        this, tr("Borrar"),
+        tr("¿Enviar %1 elemento(s) a la papelera?").arg(paths.size()), QMessageBox::Yes | QMessageBox::No);
+    if (answer != QMessageBox::Yes)
+        return;
+
+    QStringList failed;
+    for (const QString& path : paths) {
+        if (!QFile::moveToTrash(path))
+            failed << QFileInfo(path).fileName();
+    }
+    if (!failed.isEmpty()) {
+        QMessageBox::warning(this, tr("Borrar"),
+                              tr("No se pudo enviar a la papelera: %1").arg(failed.join(QStringLiteral(", "))));
+    }
+    navigateTo(m_activeSide, p.model->currentPath());
 }
 
 void MainWindow::openUserMenu() {
@@ -653,6 +733,24 @@ void MainWindow::openMultiRename() {
     MultiRenameDialog dialog(p.model->currentPath(), names, this);
     dialog.exec();
     navigateTo(m_activeSide, p.model->currentPath()); // refresh to show any new names
+}
+
+void MainWindow::openFileProperties() {
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0) {
+        QMessageBox::warning(this, tr("Propiedades"), tr("Selecciona un archivo o carpeta."));
+        return;
+    }
+    PropertiesDialog dialog(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name), this);
+    dialog.exec();
+    navigateTo(m_activeSide, p.model->currentPath()); // refresh in case the name/attributes changed
+}
+
+void MainWindow::openHelp(int tabIndex) {
+    HelpDialog dialog(this);
+    dialog.showTab(tabIndex == 1 ? HelpDialog::AcercaDeTab : HelpDialog::AyudaTab);
+    dialog.exec();
 }
 
 } // namespace rc::ui

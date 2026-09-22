@@ -3,15 +3,21 @@
 
 #include <QDialog>
 
-class QPlainTextEdit;
 class QLabel;
+class QLineEdit;
+class QCheckBox;
+class QWidget;
 
 namespace rc::ui {
 
-/// F4: a minimal built-in plain-text editor. Loads the file, lets it be edited, saves
-/// back on demand or on close (with a discard-changes confirmation). No syntax
-/// highlighting or configurable-external-editor support yet -- FR-010 only requires
-/// "a configured editor or built-in editor when available", and this is the built-in one.
+class CodeEditor;
+class SyntaxHighlighter;
+
+/// F4: a Notepad++-lite built-in editor -- line numbers, basic syntax highlighting for
+/// a handful of common languages (by extension), find/replace, go-to-line, word-wrap
+/// toggle, and a status bar. Deliberately not a full IDE: no project view, no
+/// auto-complete, no plugins -- just enough to comfortably edit a config file or a
+/// short script without leaving the file manager.
 class EditorDialog : public QDialog {
     Q_OBJECT
 public:
@@ -21,10 +27,25 @@ private:
     void save();
     void closeEvent(QCloseEvent* event) override;
     bool confirmDiscardIfDirty();
+    void updateStatusBar();
+
+    void showFindBar(bool withReplace);
+    void hideFindBar();
+    void findNext(bool backward = false);
+    void replaceOne();
+    void replaceAll();
+    void goToLine();
 
     QString m_path;
-    QPlainTextEdit* m_editor;
+    CodeEditor* m_editor;
+    SyntaxHighlighter* m_highlighter = nullptr;
     QLabel* m_statusLabel;
+
+    QWidget* m_findBar;
+    QLineEdit* m_findEdit;
+    QLineEdit* m_replaceEdit;
+    QCheckBox* m_caseSensitiveCheck;
+    bool m_replaceMode = false;
 };
 
 } // namespace rc::ui

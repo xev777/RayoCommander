@@ -24,6 +24,12 @@ struct CopyOptions {
     /// so this is deliberately much higher than the core count.
     int maxDegreeOfParallelism = std::min(QThread::idealThreadCount() * 8, 64);
     OverwritePolicy overwrite = OverwritePolicy::Skip;
+
+    /// F6 Move reuses the same parallel engine as F5 Copy: each file's source is removed
+    /// right after that file's own copy succeeds (never before, and never for a
+    /// skipped/failed file), and CopyJob cleans up now-empty source directory trees once
+    /// the whole job finishes with zero failures.
+    bool moveAfterCopy = false;
 };
 
 } // namespace rc::operations

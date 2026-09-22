@@ -145,6 +145,65 @@ TEST_CASE("Rename policy copies alongside an existing conflict instead of replac
     REQUIRE(readAll(dest.filePath("file (2).txt")) == "new-content");  // copied alongside it
 }
 
+TEST_CASE("Move mode removes the source file after a successful copy", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+    QDir dest(destDir.path());
+
+    { QFile f(source.filePath("file.txt")); f.open(QIODevice::WriteOnly); f.write("move-me"); }
+
+    CopyOptions options;
+    options.moveAfterCopy = true;
+    CopyJob job({ source.filePath("file.txt") }, destDir.path(), options);
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE_FALSE(result.wasCancelled);
+    REQUIRE(result.errors.isEmpty());
+    REQUIRE(readAll(dest.filePath("file.txt")) == "move-me");
+    REQUIRE_FALSE(QFile::exists(source.filePath("file.txt")));
+}
+
+TEST_CASE("Move mode sweeps an emptied source directory but leaves a skipped one intact",
+          "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+    QDir dest(destDir.path());
+
+    REQUIRE(source.mkdir("moved_dir"));
+    { QFile f(source.filePath("moved_dir/a.txt")); f.open(QIODevice::WriteOnly); f.write("a"); }
+    REQUIRE(source.mkdir("skipped_dir"));
+    { QFile f(source.filePath("skipped_dir/b.txt")); f.open(QIODevice::WriteOnly); f.write("b"); }
+    // Pre-existing collision in dest for skipped_dir/b.txt: Skip policy leaves it (and
+    // therefore its source) untouched, so that source directory must survive the sweep.
+    REQUIRE(dest.mkdir("skipped_dir"));
+    { QFile f(dest.filePath("skipped_dir/b.txt")); f.open(QIODevice::WriteOnly); f.write("already-here"); }
+
+    CopyOptions options;
+    options.moveAfterCopy = true;
+    options.overwrite = OverwritePolicy::Skip;
+    CopyJob job({ source.filePath("moved_dir"), source.filePath("skipped_dir") }, destDir.path(), options);
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE_FALSE(result.wasCancelled);
+    REQUIRE(result.errors.isEmpty());
+    REQUIRE_FALSE(QFileInfo(source.filePath("moved_dir")).exists());
+    REQUIRE(QFileInfo(source.filePath("skipped_dir/b.txt")).exists());
+}
+
 TEST_CASE("Cancelling mid-copy stops before every file completes", "[CopyJob]") {
     QtEventLoopFixture fixture;
 

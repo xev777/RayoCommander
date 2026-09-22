@@ -9,6 +9,7 @@
 
 #include <QMainWindow>
 #include <QPointer>
+#include <QVector>
 #include <array>
 
 namespace rc::operations {
@@ -52,7 +53,11 @@ private:
     void execute(core::CommandId command, core::PanelSide requestingSide);
     Panel& panel(core::PanelSide side) { return side == core::PanelSide::Left ? m_left : m_right; }
 
-    void startCopy();
+    void startCopyOrMove(bool move);
+    void createDirectory();
+    void deleteSelected();
+    void openFileProperties();
+    void openHelp(int tabIndex = 0);
     void openUserMenu();
     void openJumpToDirectory();
     void compareDirectories();
@@ -66,6 +71,11 @@ private:
     void openMultiRename();
     void splitFile();
     void joinFiles();
+
+    /// Source paths for an F5/F6/Delete/Properties-style operation: every marked row in
+    /// the given panel, or just the current row if nothing's marked -- the one selection
+    /// rule every per-file command in this class needs, so it lives in one place.
+    QVector<QString> selectedPaths(Panel& p) const;
 
     Panel m_left;
     Panel m_right;

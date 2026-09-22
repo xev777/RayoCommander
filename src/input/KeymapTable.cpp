@@ -8,15 +8,20 @@ using core::CommandId;
 const QVector<KeyBinding>& defaultBindings() {
     static const QVector<KeyBinding> table = {
         // Spec keyboard matrix (section 6), vertical-slice subset.
+        { QKeySequence(Qt::Key_F1), CommandId::OpenHelp },
         { QKeySequence(Qt::Key_F2), CommandId::UserMenu },
         { QKeySequence(Qt::Key_F3), CommandId::OpenViewer },
         { QKeySequence(Qt::Key_F4), CommandId::OpenEditor },
         { QKeySequence(Qt::Key_F5), CommandId::CopySelected },
+        { QKeySequence(Qt::Key_F6), CommandId::MoveSelected },
+        { QKeySequence(Qt::Key_F7), CommandId::CreateDirectory },
+        { QKeySequence(Qt::Key_F8), CommandId::DeleteSelected },
         { QKeySequence(Qt::Key_F9), CommandId::ToggleAppMenu },
         { QKeySequence(Qt::Key_F10), CommandId::Quit },
         { QKeySequence(Qt::Key_Tab), CommandId::SwitchPanel },
         { QKeySequence(Qt::Key_Insert), CommandId::ToggleSelection },
         { QKeySequence(Qt::Key_Escape), CommandId::Cancel },
+        { QKeySequence(Qt::ALT | Qt::Key_Return), CommandId::FileProperties },
         { QKeySequence(Qt::ALT | Qt::Key_F1), CommandId::SelectLeftPanelLocation },
         { QKeySequence(Qt::ALT | Qt::Key_F2), CommandId::SelectRightPanelLocation },
         { QKeySequence(Qt::ALT | Qt::Key_F7), CommandId::Search }, // classic NC "Find File"

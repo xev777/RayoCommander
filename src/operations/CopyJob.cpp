@@ -14,6 +14,22 @@ namespace rc::operations {
 
 namespace {
 
+/// Removes `path` and any subdirectory of it that's actually empty, bottom-up, but
+/// never touches a file. Used to sweep leftover source directories after a move: files
+/// that succeeded are already gone (CopyFileRunnable removed each one right after its
+/// own copy), but a Skip-policy conflict leaves its source file in place -- a blind
+/// QDir::removeRecursively() would delete that untouched file too, so this walks first
+/// and only rmdir()s (which itself refuses a non-empty directory) what's truly empty.
+void removeEmptyDirsRecursively(const QString& path) {
+    QDir dir(path);
+    const auto entries = dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+    for (const QFileInfo& entry : entries) {
+        if (entry.isDir() && !filesystem::isSymlinkOrJunction(entry.absoluteFilePath()))
+            removeEmptyDirsRecursively(entry.absoluteFilePath());
+    }
+    QDir().rmdir(path);
+}
+
 QString findNonCollidingName(const QString& destPath) {
     const QFileInfo info(destPath);
     const QString dir = info.absolutePath();
@@ -37,7 +53,7 @@ QString findNonCollidingName(const QString& destPath) {
 class CopyFileRunnable : public QRunnable {
 public:
     CopyFileRunnable(CopyJob* job, QString source, QString dest, qint64 sizeBytes,
-                      OverwritePolicy overwrite, std::shared_ptr<std::atomic<bool>> cancelled,
+                      OverwritePolicy overwrite, bool move, std::shared_ptr<std::atomic<bool>> cancelled,
                       std::shared_ptr<std::atomic<qint64>> inFlightTotalBytes,
                       std::shared_ptr<std::atomic<qint64>> inFlightBytesCopied)
         : m_job(job)
@@ -45,6 +61,7 @@ public:
         , m_dest(std::move(dest))
         , m_sizeBytes(sizeBytes)
         , m_overwrite(overwrite)
+        , m_move(move)
         , m_cancelled(std::move(cancelled))
         , m_inFlightTotalBytes(std::move(inFlightTotalBytes))
         , m_inFlightBytesCopied(std::move(inFlightBytesCopied)) {
@@ -130,6 +147,17 @@ private:
 
         m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
         m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
+        source.close();
+        dest.close();
+
+        if (m_move && !QFile::remove(m_source)) {
+            // The copy itself succeeded, so the data is safe either way, but reporting
+            // this as a failure (rather than silently swallowing it) is what keeps
+            // CopyJob::finalize() from then treating the move as "fully clean" and
+            // recursively deleting the source tree -- see the moveAfterCopy comment.
+            report(0, false, QStringLiteral("Copiado, pero no se pudo borrar el origen"));
+            return;
+        }
         report(m_sizeBytes, true, QString());
     }
 
@@ -147,6 +175,7 @@ private:
     QString m_dest;
     qint64 m_sizeBytes;
     OverwritePolicy m_overwrite;
+    bool m_move;
     std::shared_ptr<std::atomic<bool>> m_cancelled;
     std::shared_ptr<std::atomic<qint64>> m_inFlightTotalBytes;
     std::shared_ptr<std::atomic<qint64>> m_inFlightBytesCopied;
@@ -220,8 +249,8 @@ void CopyJob::start() {
 
     for (const FileEntry& file : m_files) {
         auto* runnable = new CopyFileRunnable(this, file.sourcePath, file.destPath, file.sizeBytes,
-                                               m_options.overwrite, m_cancelled, m_inFlightTotalBytes,
-                                               m_inFlightBytesCopied);
+                                               m_options.overwrite, m_options.moveAfterCopy, m_cancelled,
+                                               m_inFlightTotalBytes, m_inFlightBytesCopied);
         m_pool.start(runnable);
     }
 }
@@ -276,6 +305,19 @@ void CopyJob::finalize() {
     QMutexLocker locker(&m_errorsMutex);
     result.errors = m_errors;
     locker.unlock();
+
+    // Every individual file's source was already removed by CopyFileRunnable as it
+    // succeeded; this just sweeps the now-empty directory trees left behind by a move.
+    // removeEmptyDirsRecursively() only ever rmdir()s an empty directory, so a
+    // Skip-policy conflict (whose source file is deliberately left in place) safely
+    // keeps its containing directory too -- no need to gate this on zero errors.
+    if (m_options.moveAfterCopy && !result.wasCancelled) {
+        for (const QString& rawPath : m_sourcePaths) {
+            const QFileInfo info(rawPath);
+            if (info.isDir() && !filesystem::isSymlinkOrJunction(info.absoluteFilePath()))
+                removeEmptyDirsRecursively(info.absoluteFilePath());
+        }
+    }
 
     emit finished(result);
 }

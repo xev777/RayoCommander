@@ -10,14 +10,14 @@ using core::CommandId;
 
 FunctionKeyBar::FunctionKeyBar(QWidget* parent) : QWidget(parent) {
     m_slots = { {
-        { tr("Ayuda"), std::nullopt },
+        { tr("Ayuda"), CommandId::OpenHelp },
         { tr("Menú"), CommandId::UserMenu },
         { tr("Ver"), CommandId::OpenViewer },
         { tr("Editar"), CommandId::OpenEditor },
         { tr("Copiar"), CommandId::CopySelected },
-        { tr("Mover"), std::nullopt },
-        { tr("CrearDir"), std::nullopt },
-        { tr("Borrar"), std::nullopt },
+        { tr("Mover"), CommandId::MoveSelected },
+        { tr("CrearDir"), CommandId::CreateDirectory },
+        { tr("Borrar"), CommandId::DeleteSelected },
         { tr("MenúApp"), CommandId::ToggleAppMenu },
         { tr("Salir"), CommandId::Quit },
     } };
