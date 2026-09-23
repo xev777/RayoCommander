@@ -52,6 +52,13 @@ enum class CommandId {
     OpenHelp,         // F1
     CompressToZip,
     ExtractHere,
+
+    // Robustness pass: visual disk-usage map, "open a command prompt right here" (normal
+    // and elevated), and network-share navigation (the last one has no CommandId of its
+    // own -- it's handled inline wherever a path is typed, not as a discrete action).
+    DiskUsageAnalyzer,
+    OpenCommandPromptHere,
+    OpenCommandPromptHereElevated,
 };
 
 } // namespace rc::core

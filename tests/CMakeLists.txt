@@ -10,6 +10,8 @@ add_executable(rc_tests
     input/KeyDispatcherTest.cpp
     filesystem/DirectoryListingTest.cpp
     filesystem/PathUtilsTest.cpp
+    filesystem/DiskUsageScannerTest.cpp
+    filesystem/FileSearchEngineTest.cpp
     operations/CopyJobTest.cpp
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp

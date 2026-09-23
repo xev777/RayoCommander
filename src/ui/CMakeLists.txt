@@ -20,6 +20,8 @@ set(RC_UI_SOURCES
     HelpDialog.cpp
     DriveBar.cpp
     ZipOperations.cpp
+    TreemapWidget.cpp
+    DiskUsageDialog.cpp
     SplashWindow.cpp
     CodeEditor.cpp
     SyntaxHighlighter.cpp

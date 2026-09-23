@@ -3,6 +3,7 @@
 #include "operations/CopyJob.h"
 #include "ui/BookmarksDialog.h"
 #include "ui/CommandLineWidget.h"
+#include "ui/DiskUsageDialog.h"
 #include "ui/DriveBar.h"
 #include "ui/EditorDialog.h"
 #include "ui/FunctionKeyBar.h"
@@ -46,6 +47,18 @@
 #include <QStatusBar>
 #include <QStorageInfo>
 #include <QVBoxLayout>
+
+#include <string>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
+// windows.h #defines CreateDirectory to CreateDirectoryW, which collides with the
+// rc::core::CommandId::CreateDirectory enumerator used throughout this file -- the app
+// never calls the Win32 function directly, so it's safe to just undefine the macro.
+#undef CreateDirectory
+#endif
 
 namespace rc::ui {
 
@@ -159,8 +172,10 @@ void MainWindow::buildUi() {
     m_commandLine->setToolTip(
         tr("Escribe un comando y presiona Enter: se ejecuta en la terminal del sistema, en la "
            "carpeta del panel activo (cmd en Windows, Terminal en macOS, la terminal disponible en "
-           "Linux)."));
-    connect(m_commandLine, &CommandLineWidget::commandEntered, this, &MainWindow::runShellCommand);
+           "Linux). También sirve como barra de direcciones: escribe una ruta (\"cd C:\\datos\", "
+           "\"D:\\proyectos\" o una ruta de red como \"\\\\servidor\\recurso\") y el panel activo "
+           "salta directamente ahí en vez de ejecutarla como comando."));
+    connect(m_commandLine, &CommandLineWidget::commandEntered, this, &MainWindow::handleCommandLineInput);
     m_functionKeyBar = new FunctionKeyBar(this);
     connect(m_functionKeyBar, &FunctionKeyBar::commandRequested, this,
             [this](CommandId cmd) { execute(cmd, m_activeSide); });
@@ -234,6 +249,15 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::CompareDirectories, m_activeSide); });
     commandsMenu->addAction(tr("Menú de usuario...\tF2"), this,
                              [this]() { execute(CommandId::UserMenu, m_activeSide); });
+    commandsMenu->addSeparator();
+    commandsMenu->addAction(tr("Espacio en disco..."), this,
+                             [this]() { execute(CommandId::DiskUsageAnalyzer, m_activeSide); });
+    commandsMenu->addAction(tr("Símbolo del sistema aquí"), this,
+                             [this]() { execute(CommandId::OpenCommandPromptHere, m_activeSide); });
+#if defined(Q_OS_WIN)
+    commandsMenu->addAction(tr("Símbolo del sistema aquí (administrador)"), this,
+                             [this]() { execute(CommandId::OpenCommandPromptHereElevated, m_activeSide); });
+#endif
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
@@ -412,6 +436,15 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::MultiRename:
         openMultiRename();
+        break;
+    case CommandId::DiskUsageAnalyzer:
+        openDiskUsageAnalyzer();
+        break;
+    case CommandId::OpenCommandPromptHere:
+        openCommandPromptHere(false);
+        break;
+    case CommandId::OpenCommandPromptHereElevated:
+        openCommandPromptHere(true);
         break;
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
@@ -991,7 +1024,83 @@ QString shellQuoteSingle(QString s) {
     return QLatin1Char('\'') + s + QLatin1Char('\'');
 }
 
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+// Shared by runShellCommand() and openCommandPromptHere(): there's no single standard
+// terminal on Linux, so try the common ones in turn. Returns false (caller shows the
+// "no terminal found" message) only if none of them are installed.
+struct TerminalSpec {
+    QString exe;
+    QStringList prefixArgs;
+};
+
+bool launchLinuxTerminal(const QString& shellLine, const QString& workingDir) {
+    const QVector<TerminalSpec> candidates = {
+        { QStringLiteral("x-terminal-emulator"), { QStringLiteral("-e") } },
+        { QStringLiteral("gnome-terminal"), { QStringLiteral("--") } },
+        { QStringLiteral("konsole"), { QStringLiteral("-e") } },
+        { QStringLiteral("xfce4-terminal"), { QStringLiteral("-e") } },
+        { QStringLiteral("xterm"), { QStringLiteral("-e") } },
+    };
+    for (const auto& spec : candidates) {
+        const QString path = QStandardPaths::findExecutable(spec.exe);
+        if (path.isEmpty())
+            continue;
+        QStringList args = spec.prefixArgs;
+        args << QStringLiteral("bash") << QStringLiteral("-c") << shellLine;
+        if (QProcess::startDetached(path, args, workingDir))
+            return true;
+    }
+    return false;
+}
+#endif
+
 } // namespace
+
+bool MainWindow::tryNavigateFromInput(PanelSide side, const QString& input) {
+    QString candidate = input.trimmed();
+    if (candidate.isEmpty() || candidate.compare(QStringLiteral("cd"), Qt::CaseInsensitive) == 0)
+        return false; // empty, or a bare "cd" with nothing to go to -- nothing to navigate
+
+    bool explicitCd = false;
+    if (candidate.startsWith(QStringLiteral("cd "), Qt::CaseInsensitive)) {
+        candidate = candidate.mid(3).trimmed();
+        explicitCd = true;
+        if (candidate.isEmpty())
+            return false;
+    }
+    if (candidate.size() >= 2 && candidate.startsWith(QLatin1Char('"')) && candidate.endsWith(QLatin1Char('"')))
+        candidate = candidate.mid(1, candidate.size() - 2);
+
+    const bool isUnc = candidate.startsWith(QStringLiteral("\\\\")) || candidate.startsWith(QStringLiteral("//"));
+    const bool isDriveAbsolute = candidate.size() >= 2 && candidate[1] == QLatin1Char(':');
+    if (!explicitCd && !isUnc && !isDriveAbsolute)
+        return false; // an ordinary command like "dir" or "git status", not a path
+
+    const QString absolute = (isUnc || isDriveAbsolute)
+        ? candidate
+        : QDir(panel(side).model->currentPath()).absoluteFilePath(candidate);
+
+    const QFileInfo info(absolute);
+    if (!info.exists() || !info.isDir()) {
+        if (explicitCd || isUnc) {
+            QMessageBox::warning(this, tr("Cambiar de carpeta"),
+                                  tr("No se pudo acceder a \"%1\". Si es una ruta de red, indica también el "
+                                     "recurso compartido, por ejemplo \\\\servidor\\recurso.")
+                                      .arg(candidate));
+            return true; // handled (as a failed navigation attempt) -- don't also run it as a shell command
+        }
+        return false;
+    }
+
+    navigateTo(side, info.absoluteFilePath());
+    return true;
+}
+
+void MainWindow::handleCommandLineInput(const QString& input) {
+    if (tryNavigateFromInput(m_activeSide, input))
+        return;
+    runShellCommand(input);
+}
 
 void MainWindow::runShellCommand(const QString& command) {
     if (command.trimmed().isEmpty())
@@ -1013,34 +1122,73 @@ void MainWindow::runShellCommand(const QString& command) {
         QStringLiteral("tell application \"Terminal\" to do script \"%1\"").arg(appleScriptLiteral);
     QProcess::startDetached(QStringLiteral("osascript"), { QStringLiteral("-e"), script });
 #else
-    // No single standard terminal on Linux -- try the common ones in turn. "; exec
-    // $SHELL" keeps the window open (and interactive) after the command finishes,
-    // instead of it flashing shut like a bare `sh -c` would.
-    const QString shellLine = command + QStringLiteral("; exec $SHELL");
-    struct TerminalSpec {
-        QString exe;
-        QStringList prefixArgs;
-    };
-    const QVector<TerminalSpec> candidates = {
-        { QStringLiteral("x-terminal-emulator"), { QStringLiteral("-e") } },
-        { QStringLiteral("gnome-terminal"), { QStringLiteral("--") } },
-        { QStringLiteral("konsole"), { QStringLiteral("-e") } },
-        { QStringLiteral("xfce4-terminal"), { QStringLiteral("-e") } },
-        { QStringLiteral("xterm"), { QStringLiteral("-e") } },
-    };
-    for (const auto& spec : candidates) {
-        const QString path = QStandardPaths::findExecutable(spec.exe);
-        if (path.isEmpty())
-            continue;
-        QStringList args = spec.prefixArgs;
-        args << QStringLiteral("bash") << QStringLiteral("-c") << shellLine;
-        if (QProcess::startDetached(path, args, workingDir))
-            return;
+    // "; exec $SHELL" keeps the window open (and interactive) after the command
+    // finishes, instead of it flashing shut like a bare `sh -c` would.
+    if (!launchLinuxTerminal(command + QStringLiteral("; exec $SHELL"), workingDir)) {
+        QMessageBox::warning(this, tr("Ejecutar comando"),
+                              tr("No se encontró una terminal instalada (se probó x-terminal-emulator, "
+                                 "gnome-terminal, konsole, xfce4-terminal, xterm)."));
     }
-    QMessageBox::warning(this, tr("Ejecutar comando"),
-                          tr("No se encontró una terminal instalada (se probó x-terminal-emulator, "
-                             "gnome-terminal, konsole, xfce4-terminal, xterm)."));
 #endif
+}
+
+void MainWindow::openCommandPromptHere(bool elevated) {
+    const QString workingDir = panel(m_activeSide).model->currentPath();
+
+#if defined(Q_OS_WIN)
+    if (elevated) {
+        const std::wstring dirW = workingDir.toStdWString();
+        const HINSTANCE result =
+            ShellExecuteW(reinterpret_cast<HWND>(winId()), L"runas", L"cmd.exe", nullptr, dirW.c_str(), SW_SHOWNORMAL);
+        // > 32 means success; anything else is an error code, most commonly
+        // ERROR_CANCELLED if the user simply dismissed the UAC prompt -- not worth a
+        // scary error dialog for that specific, deliberate case.
+        const auto code = reinterpret_cast<INT_PTR>(result);
+        if (code <= 32 && code != ERROR_CANCELLED) {
+            QMessageBox::warning(this, tr("Símbolo del sistema"),
+                                  tr("No se pudo abrir el símbolo del sistema como administrador."));
+        }
+    } else {
+        QProcess::startDetached(QStringLiteral("cmd.exe"), {}, workingDir);
+    }
+#elif defined(Q_OS_MACOS)
+    QString shellLine = QStringLiteral("cd %1").arg(shellQuoteSingle(workingDir));
+    if (elevated)
+        shellLine += QStringLiteral(" && sudo -s"); // prompts for the password inside the terminal itself
+    QString appleScriptLiteral = shellLine;
+    appleScriptLiteral.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+    appleScriptLiteral.replace(QLatin1Char('"'), QStringLiteral("\\\""));
+    const QString script =
+        QStringLiteral("tell application \"Terminal\" to do script \"%1\"").arg(appleScriptLiteral);
+    QProcess::startDetached(QStringLiteral("osascript"), { QStringLiteral("-e"), script });
+#else
+    const QString shellLine = elevated ? QStringLiteral("sudo -s") : QStringLiteral("exec $SHELL");
+    if (!launchLinuxTerminal(shellLine, workingDir)) {
+        QMessageBox::warning(this, tr("Símbolo del sistema"),
+                              tr("No se encontró una terminal instalada (se probó x-terminal-emulator, "
+                                 "gnome-terminal, konsole, xfce4-terminal, xterm)."));
+    }
+#endif
+}
+
+void MainWindow::openDiskUsageAnalyzer(QString startPath) {
+    if (startPath.isEmpty())
+        startPath = panel(m_activeSide).model->currentPath();
+    DiskUsageDialog dialog(startPath, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    navigateTo(m_activeSide, dialog.chosenDirectory());
+    if (dialog.chosenFileName().isEmpty())
+        return;
+
+    Panel& p = panel(m_activeSide);
+    for (int row = 0; row < p.model->rowCount(); ++row) {
+        if (p.model->entryAt(row).name == dialog.chosenFileName()) {
+            p.view->setCurrentIndex(p.model->index(row, 0));
+            break;
+        }
+    }
 }
 
 void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
@@ -1051,6 +1199,7 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
     const bool isFile = hasSelection && !p.model->entryAt(row).isDir;
     const bool isZip = isFile
         && QFileInfo(p.model->entryAt(row).name).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) == 0;
+    const bool isDirEntry = hasSelection && p.model->entryAt(row).isDir;
 
     QMenu menu(this);
     auto addCmd = [&](const QString& text, CommandId cmd, bool enabled = true) {
@@ -1071,6 +1220,19 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
     menu.addSeparator();
     addCmd(tr("Crear directorio..."), CommandId::CreateDirectory);
     addCmd(tr("Renombrado múltiple..."), CommandId::MultiRename);
+    menu.addSeparator();
+    menu.addAction(tr("Espacio en disco aquí..."), this, [this, side, row, isDirEntry]() {
+        m_activeSide = side;
+        QString target;
+        if (isDirEntry)
+            target = QDir(panel(side).model->currentPath()).filePath(panel(side).model->entryAt(row).name);
+        openDiskUsageAnalyzer(target);
+    });
+    menu.addSeparator();
+    addCmd(tr("Símbolo del sistema aquí"), CommandId::OpenCommandPromptHere);
+#if defined(Q_OS_WIN)
+    addCmd(tr("Símbolo del sistema aquí (administrador)"), CommandId::OpenCommandPromptHereElevated);
+#endif
     menu.addSeparator();
     addCmd(tr("Propiedades..."), CommandId::FileProperties, hasSelection);
 

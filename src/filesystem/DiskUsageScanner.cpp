@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "filesystem/DiskUsageScanner.h"
+#include "filesystem/PathUtils.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QThread>
+
+#include <algorithm>
+
+namespace rc::filesystem {
+
+DiskUsageScanner::DiskUsageScanner(QString rootPath, QObject* parent)
+    : QObject(parent), m_rootPath(std::move(rootPath)), m_cancelled(std::make_shared<std::atomic<bool>>(false)) {
+    qRegisterMetaType<std::shared_ptr<rc::filesystem::DiskUsageNode>>();
+}
+
+DiskUsageScanner::~DiskUsageScanner() {
+    // Safe even mid-scan: cancel() flips the flag the worker checks between entries, and
+    // wait() blocks until its QThread::create() lambda actually returns, so the scanner
+    // (and its m_cancelled/m_bytesScanned members the lambda still references) is never
+    // destroyed while the worker thread could still touch it.
+    if (m_thread) {
+        cancel();
+        m_thread->wait();
+    }
+}
+
+void DiskUsageScanner::start() {
+    // QThread::create()'s callable runs *in* the new thread (unlike connecting a signal
+    // to a slot on `this`, which -- since `this` never leaves the UI thread -- would just
+    // get queued back onto the UI thread and defeat the whole point).
+    m_thread.reset(QThread::create([this]() {
+        QFileInfo rootInfo(m_rootPath);
+        std::shared_ptr<DiskUsageNode> root;
+        if (rootInfo.exists()) {
+            const QString name = rootInfo.fileName().isEmpty() ? m_rootPath : rootInfo.fileName();
+            if (rootInfo.isDir()) {
+                root = scanDirectory(rootInfo.absoluteFilePath(), name, nullptr);
+            } else {
+                root = std::make_shared<DiskUsageNode>();
+                root->name = name;
+                root->absolutePath = rootInfo.absoluteFilePath();
+                root->isDir = false;
+                root->sizeBytes = rootInfo.size();
+                root->fileCount = 1;
+            }
+        }
+        maybeReportProgress(m_rootPath, true);
+
+        const bool cancelled = m_cancelled->load();
+        QMetaObject::invokeMethod(
+            this, [this, root, cancelled]() { emit finished(root, cancelled); }, Qt::QueuedConnection);
+    }));
+    m_thread->start();
+}
+
+void DiskUsageScanner::cancel() {
+    m_cancelled->store(true);
+}
+
+std::shared_ptr<DiskUsageNode> DiskUsageScanner::scanDirectory(const QString& absolutePath, const QString& name,
+                                                                DiskUsageNode* parent) {
+    auto node = std::make_shared<DiskUsageNode>();
+    node->name = name;
+    node->absolutePath = absolutePath;
+    node->isDir = true;
+    node->parent = parent;
+
+    if (m_cancelled->load())
+        return node;
+
+    QDir dir(absolutePath);
+    // Hidden + System so the total genuinely matches what's on disk (a folder full of
+    // hidden dotfiles or Windows system files shouldn't quietly vanish from the map) --
+    // this mirrors what the map is *for* (finding what's eating space), even though the
+    // panel view itself defaults to hiding these.
+    const QDir::Filters filters = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System;
+    const auto infos = dir.entryInfoList(filters, QDir::NoSort);
+
+    node->children.reserve(infos.size());
+    for (const QFileInfo& info : infos) {
+        if (m_cancelled->load())
+            break;
+
+        const QString childPath = info.absoluteFilePath();
+        if (info.isDir() && !isSymlinkOrJunction(childPath)) {
+            auto childNode = scanDirectory(childPath, info.fileName(), node.get());
+            node->sizeBytes += childNode->sizeBytes;
+            node->fileCount += childNode->fileCount;
+            node->children.push_back(std::move(childNode));
+        } else {
+            // A plain file, or a symlink/junction -- counted as its own (usually tiny)
+            // entry but never descended into, same rule DirectoryListing/CopyJob use: a
+            // junction pointing at an ancestor would otherwise recurse forever, and one
+            // pointing outside the scanned tree would silently pull in space that isn't
+            // really "under" this folder.
+            auto leaf = std::make_shared<DiskUsageNode>();
+            leaf->name = info.fileName();
+            leaf->absolutePath = childPath;
+            leaf->isDir = false;
+            leaf->parent = node.get();
+            leaf->sizeBytes = info.size();
+            leaf->fileCount = 1;
+
+            node->sizeBytes += leaf->sizeBytes;
+            node->fileCount += leaf->fileCount;
+            ++m_filesScanned;
+            m_bytesScanned += leaf->sizeBytes;
+            // Everything that reads `leaf` must happen before this move -- a moved-from
+            // shared_ptr is empty, and dereferencing it afterwards is undefined behavior.
+            node->children.push_back(std::move(leaf));
+        }
+        maybeReportProgress(childPath, false);
+    }
+
+    std::sort(node->children.begin(), node->children.end(),
+              [](const std::shared_ptr<DiskUsageNode>& a, const std::shared_ptr<DiskUsageNode>& b) {
+                  return a->sizeBytes > b->sizeBytes;
+              });
+    return node;
+}
+
+void DiskUsageScanner::maybeReportProgress(const QString& currentPath, bool force) {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!force && now - m_lastProgressMs < 150)
+        return;
+    m_lastProgressMs = now;
+
+    const qint64 bytes = m_bytesScanned;
+    const qint64 files = m_filesScanned;
+    QMetaObject::invokeMethod(
+        this, [this, bytes, files, currentPath]() { emit progress(bytes, files, currentPath); }, Qt::QueuedConnection);
+}
+
+} // namespace rc::filesystem

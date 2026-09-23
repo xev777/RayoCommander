@@ -122,6 +122,40 @@ con el logo de la aplicación, igual que RayoCopy.
   y el estilo Qt "Fusion" aplicado a toda la app, diálogos incluidos, para una apariencia
   consistente y estilizada en los tres sistemas operativos).
 
+**Herramientas avanzadas:**
+- **Espacio en disco** (clic derecho → "Espacio en disco aquí...", o Comandos → "Espacio
+  en disco..."): mapa visual proporcional del espacio ocupado (*treemap*), coloreado por
+  categoría de archivo (imágenes, vídeo, audio, documentos, comprimidos, código,
+  ejecutables), con carpetas anidadas dentro de carpetas hasta donde el tamaño del
+  rectángulo lo permite mostrar con claridad. El escaneo corre en un hilo aparte —la
+  ventana no se congela ni con cientos de miles de archivos— con progreso en vivo
+  (archivos/bytes analizados y ruta actual) y botón de cancelar. Un panel lateral muestra
+  el desglose por categoría con su tamaño y porcentaje, y un árbol expandible con nombre/
+  tamaño/%/elementos junto al mapa. Clic en una carpeta del mapa la explora (zoom dentro
+  de ella); "Ir a esta carpeta" navega el panel activo hasta ahí; "Abrir ubicación" hace
+  lo mismo con el archivo seleccionado en el árbol; "Eliminar..." lo manda a la papelera
+  (con la misma protección de archivos de sistema que F8) y recalcula los totales al
+  instante, sin tener que volver a analizar todo. La implementación (algoritmo de
+  *squarified treemap* de Bruls/Huizing/van Wijk, coloreado y trazado) es propia, no una
+  copia de ninguna otra herramienta de análisis de disco.
+- **Búsqueda eficiente** (Alt+F7, ampliada): igual que antes localiza archivos por patrón
+  de nombre (con comodines, y ahora varios patrones separados por `;`, p. ej.
+  `*.txt;*.log`) desde el panel activo hacia abajo, pero ahora corre en segundo plano
+  (nunca bloquea la ventana, aunque la búsqueda tarde) y **además puede buscar texto
+  dentro de los archivos** (case-insensitive, se salta binarios y archivos muy grandes
+  automáticamente para no perder tiempo). Resultados en vivo a medida que aparecen, con
+  tamaño de cada uno; "Abrir ubicación" (o doble clic) salta el panel activo directo ahí.
+- **Símbolo del sistema aquí** (clic derecho, y en Comandos): abre una terminal real ya
+  posicionada en la carpeta del panel activo, sin tener que escribir `cd`. En Windows hay
+  una segunda opción, **"...(administrador)"**, que la abre elevada (UAC) para tareas que
+  lo requieran; en macOS/Linux el equivalente eleva con `sudo` dentro de la misma
+  terminal.
+- **Rutas de red / UNC**: la línea de comandos también sirve de barra de direcciones —
+  escribir `cd \\servidor\recurso` (o `\\servidor\recurso` directamente, o una ruta con
+  letra de unidad como `D:\datos`) navega el panel activo ahí en vez de intentar
+  ejecutarlo como comando; un texto que no sea una ruta reconocible (p. ej. `dir` o
+  `git status`) se sigue mandando a la terminal, sin cambiar el comportamiento anterior.
+
 ## Por qué no usa Robocopy
 
 El motor de copia es propio (C++/`QThreadPool`, no Robocopy): Robocopy es exclusivo de
@@ -156,6 +190,17 @@ Revisión propia sobre todo lo agregado en las últimas fases (no un audit exter
 - **Borrar (F8)**: va a la papelera del sistema (`QFile::moveToTrash`), no es un borrado
   permanente; un archivo con el atributo de sistema protegido de Windows se excluye de
   raíz (nunca llega a intentarse), con un aviso explícito de cuáles se saltaron y por qué.
+- **Espacio en disco → Eliminar...**: reutiliza exactamente la misma protección que F8
+  (un archivo de sistema protegido de Windows se rechaza antes de intentar nada) y el
+  mismo `QFile::moveToTrash` (no hay borrado permanente nuevo en esta función).
+- **Símbolo del sistema aquí (administrador)**: solo se activa con una acción explícita
+  del usuario (clic en ese ítem del menú) y pasa por el propio diálogo de UAC de Windows
+  (o `sudo` interactivo en macOS/Linux) — la app nunca eleva privilegios por sí sola ni
+  guarda/reutiliza la contraseña.
+- **Navegación por ruta en la línea de comandos**: interceptar `cd <ruta>` o una ruta UNC
+  tecleada solo hace una comprobación de existencia (`QFileInfo::exists()/isDir()`) y
+  navega el panel — no ejecuta nada nuevo; cualquier otro texto sigue yendo, sin cambios,
+  a la terminal real del sistema como ya hacía antes.
 - QZipReader/QZipWriter son API *privada* de QtGui (no pública/estable entre versiones
   de Qt) — se aceptó ese trade-off para no sumar una librería externa nueva solo para
   ZIP; ver el comentario en `src/ui/ZipOperations.h`.

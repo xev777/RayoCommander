@@ -80,6 +80,16 @@ private:
     void joinFiles();
     void compressSelected();
     void extractSelectedZip();
+    void openDiskUsageAnalyzer(QString startPath = QString());
+    void openCommandPromptHere(bool elevated);
+    void handleCommandLineInput(const QString& input);
+
+    /// True (and navigates `side` there) if `input` looks like a filesystem path rather
+    /// than a shell command -- a bare "cd <path>" or a path/UNC share that actually
+    /// resolves to a directory. Lets the command line double as an address bar, and is
+    /// what makes typing e.g. "\\\\fileserver01\\share" jump the panel there instead of
+    /// spawning an external shell to run "\\fileserver01\share" as a command.
+    bool tryNavigateFromInput(core::PanelSide side, const QString& input);
 
     /// Source paths for an F5/F6/Delete/Properties-style operation: every marked row in
     /// the given panel, or just the current row if nothing's marked -- the one selection
