@@ -207,15 +207,15 @@ QVector<QRectF> squarify(const QVector<qreal>& items, QRectF rect) {
 }
 
 // How eagerly the map auto-expands nested folders on its own, as opposed to waiting for
-// the user to double-click into one. Tuned deliberately conservative: on a real, large
-// tree (a whole C:\, say) a shallow/tiny-rect-only cutoff still leaves enough room at
-// each level for grandchildren to individually clear it, so the view ends up auto-diving
-// many folders deep and showing a sea of small file fragments instead of the top-level
-// folders themselves -- exactly the "muy saturado" clutter this is meant to avoid. Capping
-// depth at 3 and requiring a much bigger minimum rect means the *default* view reads as
-// folders-as-blocks (like the reference screenshot); double-clicking any block still
-// re-roots the view on it for a full, uncapped breakdown of just that folder.
-constexpr int kMaxDepth = 3;
+// the user to double-click into one. Even a depth-3/55px cutoff still left two levels of
+// auto-nesting visible on a real, large tree (a whole C:\, say) -- folders big enough to
+// clear 55px commonly have their own subfolders big enough to clear it too, so the
+// default view was still a dense mosaic instead of reading as clean folder blocks. Only
+// showing the *current* view's direct children (kMaxDepth = 1: nothing below the
+// top level ever auto-subdivides, no matter how large) is what actually reads as
+// "folders as blocks" -- double-clicking any block still re-roots the view on it for
+// that folder's own full breakdown, so no detail is lost, just not shown all at once.
+constexpr int kMaxDepth = 1;
 constexpr qreal kMinRectToRecurse = 55.0;
 constexpr qreal kMinRectToLabel = 32.0;
 
