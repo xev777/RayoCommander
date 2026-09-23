@@ -19,6 +19,7 @@ set(RC_UI_SOURCES
     PropertiesDialog.cpp
     HelpDialog.cpp
     DriveBar.cpp
+    ZipOperations.cpp
     SplashWindow.cpp
     CodeEditor.cpp
     SyntaxHighlighter.cpp
@@ -51,6 +52,10 @@ target_link_libraries(rayocommander_app PRIVATE
     rc_i18n
     rc_settings
     Qt6::Widgets
+    # QZipReader/QZipWriter (ZipOperations.cpp) are QtGui *private* API: undocumented,
+    # no ABI/API stability guarantee across Qt versions -- accepted deliberately to avoid
+    # a new third-party archive library dependency just for ZIP compress/extract.
+    Qt6::GuiPrivate
 )
 
 # Spanish is the tr() source text itself (see TranslationManager) -- only English needs

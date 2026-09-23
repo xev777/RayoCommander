@@ -11,4 +11,12 @@ namespace rc::filesystem {
 /// user actually selected would silently pull in files they never asked for.
 bool isSymlinkOrJunction(const QString& absolutePath);
 
+/// Guards ZIP extraction against "Zip slip": a malicious archive entry named e.g.
+/// "../../../../Windows/System32/evil.dll" or "C:/Windows/evil.dll" that would otherwise
+/// write outside the extraction folder the user chose. Rejects any entry path that's
+/// absolute, or that (after resolving it against `destDir` and normalizing "." / "..")
+/// doesn't stay inside `destDir`. Pure string/path logic -- no filesystem access, so it's
+/// usable (and testable) before anything is actually written to disk.
+bool isSafeExtractionPath(const QString& destDir, const QString& entryRelativePath);
+
 } // namespace rc::filesystem

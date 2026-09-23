@@ -15,11 +15,17 @@ con el logo de la aplicación, igual que RayoCopy.
 **Núcleo (doble panel):**
 - Dos paneles muestran directorios reales, con navegación completa por teclado (flechas,
   Home/End, PgUp/PgDn, Enter entra a carpeta, Backspace sube).
-- Tab cambia el panel activo; **Insert o Espacio** marcan/desmarcan el archivo actual y
-  avanzan a la siguiente fila (igual que el Norton Commander original). También se puede
-  marcar **arrastrando el mouse** (selección rectangular): el marcado sigue siendo el
-  bitset propio de la app (resaltado en amarillo), no la selección nativa de Qt, para no
-  perder el look clásico de "fila actual" vs. "archivos marcados".
+- Tab cambia el panel activo; una **luz** junto a cada unidad (verde = activo, gris =
+  inactivo) lo indica sin depender solo del color del borde. **Insert o Espacio**
+  marcan/desmarcan el archivo actual y avanzan a la siguiente fila (igual que el Norton
+  Commander original). También se puede marcar **arrastrando el mouse** (selección
+  rectangular): el marcado sigue siendo el bitset propio de la app (resaltado en
+  amarillo), no la selección nativa de Qt, para no perder el look clásico de "fila
+  actual" vs. "archivos marcados".
+- **Clic derecho** en un panel abre un menú contextual (Ver, Editar, Copiar, Mover,
+  Borrar, Comprimir/Extraer, Crear directorio, Renombrado múltiple, Propiedades), con las
+  opciones no aplicables (p. ej. "Ver" sobre una carpeta) deshabilitadas en vez de
+  ocultas.
 - Una **unidad/volumen** desplegable arriba de cada panel (letras en Windows, puntos de
   montaje en Linux/macOS) permite saltar de disco con un clic; se actualiza sola cada
   ~2 segundos, así que conectar una memoria USB la hace aparecer sin reiniciar la app.
@@ -46,7 +52,9 @@ con el logo de la aplicación, igual que RayoCopy.
   licencia, créditos).
 - **F2 — Menú de usuario**: comandos personalizados (etiqueta + línea de comando) que se
   ejecutan en la carpeta del panel activo. Editable desde el propio menú.
-- **F3 — Ver**: visor de solo lectura, texto o hexadecimal.
+- **F3 — Ver**: visor de solo lectura — texto, hexadecimal, o la imagen en sí para
+  cualquier formato que Qt sepa decodificar en este build (PNG/JPEG/GIF/BMP/ICO/SVG...,
+  detectado por extensión contra los codecs realmente cargados, no una lista fija).
 - **F4 — Editar**: editor integrado con números de línea, resaltado de sintaxis
   (C/C++, Python, JSON, XML/HTML, Markdown, INI, Shell — según la extensión), buscar
   (Ctrl+F), buscar y reemplazar (Ctrl+H), ir a la línea (Ctrl+G), ajuste de línea
@@ -68,6 +76,13 @@ con el logo de la aplicación, igual que RayoCopy.
   seleccionado.
 - **Dividir/unir archivos** (Archivos): parte un archivo en trozos de tamaño configurable
   (`.001`, `.002`...) o los vuelve a unir.
+- **Comprimir a ZIP... / Extraer aquí** (Archivos, y en el menú contextual): crea un
+  `.zip` con los elementos marcados (nivel de compresión configurable en Opciones), o
+  extrae el `.zip` seleccionado a una subcarpeta con su mismo nombre. Sin librerías
+  externas nuevas — usa las clases `QZipReader`/`QZipWriter` internas de Qt. La
+  extracción está protegida contra "Zip Slip" (una ruta como `../../evil` dentro del
+  archivo) y contra "zip bomb" (un tamaño declarado desproporcionado): ambas cancelan
+  toda la extracción con un aviso en vez de escribir nada fuera de la carpeta destino.
 - **Línea de comandos** (abajo, con su prompt `ruta>`): escribe un comando y Enter lo
   ejecuta en una terminal real del sistema, en la carpeta del panel activo — `cmd.exe`
   en Windows, `Terminal.app` en macOS (vía AppleScript), y en Linux la primera terminal
@@ -82,11 +97,16 @@ con el logo de la aplicación, igual que RayoCopy.
 
 **Idioma y tema:**
 - Español (idioma nativo/prioritario, texto fuente de la app) e inglés (catálogo de
-  traducción) seleccionables.
-- Tres temas (F9 → Opciones → Configuración): **Clásico** (recreación original de la
-  paleta azul/cian retro, sin assets de Norton Commander, con la fuente libre
+  traducción) seleccionables en F9 → Opciones → Configuración. También se pueden
+  **cargar paquetes de idioma adicionales**: cualquier archivo `.qm` (formato estándar
+  de traducción de Qt) desde "Cargar paquete de idioma...", sin recompilar la app —
+  quedan recordados entre sesiones.
+- Tres temas/skins (F9 → Opciones → Configuración): **Clásico** (recreación original de
+  la paleta azul/cian retro, sin assets de Norton Commander, con la fuente libre
   [Px437 IBM VGA 8x16](themes/classic/fonts/ATTRIBUTION.md) CC BY-SA 4.0 para el look
-  bitmap DOS auténtico), **Oscuro** y **Claro** (modernos).
+  bitmap DOS auténtico), **Oscuro**, y **Claro** (estilo Windows moderno, con el estilo
+  Qt "Fusion" aplicado a toda la app — diálogos incluidos — para una apariencia
+  consistente en los tres sistemas operativos).
 
 ## Por qué no usa Robocopy
 
@@ -96,6 +116,35 @@ velocidad para muchos archivos pequeños (misma estrategia validada en RayoCopy:
 primero, copiar en paralelo con un pool acotado) y funciona igual en Linux y macOS. El
 número de hilos es ajustable desde Opciones si el automático no es el ideal para tu disco.
 
+## Seguridad
+
+Revisión propia sobre todo lo agregado en las últimas fases (no un audit externo):
+
+- **Extracción de ZIP**: protegida contra *Zip Slip* (una entrada con `../` que escriba
+  fuera de la carpeta destino) y contra *zip bomb* (un tamaño declarado
+  desproporcionado) — ambas casos cancelan toda la extracción con un aviso claro, sin
+  escribir nada. Cubierto por tests dedicados
+  (`tests/filesystem/PathUtilsTest.cpp`, `tests/ui/ZipOperationsTest.cpp`), incluyendo
+  uno que craftea un ZIP adversarial directamente para confirmar que la defensa
+  realmente se ejerce. Las entradas symlink de un ZIP nunca se recrean (evita usarlas
+  para redirigir una escritura posterior fuera del destino).
+- **Propiedades → renombrar**: el campo "Nombre" rechaza `/` y `\`, para que no pueda
+  convertirse en un mover-oculto hacia una ruta arbitraria (`../../otra_carpeta/x`); para
+  mover un archivo a propósito está F6.
+- **Línea de comandos / F2 Menú de usuario**: ejecutan lo que el usuario escribe a
+  propósito, en su propia terminal/shell local — mismo modelo de confianza que abrir una
+  terminal manualmente, no una superficie nueva de "inyección" (el texto nunca viene de
+  una fuente externa/remota).
+- **Motor de copia/mover**: no sigue symlinks ni junctions al enumerar (evita bucles
+  infinitos y copiar fuera del árbol seleccionado); F6 solo borra un archivo de origen
+  después de confirmar que su copia particular terminó bien, y solo limpia carpetas de
+  origen que quedaron realmente vacías (ver los tests de `CopyJobTest.cpp`).
+- **Borrar (F8)**: va a la papelera del sistema (`QFile::moveToTrash`), no es un borrado
+  permanente.
+- QZipReader/QZipWriter son API *privada* de QtGui (no pública/estable entre versiones
+  de Qt) — se aceptó ese trade-off para no sumar una librería externa nueva solo para
+  ZIP; ver el comentario en `src/ui/ZipOperations.h`.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),
@@ -104,8 +153,9 @@ autocontenido — no requiere Qt ni el runtime de Visual C++ instalados aparte. 
 
 ## Pendiente (fases posteriores)
 
-Archivos ZIP/7z navegables como carpeta (necesita una librería externa), instaladores
-nativos para Linux/macOS, verificación real en Linux/macOS (el CI de GitHub Actions ya
+Navegar *dentro* de un ZIP como si fuera una carpeta más (distinto de comprimir/extraer,
+que ya existe); formatos de archivo comprimido además de ZIP (7z, tar.gz); instaladores
+nativos para Linux/macOS; verificación real en Linux/macOS (el CI de GitHub Actions ya
 compila y corre las pruebas en los 3 sistemas en cada push, pero conviene probarlo a mano
 también).
 

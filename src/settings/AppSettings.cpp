@@ -38,6 +38,51 @@ void AppSettings::setThemeId(const QString& id) {
     m_settings.setValue(QStringLiteral("ui/theme"), id);
 }
 
+QString AppSettings::languageId() const {
+    return m_settings.value(QStringLiteral("ui/language"), QStringLiteral("es")).toString();
+}
+
+void AppSettings::setLanguageId(const QString& id) {
+    m_settings.setValue(QStringLiteral("ui/language"), id);
+}
+
+QVector<LanguagePack> AppSettings::languagePacks() const {
+    QVector<LanguagePack> result;
+    const int size = m_settings.beginReadArray(QStringLiteral("languagePacks"));
+    for (int i = 0; i < size; ++i) {
+        m_settings.setArrayIndex(i);
+        result.push_back({ m_settings.value(QStringLiteral("label")).toString(),
+                            m_settings.value(QStringLiteral("qmPath")).toString() });
+    }
+    m_settings.endArray();
+    return result;
+}
+
+void AppSettings::addLanguagePack(const LanguagePack& pack) {
+    QVector<LanguagePack> packs = languagePacks();
+    for (const LanguagePack& existing : packs) {
+        if (existing.qmPath == pack.qmPath)
+            return; // already remembered
+    }
+    packs.push_back(pack);
+
+    m_settings.beginWriteArray(QStringLiteral("languagePacks"));
+    for (int i = 0; i < packs.size(); ++i) {
+        m_settings.setArrayIndex(i);
+        m_settings.setValue(QStringLiteral("label"), packs[i].label);
+        m_settings.setValue(QStringLiteral("qmPath"), packs[i].qmPath);
+    }
+    m_settings.endArray();
+}
+
+int AppSettings::compressionLevel() const {
+    return m_settings.value(QStringLiteral("archive/compressionLevel"), 6).toInt();
+}
+
+void AppSettings::setCompressionLevel(int level) {
+    m_settings.setValue(QStringLiteral("archive/compressionLevel"), level);
+}
+
 QVector<UserMenuEntry> AppSettings::userMenuEntries() const {
     QVector<UserMenuEntry> result;
     const int size = m_settings.beginReadArray(QStringLiteral("userMenu"));

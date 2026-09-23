@@ -3,6 +3,7 @@
 #include "ui/PanelTableModel.h"
 
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -99,6 +100,18 @@ void PanelTableView::mouseReleaseEvent(QMouseEvent* event) {
         return; // a real marquee drag isn't also a click that should move the cursor row
 
     QTableView::mouseReleaseEvent(event);
+}
+
+void PanelTableView::contextMenuEvent(QContextMenuEvent* event) {
+    // Right-clicking a row moves the cursor there first (standard file-manager UX), so
+    // whatever the menu's actions do (Ver, Propiedades, ...) act on the row the user
+    // actually right-clicked, not wherever the cursor happened to be already.
+    const QModelIndex index = indexAt(event->pos());
+    if (index.isValid())
+        setCurrentIndex(index);
+    if (!hasFocus())
+        setFocus();
+    emit contextMenuRequested(event->globalPos());
 }
 
 void PanelTableView::updateMarksForRubberBand(const QRect& rect, bool addToExisting) {

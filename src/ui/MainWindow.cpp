@@ -18,6 +18,7 @@
 #include "ui/SearchDialog.h"
 #include "ui/UserMenuDialog.h"
 #include "ui/ViewerDialog.h"
+#include "ui/ZipOperations.h"
 #include "ui/theme/ClassicTheme.h"
 #include "ui/theme/ModernThemes.h"
 
@@ -67,6 +68,10 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
 
     p.pathLabel = new QLabel(p.frame);
     p.pathLabel->setToolTip(QObject::tr("Ruta actual de este panel"));
+    p.activeLight = new QLabel(p.frame);
+    p.activeLight->setFixedSize(12, 12);
+    p.activeLight->setToolTip(
+        QObject::tr("Indica cuál panel está activo -- Tab cambia entre izquierdo y derecho"));
     p.driveBar = new DriveBar(p.frame);
     p.model = new PanelTableModel(p.frame);
     p.view = new PanelTableView(p.frame);
@@ -75,9 +80,14 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     p.view->setItemDelegate(p.delegate);
     p.view->horizontalHeader()->setSectionResizeMode(PanelTableModel::NameColumn, QHeaderView::Stretch);
 
+    auto* topRow = new QHBoxLayout;
+    topRow->setContentsMargins(0, 0, 0, 0);
+    topRow->addWidget(p.activeLight);
+    topRow->addWidget(p.driveBar, 1);
+
     auto* layout = new QVBoxLayout(p.frame);
     layout->setContentsMargins(2, 2, 2, 2);
-    layout->addWidget(p.driveBar);
+    layout->addLayout(topRow);
     layout->addWidget(p.pathLabel);
     layout->addWidget(p.view, 1);
 
@@ -91,9 +101,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     connect(&m_themeManager, &ThemeManager::themeChanged, this, [this](const Theme&) { applyTheme(); });
     connect(&m_translationManager, &i18n::TranslationManager::languageChanged, this,
-            [this](const QLocale&) { retranslateUi(); });
+            [this](const QString&) { retranslateUi(); });
 
     m_themeManager.setTheme(themeById(m_settings.themeId()));
+    m_translationManager.setLanguage(m_settings.languageId());
 
     const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     navigateTo(PanelSide::Left, home);
@@ -123,6 +134,8 @@ void MainWindow::buildUi() {
         });
         connect(p->view, &QTableView::doubleClicked, this,
                 [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
+        connect(p->view, &PanelTableView::contextMenuRequested, this,
+                [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); });
         connect(p->driveBar, &DriveBar::driveSelected, this, [this, side](const QString& path) {
             navigateTo(side, path);
         });
@@ -197,6 +210,12 @@ void MainWindow::buildAppMenu() {
     filesMenu->addAction(tr("Dividir archivo..."), this, [this]() { execute(CommandId::SplitFile, m_activeSide); });
     filesMenu->addAction(tr("Unir archivos..."), this, [this]() { execute(CommandId::JoinFiles, m_activeSide); });
     filesMenu->addSeparator();
+    filesMenu
+        ->addAction(tr("Comprimir a ZIP..."), this, [this]() { execute(CommandId::CompressToZip, m_activeSide); })
+        ->setStatusTip(tr("Crea un archivo .zip con los elementos marcados (o el actual)"));
+    filesMenu->addAction(tr("Extraer aquí"), this, [this]() { execute(CommandId::ExtractHere, m_activeSide); })
+        ->setStatusTip(tr("Extrae el .zip seleccionado a una subcarpeta con su mismo nombre"));
+    filesMenu->addSeparator();
     filesMenu->addAction(tr("Salir\tF10"), this, [this]() { execute(CommandId::Quit, m_activeSide); });
 
     auto* commandsMenu = menu->addMenu(tr("Comandos"));
@@ -230,6 +249,12 @@ void MainWindow::applyTheme() {
         p->pathLabel->setStyleSheet(
             QStringLiteral("color: %1; background-color: %2;").arg(theme.menuForeground.name(), theme.menuBackground.name()));
         p->pathLabel->setFont(theme.monospaceFont);
+        // The "which panel is active" light: a bright green dot for the active panel, a
+        // dim gray one for the other -- an explicit indicator alongside the border-color
+        // change, for at-a-glance clarity independent of theme/border contrast.
+        p->activeLight->setStyleSheet(
+            QStringLiteral("background-color: %1; border-radius: 6px; border: 1px solid %2;")
+                .arg(active ? QStringLiteral("#2ECC40") : QStringLiteral("#777777"), theme.menuBackground.name()));
         p->driveBar->setTheme(theme);
         p->view->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
         p->delegate->setTheme(theme);
@@ -325,6 +350,12 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::OpenHelp:
         openHelp();
+        break;
+    case CommandId::CompressToZip:
+        compressSelected();
+        break;
+    case CommandId::ExtractHere:
+        extractSelectedZip();
         break;
     case CommandId::Cancel:
         if (m_activeJob)
@@ -607,6 +638,8 @@ void MainWindow::openOptions() {
     OptionsDialog dialog(m_settings, this);
     connect(&dialog, &OptionsDialog::themeChanged, this,
             [this](const QString& id) { m_themeManager.setTheme(themeById(id)); });
+    connect(&dialog, &OptionsDialog::languageChanged, this,
+            [this](const QString& id) { m_translationManager.setLanguage(id); });
     dialog.exec();
 }
 
@@ -731,6 +764,62 @@ void MainWindow::joinFiles() {
     }
 
     QMessageBox::information(this, tr("Unir archivos"), tr("%1 parte(s) unidas en %2.").arg(parts.size()).arg(baseName));
+    navigateTo(m_activeSide, p.model->currentPath());
+}
+
+void MainWindow::compressSelected() {
+    Panel& p = panel(m_activeSide);
+    const QVector<QString> paths = selectedPaths(p);
+    if (paths.isEmpty())
+        return;
+
+    const QString defaultName =
+        paths.size() == 1 ? QFileInfo(paths.first()).completeBaseName() : QFileInfo(p.model->currentPath()).fileName();
+    bool ok = false;
+    const QString name = QInputDialog::getText(this, tr("Comprimir a ZIP"), tr("Nombre del archivo .zip:"),
+                                                 QLineEdit::Normal,
+                                                 (defaultName.isEmpty() ? QStringLiteral("archivo") : defaultName)
+                                                     + QStringLiteral(".zip"),
+                                                 &ok);
+    if (!ok || name.trimmed().isEmpty())
+        return;
+
+    const QString zipPath = QDir(p.model->currentPath()).filePath(name);
+    if (QFile::exists(zipPath)
+        && QMessageBox::question(this, tr("Comprimir a ZIP"), tr("%1 ya existe. ¿Sobrescribir?").arg(name))
+            != QMessageBox::Yes) {
+        return;
+    }
+
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QString error;
+    const bool success = compressToZip(zipPath, paths, m_settings.compressionLevel(), &error);
+    QApplication::restoreOverrideCursor();
+
+    if (!success)
+        QMessageBox::warning(this, tr("Comprimir a ZIP"), error);
+    navigateTo(m_activeSide, p.model->currentPath());
+}
+
+void MainWindow::extractSelectedZip() {
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0 || p.model->entryAt(row).isDir
+        || QFileInfo(p.model->entryAt(row).name).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) != 0) {
+        QMessageBox::warning(this, tr("Extraer aquí"), tr("Selecciona un archivo .zip."));
+        return;
+    }
+
+    const QString zipPath = QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name);
+    const QString destDir = QDir(p.model->currentPath()).filePath(QFileInfo(zipPath).completeBaseName());
+
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QString error;
+    const bool success = extractZip(zipPath, destDir, &error);
+    QApplication::restoreOverrideCursor();
+
+    if (!success)
+        QMessageBox::warning(this, tr("Extraer aquí"), error);
     navigateTo(m_activeSide, p.model->currentPath());
 }
 
@@ -867,6 +956,40 @@ void MainWindow::runShellCommand(const QString& command) {
                           tr("No se encontró una terminal instalada (se probó x-terminal-emulator, "
                              "gnome-terminal, konsole, xfce4-terminal, xterm)."));
 #endif
+}
+
+void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
+    m_activeSide = side;
+    Panel& p = panel(side);
+    const int row = p.view->currentIndex().row();
+    const bool hasSelection = row >= 0;
+    const bool isFile = hasSelection && !p.model->entryAt(row).isDir;
+    const bool isZip = isFile
+        && QFileInfo(p.model->entryAt(row).name).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) == 0;
+
+    QMenu menu(this);
+    auto addCmd = [&](const QString& text, CommandId cmd, bool enabled = true) {
+        QAction* action = menu.addAction(text, this, [this, cmd, side]() { execute(cmd, side); });
+        action->setEnabled(enabled);
+        return action;
+    };
+
+    addCmd(tr("Ver"), CommandId::OpenViewer, isFile);
+    addCmd(tr("Editar"), CommandId::OpenEditor, isFile);
+    menu.addSeparator();
+    addCmd(tr("Copiar"), CommandId::CopySelected, hasSelection);
+    addCmd(tr("Mover"), CommandId::MoveSelected, hasSelection);
+    addCmd(tr("Borrar"), CommandId::DeleteSelected, hasSelection);
+    menu.addSeparator();
+    addCmd(tr("Comprimir a ZIP..."), CommandId::CompressToZip, hasSelection);
+    addCmd(tr("Extraer aquí"), CommandId::ExtractHere, isZip);
+    menu.addSeparator();
+    addCmd(tr("Crear directorio..."), CommandId::CreateDirectory);
+    addCmd(tr("Renombrado múltiple..."), CommandId::MultiRename);
+    menu.addSeparator();
+    addCmd(tr("Propiedades..."), CommandId::FileProperties, hasSelection);
+
+    menu.exec(globalPos);
 }
 
 } // namespace rc::ui

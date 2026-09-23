@@ -18,6 +18,13 @@ struct UserMenuEntry {
     QString command;
 };
 
+/// A user-loaded .qm translation file (Options -> "Cargar paquete de idioma..."),
+/// remembered across restarts so it doesn't have to be re-browsed-to every time.
+struct LanguagePack {
+    QString label;
+    QString qmPath;
+};
+
 /// Thin QSettings wrapper -- the one place that knows the persisted keys, so nothing
 /// else in the app hardcodes a QSettings key string.
 class AppSettings {
@@ -43,6 +50,20 @@ public:
     /// actual Theme instances. Defaults to "classic".
     QString themeId() const;
     void setThemeId(const QString& id);
+
+    /// "es" (Spanish, the tr() source text -- no translator needed) or "en" (the
+    /// bundled compiled catalog) by default; can also be the absolute path of a
+    /// user-loaded .qm file from languagePacks(), used as-is by TranslationManager.
+    QString languageId() const;
+    void setLanguageId(const QString& id);
+
+    QVector<LanguagePack> languagePacks() const;
+    void addLanguagePack(const LanguagePack& pack);
+
+    /// Compression level for the F9 -> Archivos -> Comprimir a ZIP... feature, 0
+    /// (sin comprimir/solo almacenar) to 9 (máxima), default 6.
+    int compressionLevel() const;
+    void setCompressionLevel(int level);
 
     QVector<UserMenuEntry> userMenuEntries() const;
     void setUserMenuEntries(const QVector<UserMenuEntry>& entries);

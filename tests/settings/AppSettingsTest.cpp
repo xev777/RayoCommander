@@ -44,6 +44,38 @@ TEST_CASE("User menu entries persist in order", "[AppSettings]") {
     REQUIRE(loaded[1].label == "Listar");
 }
 
+TEST_CASE("Language packs are deduplicated by path and round-trip", "[AppSettings]") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    AppSettings settings(tempIniPath(dir));
+
+    REQUIRE(settings.languageId() == "es");
+    REQUIRE(settings.languagePacks().isEmpty());
+
+    settings.addLanguagePack({ "Français", "/packs/fr.qm" });
+    settings.addLanguagePack({ "Français (updated label)", "/packs/fr.qm" }); // same path: ignored
+    settings.addLanguagePack({ "Deutsch", "/packs/de.qm" });
+
+    const auto packs = settings.languagePacks();
+    REQUIRE(packs.size() == 2);
+    REQUIRE(packs[0].label == "Français");
+    REQUIRE(packs[0].qmPath == "/packs/fr.qm");
+    REQUIRE(packs[1].qmPath == "/packs/de.qm");
+
+    settings.setLanguageId("/packs/fr.qm");
+    REQUIRE(settings.languageId() == "/packs/fr.qm");
+}
+
+TEST_CASE("Compression level defaults to 6 and round-trips", "[AppSettings]") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    AppSettings settings(tempIniPath(dir));
+
+    REQUIRE(settings.compressionLevel() == 6);
+    settings.setCompressionLevel(9);
+    REQUIRE(settings.compressionLevel() == 9);
+}
+
 TEST_CASE("Directory history is newest-first, deduplicated, and capped", "[AppSettings]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include <QLocale>
 #include <QObject>
+#include <QString>
 #include <QTranslator>
 #include <memory>
 
@@ -17,19 +17,20 @@ class TranslationManager : public QObject {
 public:
     explicit TranslationManager(QObject* parent = nullptr);
 
-    /// Installs the translator for `locale` (currently: "es" or anything else = English
-    /// fallback with no translator installed). Emits languageChanged() so MainWindow can
-    /// retranslate its UI.
-    void setLanguage(const QLocale& locale);
+    /// `languageId` is "es" (no translator -- Spanish is the tr() source text itself),
+    /// "en" (the bundled compiled catalog, loaded from the app's own resources), or the
+    /// absolute path to a user-loaded .qm file (see AppSettings::languagePacks()).
+    /// Emits languageChanged() so MainWindow can retranslate its UI either way.
+    void setLanguage(const QString& languageId);
 
-    QLocale currentLanguage() const { return m_currentLocale; }
+    QString currentLanguageId() const { return m_currentId; }
 
 signals:
-    void languageChanged(const QLocale& locale);
+    void languageChanged(const QString& languageId);
 
 private:
     std::unique_ptr<QTranslator> m_translator;
-    QLocale m_currentLocale;
+    QString m_currentId = QStringLiteral("es");
 };
 
 } // namespace rc::i18n

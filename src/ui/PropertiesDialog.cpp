@@ -123,11 +123,19 @@ void PropertiesDialog::save() {
     QString currentPath = m_path;
 
     if (!newName.isEmpty() && newName != info.fileName()) {
-        const QString newPath = QDir(info.absolutePath()).filePath(newName);
-        if (!QFile::rename(currentPath, newPath)) {
-            QMessageBox::warning(this, tr("Propiedades"), tr("No se pudo renombrar a \"%1\".").arg(newName));
+        // "Nombre" renames in place -- it must never double as a way to relocate the
+        // file to an arbitrary path (e.g. typing "../../elsewhere/x"). F6 Move already
+        // covers intentionally relocating a file; this field shouldn't do it by accident.
+        if (newName.contains(QLatin1Char('/')) || newName.contains(QLatin1Char('\\'))) {
+            QMessageBox::warning(this, tr("Propiedades"),
+                                  tr("El nombre no puede contener \"/\" ni \"\\\". Para mover el archivo, usa F6."));
         } else {
-            currentPath = newPath;
+            const QString newPath = QDir(info.absolutePath()).filePath(newName);
+            if (!QFile::rename(currentPath, newPath)) {
+                QMessageBox::warning(this, tr("Propiedades"), tr("No se pudo renombrar a \"%1\".").arg(newName));
+            } else {
+                currentPath = newPath;
+            }
         }
     }
 

@@ -3,8 +3,14 @@
 
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
+#include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
 
@@ -38,13 +44,33 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
     // Order matches the id strings AppSettings::themeId()/setThemeId() use.
     m_themeCombo->addItem(tr("Clásico (retro DOS)"), QStringLiteral("classic"));
     m_themeCombo->addItem(tr("Oscuro"), QStringLiteral("dark"));
-    m_themeCombo->addItem(tr("Claro"), QStringLiteral("light"));
+    m_themeCombo->addItem(tr("Claro (estilo Windows)"), QStringLiteral("light"));
     m_themeCombo->setCurrentIndex(m_themeCombo->findData(m_settings.themeId()));
+
+    m_languageCombo = new QComboBox(this);
+    populateLanguageCombo();
+    auto* loadPackButton = new QPushButton(tr("Cargar paquete de idioma..."), this);
+    loadPackButton->setToolTip(
+        tr("Instala un archivo .qm (paquete de idioma de Qt) adicional, sin necesidad de "
+           "recompilar la aplicación."));
+    connect(loadPackButton, &QPushButton::clicked, this, &OptionsDialog::loadLanguagePack);
+    auto* languageRow = new QHBoxLayout;
+    languageRow->addWidget(m_languageCombo, 1);
+    languageRow->addWidget(loadPackButton);
+
+    m_compressionLevelSpin = new QSpinBox(this);
+    m_compressionLevelSpin->setRange(0, 9);
+    m_compressionLevelSpin->setValue(m_settings.compressionLevel());
+    m_compressionLevelSpin->setToolTip(
+        tr("Nivel de compresión para \"Comprimir a ZIP...\": 0 solo almacena (más rápido, sin "
+           "comprimir), 9 comprime al máximo (más lento)."));
 
     auto* form = new QFormLayout;
     form->addRow(tr("Hilos de copia (F5):"), m_threadCountSpin);
     form->addRow(tr("Si el archivo ya existe:"), m_overwriteCombo);
     form->addRow(tr("Tema:"), m_themeCombo);
+    form->addRow(tr("Idioma:"), languageRow);
+    form->addRow(tr("Nivel de compresión ZIP:"), m_compressionLevelSpin);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
@@ -58,14 +84,49 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
     layout->addWidget(buttons);
 }
 
+void OptionsDialog::populateLanguageCombo() {
+    m_languageCombo->clear();
+    m_languageCombo->addItem(tr("Español"), QStringLiteral("es"));
+    m_languageCombo->addItem(tr("English"), QStringLiteral("en"));
+    for (const auto& pack : m_settings.languagePacks())
+        m_languageCombo->addItem(pack.label, pack.qmPath);
+
+    const int index = m_languageCombo->findData(m_settings.languageId());
+    m_languageCombo->setCurrentIndex(index >= 0 ? index : 0);
+}
+
+void OptionsDialog::loadLanguagePack() {
+    const QString path =
+        QFileDialog::getOpenFileName(this, tr("Cargar paquete de idioma"), QString(), tr("Paquetes de idioma (*.qm)"));
+    if (path.isEmpty())
+        return;
+
+    bool ok = false;
+    QString label = QInputDialog::getText(this, tr("Cargar paquete de idioma"), tr("Nombre para mostrar:"),
+                                           QLineEdit::Normal, QFileInfo(path).completeBaseName(), &ok);
+    if (!ok || label.trimmed().isEmpty())
+        return;
+
+    m_settings.addLanguagePack({ label, path });
+    populateLanguageCombo();
+    m_languageCombo->setCurrentIndex(m_languageCombo->findData(path));
+}
+
 void OptionsDialog::save() {
     m_settings.setCopyThreadCount(m_threadCountSpin->value());
     m_settings.setCopyOverwritePolicy(m_overwriteCombo->currentIndex());
+    m_settings.setCompressionLevel(m_compressionLevelSpin->value());
 
     const QString newThemeId = m_themeCombo->currentData().toString();
     if (newThemeId != m_settings.themeId()) {
         m_settings.setThemeId(newThemeId);
         emit themeChanged(newThemeId);
+    }
+
+    const QString newLanguageId = m_languageCombo->currentData().toString();
+    if (newLanguageId != m_settings.languageId()) {
+        m_settings.setLanguageId(newLanguageId);
+        emit languageChanged(newLanguageId);
     }
 }
 

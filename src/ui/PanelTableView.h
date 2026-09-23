@@ -31,6 +31,7 @@ public:
 signals:
     void commandRequested(rc::core::CommandId command);
     void focusReceived();
+    void contextMenuRequested(const QPoint& globalPos);
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
@@ -38,6 +39,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
     void updateMarksForRubberBand(const QRect& rect, bool addToExisting);

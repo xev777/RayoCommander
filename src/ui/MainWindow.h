@@ -8,6 +8,7 @@
 #include "ui/theme/ThemeManager.h"
 
 #include <QMainWindow>
+#include <QPoint>
 #include <QPointer>
 #include <QVector>
 #include <array>
@@ -40,6 +41,7 @@ public:
     struct Panel {
         QFrame* frame;
         QLabel* pathLabel;
+        QLabel* activeLight;
         DriveBar* driveBar;
         PanelTableView* view;
         PanelTableModel* model;
@@ -56,6 +58,7 @@ private:
     Panel& panel(core::PanelSide side) { return side == core::PanelSide::Left ? m_left : m_right; }
     void updateStatusBar();
     void runShellCommand(const QString& command);
+    void showPanelContextMenu(core::PanelSide side, const QPoint& globalPos);
 
     void startCopyOrMove(bool move);
     void createDirectory();
@@ -75,6 +78,8 @@ private:
     void openMultiRename();
     void splitFile();
     void joinFiles();
+    void compressSelected();
+    void extractSelectedZip();
 
     /// Source paths for an F5/F6/Delete/Properties-style operation: every marked row in
     /// the given panel, or just the current row if nothing's marked -- the one selection

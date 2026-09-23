@@ -31,8 +31,15 @@ DriveBar::DriveBar(QWidget* parent) : QWidget(parent) {
 }
 
 void DriveBar::setTheme(const Theme& theme) {
-    m_combo->setStyleSheet(QStringLiteral("QComboBox { background-color: %1; color: %2; }")
-                                .arg(theme.menuBackground.name(), theme.menuForeground.name()));
+    // QComboBox { ... } only styles the closed box; without also styling
+    // QComboBox QAbstractItemView (the actual popup list), the dropdown falls back to
+    // the OS palette -- which on a dark desktop theme meant black text on a dark
+    // background, unreadable regardless of which app theme was selected.
+    m_combo->setStyleSheet(QStringLiteral("QComboBox { background-color: %1; color: %2; }"
+                                           "QComboBox QAbstractItemView { background-color: %1; color: %2; "
+                                           "selection-background-color: %3; selection-color: %4; }")
+                                .arg(theme.menuBackground.name(), theme.menuForeground.name(),
+                                     theme.selectionBackground.name(), theme.selectionForeground.name()));
     m_combo->setFont(theme.monospaceFont);
 }
 

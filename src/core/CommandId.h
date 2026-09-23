@@ -50,6 +50,8 @@ enum class CommandId {
     DeleteSelected,   // F8
     FileProperties,   // Alt+Enter
     OpenHelp,         // F1
+    CompressToZip,
+    ExtractHere,
 };
 
 } // namespace rc::core

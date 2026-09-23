@@ -9,8 +9,11 @@ FetchContent_MakeAvailable(Catch2)
 add_executable(rc_tests
     input/KeyDispatcherTest.cpp
     filesystem/DirectoryListingTest.cpp
+    filesystem/PathUtilsTest.cpp
     operations/CopyJobTest.cpp
     settings/AppSettingsTest.cpp
+    ui/ZipOperationsTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ZipOperations.cpp
 )
 target_include_directories(rc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(rc_tests PRIVATE
@@ -20,6 +23,8 @@ target_link_libraries(rc_tests PRIVATE
     rc_operations
     rc_settings
     Qt6::Core
+    Qt6::Gui
+    Qt6::GuiPrivate
     Catch2::Catch2WithMain
 )
 
