@@ -8,6 +8,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+
 using namespace rc::filesystem;
 
 TEST_CASE("Lists known files and subdirectories with correct flags", "[DirectoryListing]") {
@@ -66,6 +70,42 @@ TEST_CASE("A symlink is listed but its contents are not traversed into", "[Direc
                                   [](const DirectoryEntry& e) { return e.name == "link_to_target"; });
     REQUIRE(it != listing.entries().end());
     REQUIRE(it->isSymlinkOrJunction);
+}
+
+TEST_CASE("Hidden entries are excluded unless includeHidden is true", "[DirectoryListing]") {
+    QTemporaryDir tempDir;
+    REQUIRE(tempDir.isValid());
+    QDir root(tempDir.path());
+    { QFile f(root.filePath("visible.txt")); REQUIRE(f.open(QIODevice::WriteOnly)); }
+
+#ifdef Q_OS_WIN
+    const QString hiddenName = QStringLiteral("hidden_by_attribute.txt");
+    const QString hiddenPath = root.filePath(hiddenName);
+    { QFile f(hiddenPath); REQUIRE(f.open(QIODevice::WriteOnly)); }
+    REQUIRE(SetFileAttributesW(reinterpret_cast<LPCWSTR>(hiddenPath.utf16()), FILE_ATTRIBUTE_HIDDEN));
+#else
+    const QString hiddenName = QStringLiteral(".hidden_dotfile");
+    { QFile f(root.filePath(hiddenName)); REQUIRE(f.open(QIODevice::WriteOnly)); }
+#endif
+
+    auto containsHidden = [&](const DirectoryListing& listing) {
+        for (const DirectoryEntry& entry : listing.entries()) {
+            if (entry.name == hiddenName)
+                return true;
+        }
+        return false;
+    };
+
+    DirectoryListing listing;
+    REQUIRE(listing.reload(tempDir.path(), /*includeHidden=*/false));
+    REQUIRE_FALSE(containsHidden(listing));
+
+    REQUIRE(listing.reload(tempDir.path(), /*includeHidden=*/true));
+    REQUIRE(containsHidden(listing));
+    for (const DirectoryEntry& entry : listing.entries()) {
+        if (entry.name == hiddenName)
+            REQUIRE(entry.isHidden);
+    }
 }
 
 TEST_CASE("Reload on a nonexistent path fails without touching prior entries", "[DirectoryListing]") {

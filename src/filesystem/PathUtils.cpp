@@ -57,4 +57,14 @@ bool isSymlinkOrJunction(const QString& absolutePath) {
     return false;
 }
 
+bool isSystemProtected(const QString& absolutePath) {
+#ifdef Q_OS_WIN
+    const auto attrs = GetFileAttributesW(reinterpret_cast<LPCWSTR>(absolutePath.utf16()));
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_SYSTEM);
+#else
+    Q_UNUSED(absolutePath);
+    return false;
+#endif
+}
+
 } // namespace rc::filesystem

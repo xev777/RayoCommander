@@ -39,10 +39,12 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProcess>
+#include <QProgressDialog>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStorageInfo>
 #include <QVBoxLayout>
 
 namespace rc::ui {
@@ -171,6 +173,9 @@ void MainWindow::buildUi() {
     rootLayout->addWidget(m_functionKeyBar);
     setCentralWidget(central);
 
+    m_freeSpaceLabel = new QLabel(this);
+    m_freeSpaceLabel->setToolTip(tr("Espacio libre en la unidad del panel activo"));
+    statusBar()->addPermanentWidget(m_freeSpaceLabel);
     statusBar()->setVisible(true);
 }
 
@@ -280,7 +285,7 @@ void MainWindow::retranslateUi() {
 
 void MainWindow::navigateTo(PanelSide side, const QString& path) {
     Panel& p = panel(side);
-    if (p.model->reload(path)) {
+    if (p.model->reload(path, m_settings.showHiddenFiles())) {
         p.pathLabel->setText(p.model->currentPath());
         if (side == m_activeSide)
             m_commandLine->setPrompt(p.model->currentPath());
@@ -483,7 +488,41 @@ void MainWindow::createDirectory() {
 
 void MainWindow::deleteSelected() {
     Panel& p = panel(m_activeSide);
-    const QVector<QString> paths = selectedPaths(p);
+
+    // Gathered by row (not just selectedPaths()) so each one can be checked against its
+    // own DirectoryEntry::isSystem -- a Windows system-protected file is never sent to
+    // the trash through this app, full stop; see the Theme::systemForeground coloring
+    // for the visual side of the same distinction.
+    QVector<int> rows;
+    for (int row = 0; row < p.model->rowCount(); ++row) {
+        if (p.model->isMarked(row))
+            rows.push_back(row);
+    }
+    if (rows.isEmpty()) {
+        const int row = p.view->currentIndex().row();
+        if (row >= 0)
+            rows.push_back(row);
+    }
+    if (rows.isEmpty())
+        return;
+
+    QStringList blockedNames;
+    QVector<QString> paths;
+    for (int row : rows) {
+        const auto& entry = p.model->entryAt(row);
+        if (entry.isSystem) {
+            blockedNames << entry.name;
+            continue;
+        }
+        paths.push_back(QDir(p.model->currentPath()).filePath(entry.name));
+    }
+
+    if (!blockedNames.isEmpty()) {
+        QMessageBox::warning(this, tr("Borrar"),
+                              tr("%1 archivo(s) de sistema protegido(s) no se pueden borrar desde aquí: %2")
+                                  .arg(blockedNames.size())
+                                  .arg(blockedNames.join(QStringLiteral(", "))));
+    }
     if (paths.isEmpty())
         return;
 
@@ -640,6 +679,10 @@ void MainWindow::openOptions() {
             [this](const QString& id) { m_themeManager.setTheme(themeById(id)); });
     connect(&dialog, &OptionsDialog::languageChanged, this,
             [this](const QString& id) { m_translationManager.setLanguage(id); });
+    connect(&dialog, &OptionsDialog::showHiddenFilesChanged, this, [this](bool) {
+        navigateTo(PanelSide::Left, m_left.model->currentPath());
+        navigateTo(PanelSide::Right, m_right.model->currentPath());
+    });
     dialog.exec();
 }
 
@@ -791,12 +834,20 @@ void MainWindow::compressSelected() {
         return;
     }
 
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    QString error;
-    const bool success = compressToZip(zipPath, paths, m_settings.compressionLevel(), &error);
-    QApplication::restoreOverrideCursor();
+    QProgressDialog progress(tr("Comprimiendo..."), tr("Cancelar"), 0, 100, this);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setAutoClose(true);
 
-    if (!success)
+    QString error;
+    const bool success = compressToZip(zipPath, paths, m_settings.compressionLevel(), &error,
+                                        [&progress](int current, int total) {
+                                            progress.setMaximum(total);
+                                            progress.setValue(current);
+                                            return !progress.wasCanceled();
+                                        });
+
+    if (!success && !error.isEmpty())
         QMessageBox::warning(this, tr("Comprimir a ZIP"), error);
     navigateTo(m_activeSide, p.model->currentPath());
 }
@@ -813,12 +864,19 @@ void MainWindow::extractSelectedZip() {
     const QString zipPath = QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name);
     const QString destDir = QDir(p.model->currentPath()).filePath(QFileInfo(zipPath).completeBaseName());
 
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    QString error;
-    const bool success = extractZip(zipPath, destDir, &error);
-    QApplication::restoreOverrideCursor();
+    QProgressDialog progress(tr("Extrayendo..."), tr("Cancelar"), 0, 100, this);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setMinimumDuration(0);
+    progress.setAutoClose(true);
 
-    if (!success)
+    QString error;
+    const bool success = extractZip(zipPath, destDir, &error, [&progress](int current, int total) {
+        progress.setMaximum(total);
+        progress.setValue(current);
+        return !progress.wasCanceled();
+    });
+
+    if (!success && !error.isEmpty())
         QMessageBox::warning(this, tr("Extraer aquí"), error);
     navigateTo(m_activeSide, p.model->currentPath());
 }
@@ -886,13 +944,40 @@ void MainWindow::updateStatusBar() {
     const int total = p.model->rowCount();
     const int marked = p.model->markedCount();
 
+    int fileCount = 0;
+    int dirCount = 0;
+    qint64 totalFileBytes = 0;
+    for (int row = 0; row < total; ++row) {
+        const auto& entry = p.model->entryAt(row);
+        if (entry.isDir)
+            ++dirCount;
+        else {
+            ++fileCount;
+            totalFileBytes += entry.sizeBytes;
+        }
+    }
+    const QString breakdown = tr("%1 archivo(s), %2 carpeta(s)").arg(fileCount).arg(dirCount);
+
     if (marked > 0) {
-        statusBar()->showMessage(tr("%1 de %2 elemento(s) marcados (Espacio/Insert) — %3")
+        statusBar()->showMessage(tr("%1 de %2 marcados (Espacio/Insert) — %3 — %4")
                                       .arg(marked)
                                       .arg(total)
-                                      .arg(QLocale().formattedDataSize(p.model->markedSizeBytes())));
+                                      .arg(QLocale().formattedDataSize(p.model->markedSizeBytes()))
+                                      .arg(breakdown));
     } else {
-        statusBar()->showMessage(tr("%1 elemento(s) en %2").arg(total).arg(p.model->currentPath()));
+        statusBar()->showMessage(tr("%1 — %2 — %3")
+                                      .arg(breakdown)
+                                      .arg(QLocale().formattedDataSize(totalFileBytes))
+                                      .arg(p.model->currentPath()));
+    }
+
+    const QStorageInfo storage(p.model->currentPath());
+    if (storage.isValid() && storage.isReady()) {
+        m_freeSpaceLabel->setText(tr("Libre: %1 de %2")
+                                       .arg(QLocale().formattedDataSize(storage.bytesAvailable()),
+                                            QLocale().formattedDataSize(storage.bytesTotal())));
+    } else {
+        m_freeSpaceLabel->clear();
     }
 }
 

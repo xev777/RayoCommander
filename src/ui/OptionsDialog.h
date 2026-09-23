@@ -7,6 +7,7 @@
 
 class QSpinBox;
 class QComboBox;
+class QCheckBox;
 
 namespace rc::ui {
 
@@ -22,6 +23,7 @@ public:
 signals:
     void themeChanged(const QString& themeId);
     void languageChanged(const QString& languageId);
+    void showHiddenFilesChanged(bool show);
 
 private:
     void save();
@@ -34,6 +36,7 @@ private:
     QComboBox* m_themeCombo;
     QComboBox* m_languageCombo;
     QSpinBox* m_compressionLevelSpin;
+    QCheckBox* m_showHiddenCheck;
 };
 
 } // namespace rc::ui

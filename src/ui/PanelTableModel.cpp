@@ -9,9 +9,9 @@ using filesystem::DirectoryEntry;
 
 PanelTableModel::PanelTableModel(QObject* parent) : QAbstractTableModel(parent) {}
 
-bool PanelTableModel::reload(const QString& path) {
+bool PanelTableModel::reload(const QString& path, bool includeHidden) {
     beginResetModel();
-    const bool ok = m_listing.reload(path);
+    const bool ok = m_listing.reload(path, includeHidden);
     m_markedRows.clear();
     endResetModel();
     return ok;

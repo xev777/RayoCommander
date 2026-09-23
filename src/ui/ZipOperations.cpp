@@ -23,29 +23,39 @@ namespace {
 constexpr qint64 kMaxSingleEntryBytes = 10LL * 1024 * 1024 * 1024; // 10 GiB
 constexpr qint64 kMaxTotalExtractedBytes = 50LL * 1024 * 1024 * 1024; // 50 GiB
 
-void addPathToZip(QZipWriter& writer, const QString& absolutePath, const QString& archiveName) {
+struct ZipEntryToWrite {
+    QString absolutePath; // empty for a directory-only marker
+    QString archiveName;
+    bool isDir = false;
+};
+
+// Walks `absolutePath` (a file or a directory tree) and appends one ZipEntryToWrite per
+// file/directory found -- a separate pass from actually writing them, so the caller
+// knows the total count upfront and can report real progress instead of an indeterminate
+// spinner.
+void collectZipEntries(const QString& absolutePath, const QString& archiveName, QVector<ZipEntryToWrite>& out) {
     const QFileInfo info(absolutePath);
 
     if (info.isDir() && !filesystem::isSymlinkOrJunction(absolutePath)) {
-        writer.addDirectory(archiveName);
+        out.push_back({ QString(), archiveName, true });
         const auto children = QDir(absolutePath).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
         for (const QFileInfo& child : children)
-            addPathToZip(writer, child.absoluteFilePath(), archiveName + QLatin1Char('/') + child.fileName());
+            collectZipEntries(child.absoluteFilePath(), archiveName + QLatin1Char('/') + child.fileName(), out);
     } else if (info.isFile()) {
-        QFile file(absolutePath);
-        if (file.open(QIODevice::ReadOnly))
-            writer.addFile(archiveName, &file);
+        out.push_back({ absolutePath, archiveName, false });
     }
     // Anything else (vanished/inaccessible/symlink) is silently skipped, same policy
     // CopyJob::enumerate() uses.
-
-    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
 }
 
 } // namespace
 
 bool compressToZip(const QString& zipPath, const QVector<QString>& sourcePaths, int compressionLevel,
-                    QString* errorMessage) {
+                    QString* errorMessage, const ZipProgressCallback& onProgress) {
+    QVector<ZipEntryToWrite> toWrite;
+    for (const QString& path : sourcePaths)
+        collectZipEntries(path, QFileInfo(path).fileName(), toWrite);
+
     QZipWriter writer(zipPath);
     writer.setCompressionPolicy(compressionLevel > 0 ? QZipWriter::AlwaysCompress : QZipWriter::NeverCompress);
 
@@ -55,8 +65,24 @@ bool compressToZip(const QString& zipPath, const QVector<QString>& sourcePaths, 
         return false;
     }
 
-    for (const QString& path : sourcePaths)
-        addPathToZip(writer, path, QFileInfo(path).fileName());
+    for (int i = 0; i < toWrite.size(); ++i) {
+        const ZipEntryToWrite& entry = toWrite[i];
+        if (entry.isDir) {
+            writer.addDirectory(entry.archiveName);
+        } else {
+            QFile file(entry.absolutePath);
+            if (file.open(QIODevice::ReadOnly))
+                writer.addFile(entry.archiveName, &file);
+        }
+
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        if (onProgress && !onProgress(i + 1, toWrite.size())) {
+            writer.close();
+            if (errorMessage)
+                errorMessage->clear();
+            return false;
+        }
+    }
 
     writer.close();
     if (writer.status() != QZipWriter::NoError) {
@@ -67,7 +93,8 @@ bool compressToZip(const QString& zipPath, const QVector<QString>& sourcePaths, 
     return true;
 }
 
-bool extractZip(const QString& zipPath, const QString& destDir, QString* errorMessage) {
+bool extractZip(const QString& zipPath, const QString& destDir, QString* errorMessage,
+                 const ZipProgressCallback& onProgress) {
     QZipReader reader(zipPath);
     if (!reader.isReadable()) {
         if (errorMessage)
@@ -79,7 +106,8 @@ bool extractZip(const QString& zipPath, const QString& destDir, QString* errorMe
 
     const auto entries = reader.fileInfoList();
     qint64 totalExtractedBytes = 0;
-    for (const auto& entry : entries) {
+    for (int i = 0; i < entries.size(); ++i) {
+        const auto& entry = entries[i];
         if (entry.isSymLink)
             continue; // never recreate a symlink from an archive -- see header comment
 
@@ -117,7 +145,13 @@ bool extractZip(const QString& zipPath, const QString& destDir, QString* errorMe
             out.write(data);
             totalExtractedBytes += data.size();
         }
+
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        if (onProgress && !onProgress(i + 1, entries.size())) {
+            if (errorMessage)
+                errorMessage->clear();
+            return false;
+        }
     }
 
     reader.close();

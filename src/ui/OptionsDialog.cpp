@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/OptionsDialog.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -65,12 +66,20 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
         tr("Nivel de compresión para \"Comprimir a ZIP...\": 0 solo almacena (más rápido, sin "
            "comprimir), 9 comprime al máximo (más lento)."));
 
+    m_showHiddenCheck = new QCheckBox(tr("Mostrar archivos y carpetas ocultos"), this);
+    m_showHiddenCheck->setChecked(m_settings.showHiddenFiles());
+    m_showHiddenCheck->setToolTip(
+        tr("Incluye en los paneles los archivos/carpetas con el atributo oculto de Windows (o que "
+           "empiezan con \".\" en Linux/macOS). Los archivos de sistema protegidos siguen "
+           "distinguiéndose por color aunque estén visibles."));
+
     auto* form = new QFormLayout;
     form->addRow(tr("Hilos de copia (F5):"), m_threadCountSpin);
     form->addRow(tr("Si el archivo ya existe:"), m_overwriteCombo);
     form->addRow(tr("Tema:"), m_themeCombo);
     form->addRow(tr("Idioma:"), languageRow);
     form->addRow(tr("Nivel de compresión ZIP:"), m_compressionLevelSpin);
+    form->addRow(QString(), m_showHiddenCheck);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
@@ -127,6 +136,11 @@ void OptionsDialog::save() {
     if (newLanguageId != m_settings.languageId()) {
         m_settings.setLanguageId(newLanguageId);
         emit languageChanged(newLanguageId);
+    }
+
+    if (m_showHiddenCheck->isChecked() != m_settings.showHiddenFiles()) {
+        m_settings.setShowHiddenFiles(m_showHiddenCheck->isChecked());
+        emit showHiddenFilesChanged(m_showHiddenCheck->isChecked());
     }
 }
 

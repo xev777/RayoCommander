@@ -14,6 +14,9 @@ struct DirectoryEntry {
     QDateTime modified;
     bool isDir = false;
     bool isSymlinkOrJunction = false;
+    bool isHidden = false; // Windows hidden attribute, or a Unix dotfile
+    bool isSystem = false; // Windows system attribute only; always false elsewhere
+    bool isReadOnly = false;
 };
 
 } // namespace rc::filesystem

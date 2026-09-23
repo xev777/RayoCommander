@@ -6,8 +6,11 @@
 namespace rc::ui {
 
 namespace {
-QFont systemMonospace() {
-    QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+// Explorer's list/detail view uses the OS's proportional UI font (Segoe UI on Windows),
+// not a fixed-width one -- Dark/Light are meant to look like a modern file manager, not
+// a terminal, so they deliberately break from Classic's monospace requirement.
+QFont systemUiFont() {
+    QFont font = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
     font.setPointSize(10);
     return font;
 }
@@ -27,8 +30,11 @@ Theme modernDarkTheme() {
     theme.activePanelBorder = QColor(0x56, 0x9C, 0xD6);
     theme.inactivePanelBorder = QColor(0x3F, 0x3F, 0x46);
     theme.dirForeground = QColor(0x4E, 0xC9, 0xB0);
+    theme.hiddenForeground = QColor(0x6A, 0x6A, 0x6A);
+    theme.systemForeground = QColor(0xF1, 0x4C, 0x4C);
 
-    theme.monospaceFont = systemMonospace();
+    theme.monospaceFont = systemUiFont();
+    theme.showIcons = true;
     return theme;
 }
 
@@ -46,8 +52,11 @@ Theme modernLightTheme() {
     theme.activePanelBorder = QColor(0x00, 0x78, 0xD4);
     theme.inactivePanelBorder = QColor(0xD0, 0xD0, 0xD0);
     theme.dirForeground = QColor(0x00, 0x5A, 0x9E);
+    theme.hiddenForeground = QColor(0x76, 0x76, 0x76);
+    theme.systemForeground = QColor(0xC4, 0x2B, 0x1C);
 
-    theme.monospaceFont = systemMonospace();
+    theme.monospaceFont = systemUiFont();
+    theme.showIcons = true;
     return theme;
 }
 

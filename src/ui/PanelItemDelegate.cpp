@@ -2,7 +2,11 @@
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QPainter>
+
+#include <algorithm>
 
 namespace rc::ui {
 
@@ -15,9 +19,21 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const bool isCursorRow = option.state & QStyle::State_Selected;
 
     QColor background = m_theme.panelBackground;
-    QColor foreground = index.column() == PanelTableModel::NameColumn
-        ? (model && model->entryAt(index.row()).isDir ? m_theme.dirForeground : m_theme.panelForeground)
-        : m_theme.panelForeground;
+    QColor foreground = m_theme.panelForeground;
+
+    if (model) {
+        const auto& entry = model->entryAt(index.row());
+        // Attribute coloring across the whole row (not just the Name column) --
+        // matches the original Norton Commander's own file-attribute coloring, and
+        // makes a system/hidden file obvious at a glance regardless of which column
+        // catches the eye first.
+        if (entry.isSystem)
+            foreground = m_theme.systemForeground;
+        else if (entry.isHidden)
+            foreground = m_theme.hiddenForeground;
+        else if (index.column() == PanelTableModel::NameColumn && entry.isDir)
+            foreground = m_theme.dirForeground;
+    }
 
     if (marked) {
         foreground = m_theme.selectionBackground; // yellow text marks the file, panel bg stays
@@ -32,15 +48,28 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     painter->setPen(foreground);
     painter->setFont(m_theme.monospaceFont);
 
+    QRect textRect = option.rect.adjusted(4, 0, -4, 0);
+
+    if (m_theme.showIcons && model && index.column() == PanelTableModel::NameColumn) {
+        const auto& entry = model->entryAt(index.row());
+        const QString fullPath = QDir(model->currentPath()).filePath(entry.name);
+        const QIcon icon = m_iconProvider.icon(QFileInfo(fullPath));
+        constexpr int kIconSize = 16;
+        const QRect iconRect(textRect.left(), option.rect.top() + (option.rect.height() - kIconSize) / 2,
+                              kIconSize, kIconSize);
+        icon.paint(painter, iconRect);
+        textRect.setLeft(iconRect.right() + 6);
+    }
+
     const QString text = index.data(Qt::DisplayRole).toString();
-    const QRect textRect = option.rect.adjusted(4, 0, -4, 0);
     painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, text);
     painter->restore();
 }
 
 QSize PanelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     QFontMetrics metrics(m_theme.monospaceFont);
-    return QSize(option.rect.width(), metrics.height() + 6);
+    const int contentHeight = m_theme.showIcons ? std::max(metrics.height(), 16) : metrics.height();
+    return QSize(option.rect.width(), contentHeight + 6);
 }
 
 } // namespace rc::ui

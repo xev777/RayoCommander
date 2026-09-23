@@ -29,8 +29,9 @@ con el logo de la aplicación, igual que RayoCopy.
 - Una **unidad/volumen** desplegable arriba de cada panel (letras en Windows, puntos de
   montaje en Linux/macOS) permite saltar de disco con un clic; se actualiza sola cada
   ~2 segundos, así que conectar una memoria USB la hace aparecer sin reiniciar la app.
-- **Barra de estado** (abajo): cuántos elementos hay marcados y su tamaño total, o el
-  total de elementos del panel activo si no hay ninguno marcado.
+- **Barra de estado** (abajo): archivos/carpetas del panel activo y su tamaño (o cuántos
+  hay marcados y su tamaño, cuando hay marca), más el espacio libre/total de la unidad
+  actual, siempre visible a la derecha.
 - **Tooltips** en la barra F1-F10, en las unidades, en la línea de comandos y en las
   rutas de los paneles; los ítems del menú F9 muestran una ayuda equivalente en la barra
   de estado al pasar el mouse por encima.
@@ -39,9 +40,13 @@ con el logo de la aplicación, igual que RayoCopy.
   (archivo actual + total, avanzando de verdad en archivos grandes gracias a copia por
   bloques), cancelación, y **política de conflicto configurable** (saltar / sobrescribir /
   renombrar). F6 nunca borra un origen antes de confirmar que su copia terminó bien, y
-  solo limpia carpetas de origen que quedaron realmente vacías.
+  solo limpia carpetas de origen que quedaron realmente vacías. La ventana de progreso
+  tiene tamaño fijo (no crece con nombres de archivo largos: se acortan con "..." en su
+  lugar) y también se usa al comprimir/extraer ZIP.
 - **F7 crea directorios**; **F8 borra** enviando a la papelera del sistema
-  (`QFile::moveToTrash`, no un borrado permanente) tras confirmar.
+  (`QFile::moveToTrash`, no un borrado permanente) tras confirmar. Un archivo con el
+  atributo de sistema protegido de Windows **no se puede borrar** desde la app —F8 lo
+  informa y borra el resto de lo marcado igual.
 - **Alt+Enter — Propiedades**: nombre (renombrar), ubicación, tamaño, fechas de
   creación/modificación/acceso, y atributos editables (solo lectura/oculto/sistema en
   Windows, permisos rwx de propietario/grupo/otros en Linux/macOS).
@@ -78,11 +83,12 @@ con el logo de la aplicación, igual que RayoCopy.
   (`.001`, `.002`...) o los vuelve a unir.
 - **Comprimir a ZIP... / Extraer aquí** (Archivos, y en el menú contextual): crea un
   `.zip` con los elementos marcados (nivel de compresión configurable en Opciones), o
-  extrae el `.zip` seleccionado a una subcarpeta con su mismo nombre. Sin librerías
-  externas nuevas — usa las clases `QZipReader`/`QZipWriter` internas de Qt. La
-  extracción está protegida contra "Zip Slip" (una ruta como `../../evil` dentro del
-  archivo) y contra "zip bomb" (un tamaño declarado desproporcionado): ambas cancelan
-  toda la extracción con un aviso en vez de escribir nada fuera de la carpeta destino.
+  extrae el `.zip` seleccionado a una subcarpeta con su mismo nombre — ambas con su
+  propia barra de progreso (cancelable). Sin librerías externas nuevas — usa las clases
+  `QZipReader`/`QZipWriter` internas de Qt. La extracción está protegida contra
+  "Zip Slip" (una ruta como `../../evil` dentro del archivo) y contra "zip bomb" (un
+  tamaño declarado desproporcionado): ambas cancelan toda la extracción con un aviso en
+  vez de escribir nada fuera de la carpeta destino.
 - **Línea de comandos** (abajo, con su prompt `ruta>`): escribe un comando y Enter lo
   ejecuta en una terminal real del sistema, en la carpeta del panel activo — `cmd.exe`
   en Windows, `Terminal.app` en macOS (vía AppleScript), y en Linux la primera terminal
@@ -94,6 +100,12 @@ con el logo de la aplicación, igual que RayoCopy.
   nombres de archivo/carpeta y rutas por encima del límite clásico de 260 caracteres
   funcionan en todo el explorador de archivos y el editor (requiere tener las rutas
   largas habilitadas también a nivel de Windows).
+- **Archivos ocultos y de sistema**: ocultos por defecto (F9 → Opciones → Configuración
+  → "Mostrar archivos y carpetas ocultos" para verlos) — igual que el propio Explorador.
+  Un archivo/carpeta oculto que sí se muestra, y uno con el atributo de sistema
+  protegido de Windows, se pintan en un color distinto al resto de la fila (no solo el
+  nombre), como hacía el propio Norton Commander con sus atributos; los de sistema
+  además no se pueden borrar desde F8 (ver más abajo).
 
 **Idioma y tema:**
 - Español (idioma nativo/prioritario, texto fuente de la app) e inglés (catálogo de
@@ -104,9 +116,11 @@ con el logo de la aplicación, igual que RayoCopy.
 - Tres temas/skins (F9 → Opciones → Configuración): **Clásico** (recreación original de
   la paleta azul/cian retro, sin assets de Norton Commander, con la fuente libre
   [Px437 IBM VGA 8x16](themes/classic/fonts/ATTRIBUTION.md) CC BY-SA 4.0 para el look
-  bitmap DOS auténtico), **Oscuro**, y **Claro** (estilo Windows moderno, con el estilo
-  Qt "Fusion" aplicado a toda la app — diálogos incluidos — para una apariencia
-  consistente en los tres sistemas operativos).
+  bitmap DOS auténtico, texto puro sin iconos), y **Oscuro**/**Claro** (look moderno tipo
+  Explorador: fuente proporcional del sistema en vez de monoespaciada, iconos reales de
+  archivo/carpeta por fila — vía `QFileIconProvider`, los del propio sistema operativo —
+  y el estilo Qt "Fusion" aplicado a toda la app, diálogos incluidos, para una apariencia
+  consistente y estilizada en los tres sistemas operativos).
 
 ## Por qué no usa Robocopy
 
@@ -140,7 +154,8 @@ Revisión propia sobre todo lo agregado en las últimas fases (no un audit exter
   después de confirmar que su copia particular terminó bien, y solo limpia carpetas de
   origen que quedaron realmente vacías (ver los tests de `CopyJobTest.cpp`).
 - **Borrar (F8)**: va a la papelera del sistema (`QFile::moveToTrash`), no es un borrado
-  permanente.
+  permanente; un archivo con el atributo de sistema protegido de Windows se excluye de
+  raíz (nunca llega a intentarse), con un aviso explícito de cuáles se saltaron y por qué.
 - QZipReader/QZipWriter son API *privada* de QtGui (no pública/estable entre versiones
   de Qt) — se aceptó ese trade-off para no sumar una librería externa nueva solo para
   ZIP; ver el comentario en `src/ui/ZipOperations.h`.

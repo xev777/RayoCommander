@@ -11,6 +11,12 @@ namespace rc::filesystem {
 /// user actually selected would silently pull in files they never asked for.
 bool isSymlinkOrJunction(const QString& absolutePath);
 
+/// True only for a Windows system-protected file/folder (the FILE_ATTRIBUTE_SYSTEM bit
+/// -- what Explorer itself calls a "system file"), always false on other platforms
+/// (Unix has no equivalent concept). MainWindow::deleteSelected() refuses to send one of
+/// these to the trash, and the panel colors it differently (see Theme::systemForeground).
+bool isSystemProtected(const QString& absolutePath);
+
 /// Guards ZIP extraction against "Zip slip": a malicious archive entry named e.g.
 /// "../../../../Windows/System32/evil.dll" or "C:/Windows/evil.dll" that would otherwise
 /// write outside the extraction folder the user chose. Rejects any entry path that's

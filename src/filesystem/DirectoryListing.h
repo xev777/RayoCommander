@@ -15,8 +15,11 @@ class DirectoryListing {
 public:
     /// Re-reads `path` from disk. Returns false (and leaves entries() untouched) if the
     /// path doesn't exist or can't be read, so callers can show an error instead of
-    /// silently clearing the panel.
-    bool reload(const QString& path);
+    /// silently clearing the panel. `includeHidden` controls whether hidden
+    /// files/folders (Windows hidden attribute, or a Unix dotfile) are included at all --
+    /// separate from DirectoryEntry::isHidden, which still marks the ones that *are*
+    /// included so they can be colored differently.
+    bool reload(const QString& path, bool includeHidden = true);
 
     const QString& path() const { return m_path; }
     const QVector<DirectoryEntry>& entries() const { return m_entries; }

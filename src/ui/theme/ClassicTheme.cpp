@@ -39,9 +39,12 @@ Theme classicTheme() {
     theme.activePanelBorder = QColor(0xFF, 0xFF, 0xFF);
     theme.inactivePanelBorder = QColor(0x00, 0xAA, 0xAA);
     theme.dirForeground = QColor(0xFF, 0xFF, 0xFF);
+    theme.hiddenForeground = QColor(0x55, 0x55, 0x55); // dim gray, still readable on the blue panel
+    theme.systemForeground = QColor(0xFF, 0x55, 0x55); // bright red -- classic NC-style attribute coloring
 
     theme.monospaceFont = loadClassicFont();
     theme.monospaceFont.setPointSize(11);
+    theme.showIcons = false;
 
     return theme;
 }

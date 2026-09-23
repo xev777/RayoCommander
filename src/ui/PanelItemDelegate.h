@@ -3,6 +3,7 @@
 
 #include "ui/theme/Theme.h"
 
+#include <QFileIconProvider>
 #include <QStyledItemDelegate>
 
 namespace rc::ui {
@@ -10,7 +11,10 @@ namespace rc::ui {
 /// Paints panel cells from the active Theme instead of the platform style, so the
 /// Classic theme's retro colors (and later Dark/Light) apply uniformly. Distinguishes:
 /// the current-row highlight (cursor position), marked/selected rows (yellow, like NC's
-/// Insert-marked files), and directories (bold/white) from plain files.
+/// Insert-marked files), directories from plain files, and -- like the original Norton
+/// Commander's own attribute coloring -- hidden and Windows system-protected files from
+/// ordinary ones. Modern (Dark/Light) themes also draw a small file/folder icon in the
+/// Name column, Explorer-style; Classic stays pure text.
 class PanelItemDelegate : public QStyledItemDelegate {
     Q_OBJECT
 public:
@@ -23,6 +27,7 @@ public:
 
 private:
     Theme m_theme;
+    mutable QFileIconProvider m_iconProvider;
 };
 
 } // namespace rc::ui

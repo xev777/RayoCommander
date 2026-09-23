@@ -92,6 +92,7 @@ private:
 
     FunctionKeyBar* m_functionKeyBar = nullptr;
     CommandLineWidget* m_commandLine = nullptr;
+    QLabel* m_freeSpaceLabel = nullptr;
     QPointer<operations::CopyJob> m_activeJob;
 
     ThemeManager m_themeManager;

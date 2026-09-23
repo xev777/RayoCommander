@@ -38,6 +38,14 @@ void AppSettings::setThemeId(const QString& id) {
     m_settings.setValue(QStringLiteral("ui/theme"), id);
 }
 
+bool AppSettings::showHiddenFiles() const {
+    return m_settings.value(QStringLiteral("ui/showHiddenFiles"), false).toBool();
+}
+
+void AppSettings::setShowHiddenFiles(bool show) {
+    m_settings.setValue(QStringLiteral("ui/showHiddenFiles"), show);
+}
+
 QString AppSettings::languageId() const {
     return m_settings.value(QStringLiteral("ui/language"), QStringLiteral("es")).toString();
 }

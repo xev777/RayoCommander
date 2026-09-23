@@ -76,6 +76,16 @@ TEST_CASE("Compression level defaults to 6 and round-trips", "[AppSettings]") {
     REQUIRE(settings.compressionLevel() == 9);
 }
 
+TEST_CASE("Hidden files are hidden by default, like Explorer, and the setting round-trips", "[AppSettings]") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    AppSettings settings(tempIniPath(dir));
+
+    REQUIRE_FALSE(settings.showHiddenFiles());
+    settings.setShowHiddenFiles(true);
+    REQUIRE(settings.showHiddenFiles());
+}
+
 TEST_CASE("Directory history is newest-first, deduplicated, and capped", "[AppSettings]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

@@ -18,7 +18,7 @@ public:
 
     explicit PanelTableModel(QObject* parent = nullptr);
 
-    bool reload(const QString& path);
+    bool reload(const QString& path, bool includeHidden = true);
     const QString& currentPath() const { return m_listing.path(); }
     const filesystem::DirectoryEntry& entryAt(int row) const { return m_listing.entries().at(row); }
 
