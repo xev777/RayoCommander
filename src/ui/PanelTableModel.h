@@ -26,6 +26,8 @@ public:
     void toggleMarked(int row);
     void setMarked(int row, bool marked);
     void clearMarks();
+    int markedCount() const { return m_markedRows.size(); }
+    qint64 markedSizeBytes() const;
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     int columnCount(const QModelIndex& parent = QModelIndex()) const override;

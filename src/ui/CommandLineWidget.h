@@ -10,10 +10,10 @@ class QLineEdit;
 
 namespace rc::ui {
 
-/// The classic bottom command-line strip: "<path>> " prompt + an entry field. Visual
-/// only for the vertical slice -- actually executing typed OS commands is deferred to a
-/// later phase (it needs its own careful design: working directory, quoting, output
-/// capture), not part of the F1-F10/copy-engine scope approved for this milestone.
+/// The classic bottom command-line strip: "<path>> " prompt + an entry field. Enter runs
+/// the typed text as a shell command (MainWindow::runShellCommand) in a real terminal --
+/// cmd on Windows, Terminal.app on macOS, whichever's available on Linux -- rather than
+/// trying to capture/replicate a shell's output inside the GUI.
 class CommandLineWidget : public QWidget {
     Q_OBJECT
 public:
@@ -21,6 +21,9 @@ public:
 
     void setPrompt(const QString& path);
     void setTheme(const Theme& theme);
+
+signals:
+    void commandEntered(const QString& command);
 
 private:
     QLabel* m_promptLabel;

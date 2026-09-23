@@ -27,12 +27,16 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     QSize sizeHint() const override;
+    bool event(QEvent* event) override;
 
 private:
     struct Slot {
         QString label;
         std::optional<core::CommandId> command;
+        QString tooltip;
     };
+
+    int slotIndexAt(const QPoint& pos) const;
 
     std::array<Slot, 10> m_slots;
     Theme m_theme;

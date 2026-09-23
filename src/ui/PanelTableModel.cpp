@@ -40,6 +40,15 @@ void PanelTableModel::clearMarks() {
     emit dataChanged(index(0, 0), index(rowCount() - 1, ColumnCount - 1));
 }
 
+qint64 PanelTableModel::markedSizeBytes() const {
+    qint64 total = 0;
+    for (int row : m_markedRows) {
+        if (row >= 0 && row < m_listing.entries().size() && !m_listing.entries().at(row).isDir)
+            total += m_listing.entries().at(row).sizeBytes;
+    }
+    return total;
+}
+
 int PanelTableModel::rowCount(const QModelIndex& parent) const {
     return parent.isValid() ? 0 : static_cast<int>(m_listing.entries().size());
 }

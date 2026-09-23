@@ -3,6 +3,7 @@
 #include "operations/CopyJob.h"
 #include "ui/BookmarksDialog.h"
 #include "ui/CommandLineWidget.h"
+#include "ui/DriveBar.h"
 #include "ui/EditorDialog.h"
 #include "ui/FunctionKeyBar.h"
 #include "ui/HelpDialog.h"
@@ -32,12 +33,15 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
+#include <QStatusBar>
 #include <QVBoxLayout>
 
 namespace rc::ui {
@@ -62,6 +66,8 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     p.frame->setLineWidth(2);
 
     p.pathLabel = new QLabel(p.frame);
+    p.pathLabel->setToolTip(QObject::tr("Ruta actual de este panel"));
+    p.driveBar = new DriveBar(p.frame);
     p.model = new PanelTableModel(p.frame);
     p.view = new PanelTableView(p.frame);
     p.view->setModel(p.model);
@@ -71,6 +77,7 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
 
     auto* layout = new QVBoxLayout(p.frame);
     layout->setContentsMargins(2, 2, 2, 2);
+    layout->addWidget(p.driveBar);
     layout->addWidget(p.pathLabel);
     layout->addWidget(p.view, 1);
 
@@ -112,9 +119,21 @@ void MainWindow::buildUi() {
             m_activeSide = side;
             applyTheme(); // re-paint borders to reflect the newly active panel
             m_commandLine->setPrompt(panel(side).model->currentPath());
+            updateStatusBar();
         });
         connect(p->view, &QTableView::doubleClicked, this,
                 [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
+        connect(p->driveBar, &DriveBar::driveSelected, this, [this, side](const QString& path) {
+            navigateTo(side, path);
+        });
+        connect(p->model, &QAbstractItemModel::dataChanged, this, [this, side]() {
+            if (side == m_activeSide)
+                updateStatusBar();
+        });
+        connect(p->model, &QAbstractItemModel::modelReset, this, [this, side]() {
+            if (side == m_activeSide)
+                updateStatusBar();
+        });
     }
 
     auto* panelsLayout = new QHBoxLayout;
@@ -122,6 +141,11 @@ void MainWindow::buildUi() {
     panelsLayout->addWidget(m_right.frame);
 
     m_commandLine = new CommandLineWidget(this);
+    m_commandLine->setToolTip(
+        tr("Escribe un comando y presiona Enter: se ejecuta en la terminal del sistema, en la "
+           "carpeta del panel activo (cmd en Windows, Terminal en macOS, la terminal disponible en "
+           "Linux)."));
+    connect(m_commandLine, &CommandLineWidget::commandEntered, this, &MainWindow::runShellCommand);
     m_functionKeyBar = new FunctionKeyBar(this);
     connect(m_functionKeyBar, &FunctionKeyBar::commandRequested, this,
             [this](CommandId cmd) { execute(cmd, m_activeSide); });
@@ -133,6 +157,8 @@ void MainWindow::buildUi() {
     rootLayout->addWidget(m_commandLine);
     rootLayout->addWidget(m_functionKeyBar);
     setCentralWidget(central);
+
+    statusBar()->setVisible(true);
 }
 
 void MainWindow::buildAppMenu() {
@@ -147,13 +173,20 @@ void MainWindow::buildAppMenu() {
     filesMenu->addAction(tr("Ver\tF3"), this, [this]() { execute(CommandId::OpenViewer, m_activeSide); });
     filesMenu->addAction(tr("Editar\tF4"), this, [this]() { execute(CommandId::OpenEditor, m_activeSide); });
     filesMenu->addSeparator();
-    filesMenu->addAction(tr("Copiar\tF5"), this, [this]() { execute(CommandId::CopySelected, m_activeSide); });
-    filesMenu->addAction(tr("Mover\tF6"), this, [this]() { execute(CommandId::MoveSelected, m_activeSide); });
-    filesMenu->addAction(tr("Crear directorio\tF7"), this,
-                          [this]() { execute(CommandId::CreateDirectory, m_activeSide); });
-    filesMenu->addAction(tr("Borrar\tF8"), this, [this]() { execute(CommandId::DeleteSelected, m_activeSide); });
-    filesMenu->addAction(tr("Propiedades...\tAlt+Enter"), this,
-                          [this]() { execute(CommandId::FileProperties, m_activeSide); });
+    filesMenu->addAction(tr("Copiar\tF5"), this, [this]() { execute(CommandId::CopySelected, m_activeSide); })
+        ->setStatusTip(tr("Copia los archivos marcados (o el actual) al otro panel"));
+    filesMenu->addAction(tr("Mover\tF6"), this, [this]() { execute(CommandId::MoveSelected, m_activeSide); })
+        ->setStatusTip(tr("Mueve los archivos marcados (o el actual) al otro panel"));
+    filesMenu
+        ->addAction(tr("Crear directorio\tF7"), this,
+                    [this]() { execute(CommandId::CreateDirectory, m_activeSide); })
+        ->setStatusTip(tr("Crea una carpeta nueva en el panel activo"));
+    filesMenu->addAction(tr("Borrar\tF8"), this, [this]() { execute(CommandId::DeleteSelected, m_activeSide); })
+        ->setStatusTip(tr("Envía los archivos marcados (o el actual) a la papelera"));
+    filesMenu
+        ->addAction(tr("Propiedades...\tAlt+Enter"), this,
+                    [this]() { execute(CommandId::FileProperties, m_activeSide); })
+        ->setStatusTip(tr("Nombre, fechas y atributos del archivo/carpeta actual"));
     filesMenu->addSeparator();
     filesMenu->addAction(tr("Renombrado múltiple...\tCtrl+M"), this,
                           [this]() { execute(CommandId::MultiRename, m_activeSide); });
@@ -197,6 +230,7 @@ void MainWindow::applyTheme() {
         p->pathLabel->setStyleSheet(
             QStringLiteral("color: %1; background-color: %2;").arg(theme.menuForeground.name(), theme.menuBackground.name()));
         p->pathLabel->setFont(theme.monospaceFont);
+        p->driveBar->setTheme(theme);
         p->view->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
         p->delegate->setTheme(theme);
         p->view->viewport()->update();
@@ -239,8 +273,13 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::ToggleSelection: {
         Panel& p = panel(requestingSide);
         const int row = p.view->currentIndex().row();
-        if (row >= 0)
-            p.model->toggleMarked(row);
+        if (row < 0)
+            break;
+        p.model->toggleMarked(row);
+        // Classic NC/Insert behavior: marking a file also advances the cursor, so
+        // repeatedly tapping Insert/Space marks a run of files without moving separately.
+        if (row + 1 < p.model->rowCount())
+            p.view->setCurrentIndex(p.model->index(row + 1, 0));
         break;
     }
     case CommandId::EnterDirectory: {
@@ -751,6 +790,83 @@ void MainWindow::openHelp(int tabIndex) {
     HelpDialog dialog(this);
     dialog.showTab(tabIndex == 1 ? HelpDialog::AcercaDeTab : HelpDialog::AyudaTab);
     dialog.exec();
+}
+
+void MainWindow::updateStatusBar() {
+    Panel& p = panel(m_activeSide);
+    const int total = p.model->rowCount();
+    const int marked = p.model->markedCount();
+
+    if (marked > 0) {
+        statusBar()->showMessage(tr("%1 de %2 elemento(s) marcados (Espacio/Insert) — %3")
+                                      .arg(marked)
+                                      .arg(total)
+                                      .arg(QLocale().formattedDataSize(p.model->markedSizeBytes())));
+    } else {
+        statusBar()->showMessage(tr("%1 elemento(s) en %2").arg(total).arg(p.model->currentPath()));
+    }
+}
+
+namespace {
+
+// Wraps `s` in single quotes for a POSIX shell, escaping any single quote it contains --
+// used for the macOS/Linux terminal launch below, where the working directory has to be
+// embedded in a shell command line rather than passed as a real argv entry.
+QString shellQuoteSingle(QString s) {
+    s.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    return QLatin1Char('\'') + s + QLatin1Char('\'');
+}
+
+} // namespace
+
+void MainWindow::runShellCommand(const QString& command) {
+    if (command.trimmed().isEmpty())
+        return;
+    const QString workingDir = panel(m_activeSide).model->currentPath();
+
+#if defined(Q_OS_WIN)
+    // /k keeps the console open afterwards so the command's output is actually visible,
+    // matching the "run a command, see the result" expectation from the original
+    // command-line strip -- just delegated to a real terminal instead of an in-app one.
+    QProcess::startDetached(QStringLiteral("cmd.exe"), { QStringLiteral("/k"), command }, workingDir);
+#elif defined(Q_OS_MACOS)
+    const QString shellLine =
+        QStringLiteral("cd %1 && %2").arg(shellQuoteSingle(workingDir), command);
+    QString appleScriptLiteral = shellLine;
+    appleScriptLiteral.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+    appleScriptLiteral.replace(QLatin1Char('"'), QStringLiteral("\\\""));
+    const QString script =
+        QStringLiteral("tell application \"Terminal\" to do script \"%1\"").arg(appleScriptLiteral);
+    QProcess::startDetached(QStringLiteral("osascript"), { QStringLiteral("-e"), script });
+#else
+    // No single standard terminal on Linux -- try the common ones in turn. "; exec
+    // $SHELL" keeps the window open (and interactive) after the command finishes,
+    // instead of it flashing shut like a bare `sh -c` would.
+    const QString shellLine = command + QStringLiteral("; exec $SHELL");
+    struct TerminalSpec {
+        QString exe;
+        QStringList prefixArgs;
+    };
+    const QVector<TerminalSpec> candidates = {
+        { QStringLiteral("x-terminal-emulator"), { QStringLiteral("-e") } },
+        { QStringLiteral("gnome-terminal"), { QStringLiteral("--") } },
+        { QStringLiteral("konsole"), { QStringLiteral("-e") } },
+        { QStringLiteral("xfce4-terminal"), { QStringLiteral("-e") } },
+        { QStringLiteral("xterm"), { QStringLiteral("-e") } },
+    };
+    for (const auto& spec : candidates) {
+        const QString path = QStandardPaths::findExecutable(spec.exe);
+        if (path.isEmpty())
+            continue;
+        QStringList args = spec.prefixArgs;
+        args << QStringLiteral("bash") << QStringLiteral("-c") << shellLine;
+        if (QProcess::startDetached(path, args, workingDir))
+            return;
+    }
+    QMessageBox::warning(this, tr("Ejecutar comando"),
+                          tr("No se encontró una terminal instalada (se probó x-terminal-emulator, "
+                             "gnome-terminal, konsole, xfce4-terminal, xterm)."));
+#endif
 }
 
 } // namespace rc::ui

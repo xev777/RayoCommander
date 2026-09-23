@@ -16,6 +16,14 @@ CommandLineWidget::CommandLineWidget(QWidget* parent) : QWidget(parent) {
     layout->setContentsMargins(4, 2, 4, 2);
     layout->addWidget(m_promptLabel);
     layout->addWidget(m_entry, 1);
+
+    connect(m_entry, &QLineEdit::returnPressed, this, [this]() {
+        const QString command = m_entry->text();
+        if (command.trimmed().isEmpty())
+            return;
+        emit commandEntered(command);
+        m_entry->clear();
+    });
 }
 
 void CommandLineWidget::setPrompt(const QString& path) {

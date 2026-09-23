@@ -23,6 +23,7 @@ class QMenu;
 namespace rc::ui {
 
 class CommandLineWidget;
+class DriveBar;
 class FunctionKeyBar;
 class PanelItemDelegate;
 class PanelTableModel;
@@ -39,6 +40,7 @@ public:
     struct Panel {
         QFrame* frame;
         QLabel* pathLabel;
+        DriveBar* driveBar;
         PanelTableView* view;
         PanelTableModel* model;
         PanelItemDelegate* delegate;
@@ -52,6 +54,8 @@ private:
     void navigateTo(core::PanelSide side, const QString& path);
     void execute(core::CommandId command, core::PanelSide requestingSide);
     Panel& panel(core::PanelSide side) { return side == core::PanelSide::Left ? m_left : m_right; }
+    void updateStatusBar();
+    void runShellCommand(const QString& command);
 
     void startCopyOrMove(bool move);
     void createDirectory();

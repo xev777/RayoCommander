@@ -18,6 +18,7 @@ set(RC_UI_SOURCES
     MultiRenameDialog.cpp
     PropertiesDialog.cpp
     HelpDialog.cpp
+    DriveBar.cpp
     SplashWindow.cpp
     CodeEditor.cpp
     SyntaxHighlighter.cpp
@@ -35,6 +36,11 @@ if(WIN32)
 endif()
 
 qt_add_executable(rayocommander_app ${RC_UI_SOURCES})
+
+# Without this, MSVC links a console-subsystem exe: a black cmd-style window shows up
+# behind the actual (GUI) window on every launch, because qt_add_executable() does not
+# reliably infer WIN32_EXECUTABLE on its own. Harmless no-op on Linux/macOS.
+set_target_properties(rayocommander_app PROPERTIES WIN32_EXECUTABLE TRUE)
 
 target_include_directories(rayocommander_app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(rayocommander_app PRIVATE

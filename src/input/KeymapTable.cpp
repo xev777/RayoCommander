@@ -20,6 +20,7 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::Key_F10), CommandId::Quit },
         { QKeySequence(Qt::Key_Tab), CommandId::SwitchPanel },
         { QKeySequence(Qt::Key_Insert), CommandId::ToggleSelection },
+        { QKeySequence(Qt::Key_Space), CommandId::ToggleSelection },
         { QKeySequence(Qt::Key_Escape), CommandId::Cancel },
         { QKeySequence(Qt::ALT | Qt::Key_Return), CommandId::FileProperties },
         { QKeySequence(Qt::ALT | Qt::Key_F1), CommandId::SelectLeftPanelLocation },

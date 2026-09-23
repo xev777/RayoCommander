@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/FunctionKeyBar.h"
 
+#include <QEvent>
+#include <QHelpEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QToolTip>
 
 namespace rc::ui {
 
@@ -10,18 +13,19 @@ using core::CommandId;
 
 FunctionKeyBar::FunctionKeyBar(QWidget* parent) : QWidget(parent) {
     m_slots = { {
-        { tr("Ayuda"), CommandId::OpenHelp },
-        { tr("Menú"), CommandId::UserMenu },
-        { tr("Ver"), CommandId::OpenViewer },
-        { tr("Editar"), CommandId::OpenEditor },
-        { tr("Copiar"), CommandId::CopySelected },
-        { tr("Mover"), CommandId::MoveSelected },
-        { tr("CrearDir"), CommandId::CreateDirectory },
-        { tr("Borrar"), CommandId::DeleteSelected },
-        { tr("MenúApp"), CommandId::ToggleAppMenu },
-        { tr("Salir"), CommandId::Quit },
+        { tr("Ayuda"), CommandId::OpenHelp, tr("Referencia de teclas y Acerca de") },
+        { tr("Menú"), CommandId::UserMenu, tr("Menú de comandos personalizados") },
+        { tr("Ver"), CommandId::OpenViewer, tr("Ver el archivo actual (solo lectura)") },
+        { tr("Editar"), CommandId::OpenEditor, tr("Editar el archivo actual") },
+        { tr("Copiar"), CommandId::CopySelected, tr("Copiar al otro panel los archivos marcados") },
+        { tr("Mover"), CommandId::MoveSelected, tr("Mover al otro panel los archivos marcados") },
+        { tr("CrearDir"), CommandId::CreateDirectory, tr("Crear una carpeta nueva") },
+        { tr("Borrar"), CommandId::DeleteSelected, tr("Enviar a la papelera los archivos marcados") },
+        { tr("MenúApp"), CommandId::ToggleAppMenu, tr("Mostrar/ocultar el menú de la aplicación") },
+        { tr("Salir"), CommandId::Quit, tr("Salir de RayoCommander") },
     } };
     setFixedHeight(28);
+    setMouseTracking(true);
 }
 
 void FunctionKeyBar::setTheme(const Theme& theme) {
@@ -53,10 +57,30 @@ void FunctionKeyBar::paintEvent(QPaintEvent*) {
 }
 
 void FunctionKeyBar::mousePressEvent(QMouseEvent* event) {
-    const int slotWidth = width() / static_cast<int>(m_slots.size());
-    const int index = event->pos().x() / std::max(slotWidth, 1);
-    if (index >= 0 && index < static_cast<int>(m_slots.size()) && m_slots[index].command)
+    const int index = slotIndexAt(event->pos());
+    if (index >= 0 && m_slots[index].command)
         emit commandRequested(*m_slots[index].command);
+}
+
+int FunctionKeyBar::slotIndexAt(const QPoint& pos) const {
+    const int slotWidth = width() / static_cast<int>(m_slots.size());
+    const int index = pos.x() / std::max(slotWidth, 1);
+    return (index >= 0 && index < static_cast<int>(m_slots.size())) ? index : -1;
+}
+
+bool FunctionKeyBar::event(QEvent* ev) {
+    if (ev->type() == QEvent::ToolTip) {
+        auto* helpEvent = static_cast<QHelpEvent*>(ev);
+        const int index = slotIndexAt(helpEvent->pos());
+        if (index >= 0) {
+            QToolTip::showText(helpEvent->globalPos(),
+                                QStringLiteral("F%1 — %2").arg(index + 1).arg(m_slots[index].tooltip), this);
+        } else {
+            QToolTip::hideText();
+        }
+        return true;
+    }
+    return QWidget::event(ev);
 }
 
 } // namespace rc::ui

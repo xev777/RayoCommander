@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/PanelTableView.h"
+#include "ui/PanelTableModel.h"
 
+#include <QApplication>
 #include <QHeaderView>
 #include <QKeyEvent>
+#include <QMouseEvent>
+#include <QRubberBand>
 
 namespace rc::ui {
 
@@ -47,6 +51,73 @@ void PanelTableView::keyPressEvent(QKeyEvent* event) {
 void PanelTableView::focusInEvent(QFocusEvent* event) {
     QTableView::focusInEvent(event);
     emit focusReceived();
+}
+
+void PanelTableView::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+        m_dragOrigin = event->pos();
+        m_dragging = false;
+        m_marksBeforeDrag.clear();
+        if (auto* model = qobject_cast<PanelTableModel*>(this->model())) {
+            for (int row = 0; row < model->rowCount(); ++row) {
+                if (model->isMarked(row))
+                    m_marksBeforeDrag.insert(row);
+            }
+        }
+    }
+    QTableView::mousePressEvent(event);
+}
+
+void PanelTableView::mouseMoveEvent(QMouseEvent* event) {
+    if ((event->buttons() & Qt::LeftButton) && !m_dragOrigin.isNull()) {
+        if (!m_dragging
+            && (event->pos() - m_dragOrigin).manhattanLength() >= QApplication::startDragDistance()) {
+            m_dragging = true;
+            if (!m_rubberBand)
+                m_rubberBand = new QRubberBand(QRubberBand::Rectangle, viewport());
+            m_rubberBand->setGeometry(QRect(m_dragOrigin, QSize()));
+            m_rubberBand->show();
+        }
+        if (m_dragging) {
+            const QRect rect = QRect(m_dragOrigin, event->pos()).normalized();
+            m_rubberBand->setGeometry(rect);
+            updateMarksForRubberBand(rect, event->modifiers() & Qt::ControlModifier);
+            return;
+        }
+    }
+    QTableView::mouseMoveEvent(event);
+}
+
+void PanelTableView::mouseReleaseEvent(QMouseEvent* event) {
+    const bool wasDragging = m_dragging;
+    m_dragging = false;
+    m_dragOrigin = QPoint();
+    if (m_rubberBand)
+        m_rubberBand->hide();
+
+    if (wasDragging)
+        return; // a real marquee drag isn't also a click that should move the cursor row
+
+    QTableView::mouseReleaseEvent(event);
+}
+
+void PanelTableView::updateMarksForRubberBand(const QRect& rect, bool addToExisting) {
+    auto* model = qobject_cast<PanelTableModel*>(this->model());
+    if (!model)
+        return;
+
+    QSet<int> spanned;
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const QRect rowRect = visualRect(model->index(row, 0));
+        if (rowRect.bottom() >= rect.top() && rowRect.top() <= rect.bottom())
+            spanned.insert(row);
+    }
+
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const bool shouldBeMarked = spanned.contains(row) || (addToExisting && m_marksBeforeDrag.contains(row));
+        if (model->isMarked(row) != shouldBeMarked)
+            model->setMarked(row, shouldBeMarked);
+    }
 }
 
 } // namespace rc::ui

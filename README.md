@@ -15,7 +15,19 @@ con el logo de la aplicación, igual que RayoCopy.
 **Núcleo (doble panel):**
 - Dos paneles muestran directorios reales, con navegación completa por teclado (flechas,
   Home/End, PgUp/PgDn, Enter entra a carpeta, Backspace sube).
-- Tab cambia el panel activo; Insert marca/desmarca archivos.
+- Tab cambia el panel activo; **Insert o Espacio** marcan/desmarcan el archivo actual y
+  avanzan a la siguiente fila (igual que el Norton Commander original). También se puede
+  marcar **arrastrando el mouse** (selección rectangular): el marcado sigue siendo el
+  bitset propio de la app (resaltado en amarillo), no la selección nativa de Qt, para no
+  perder el look clásico de "fila actual" vs. "archivos marcados".
+- Una **unidad/volumen** desplegable arriba de cada panel (letras en Windows, puntos de
+  montaje en Linux/macOS) permite saltar de disco con un clic; se actualiza sola cada
+  ~2 segundos, así que conectar una memoria USB la hace aparecer sin reiniciar la app.
+- **Barra de estado** (abajo): cuántos elementos hay marcados y su tamaño total, o el
+  total de elementos del panel activo si no hay ninguno marcado.
+- **Tooltips** en la barra F1-F10, en las unidades, en la línea de comandos y en las
+  rutas de los paneles; los ítems del menú F9 muestran una ayuda equivalente en la barra
+  de estado al pasar el mouse por encima.
 - F5 copia y **F6 mueve** con el mismo motor asíncrono paralelo y **configurable** (F9 →
   Opciones → Configuración): no bloquea la interfaz, con **doble barra de progreso**
   (archivo actual + total, avanzando de verdad en archivos grandes gracias a copia por
@@ -56,6 +68,13 @@ con el logo de la aplicación, igual que RayoCopy.
   seleccionado.
 - **Dividir/unir archivos** (Archivos): parte un archivo en trozos de tamaño configurable
   (`.001`, `.002`...) o los vuelve a unir.
+- **Línea de comandos** (abajo, con su prompt `ruta>`): escribe un comando y Enter lo
+  ejecuta en una terminal real del sistema, en la carpeta del panel activo — `cmd.exe`
+  en Windows, `Terminal.app` en macOS (vía AppleScript), y en Linux la primera terminal
+  disponible entre `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal` o
+  `xterm`. No hay una consola embebida ni ejecución oculta: siempre se abre una ventana
+  de terminal de verdad, exactamente como hacía Norton Commander (que corría *dentro* de
+  la consola de DOS).
 - **Nombres y rutas largas**: el `.exe` de Windows declara `longPathAware`, así que los
   nombres de archivo/carpeta y rutas por encima del límite clásico de 260 caracteres
   funcionan en todo el explorador de archivos y el editor (requiere tener las rutas
