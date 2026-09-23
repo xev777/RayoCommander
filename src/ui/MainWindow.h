@@ -4,6 +4,7 @@
 #include "core/CommandId.h"
 #include "core/PanelSide.h"
 #include "i18n/TranslationManager.h"
+#include "operations/UndoManager.h"
 #include "settings/AppSettings.h"
 #include "ui/theme/ThemeManager.h"
 
@@ -17,6 +18,7 @@ namespace rc::operations {
 class CopyJob;
 }
 
+class QAction;
 class QFrame;
 class QLabel;
 class QMenu;
@@ -83,6 +85,8 @@ private:
     void openDiskUsageAnalyzer(QString startPath = QString());
     void openCommandPromptHere(bool elevated);
     void handleCommandLineInput(const QString& input);
+    void undoLastAction();
+    void updateUndoAction();
 
     /// True (and navigates `side` there) if `input` looks like a filesystem path rather
     /// than a shell command -- a bare "cd <path>" or a path/UNC share that actually
@@ -104,6 +108,8 @@ private:
     CommandLineWidget* m_commandLine = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
     QPointer<operations::CopyJob> m_activeJob;
+    operations::UndoManager m_undoManager;
+    QAction* m_undoAction = nullptr;
 
     ThemeManager m_themeManager;
     i18n::TranslationManager m_translationManager;

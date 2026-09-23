@@ -134,6 +134,8 @@ void PropertiesDialog::save() {
             if (!QFile::rename(currentPath, newPath)) {
                 QMessageBox::warning(this, tr("Propiedades"), tr("No se pudo renombrar a \"%1\".").arg(newName));
             } else {
+                m_renamedFrom = currentPath;
+                m_renamedTo = newPath;
                 currentPath = newPath;
             }
         }

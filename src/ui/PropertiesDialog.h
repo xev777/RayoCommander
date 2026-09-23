@@ -17,10 +17,17 @@ class PropertiesDialog : public QDialog {
 public:
     PropertiesDialog(QString path, QWidget* parent = nullptr);
 
+    /// Non-empty only if the "Nombre" field actually renamed the item -- lets the caller
+    /// build a Ctrl+Z undo entry.
+    QString renamedFrom() const { return m_renamedFrom; }
+    QString renamedTo() const { return m_renamedTo; }
+
 private:
     void save();
 
     QString m_path;
+    QString m_renamedFrom;
+    QString m_renamedTo;
     QLineEdit* m_nameEdit;
 
 #ifdef Q_OS_WIN

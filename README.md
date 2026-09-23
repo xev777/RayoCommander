@@ -50,6 +50,13 @@ con el logo de la aplicación, igual que RayoCopy.
 - **Alt+Enter — Propiedades**: nombre (renombrar), ubicación, tamaño, fechas de
   creación/modificación/acceso, y atributos editables (solo lectura/oculto/sistema en
   Windows, permisos rwx de propietario/grupo/otros en Linux/macOS).
+- **Ctrl+Z — Deshacer** (Archivos → Deshacer): revierte la última copia (F5), movimiento
+  (F6), carpeta creada (F7) o renombrado (Alt+Enter o Ctrl+M) — uno a la vez, hasta 20
+  acciones atrás. Deshacer una copia manda lo copiado a la papelera (no lo borra
+  permanentemente); deshacer un movimiento lo regresa a su ubicación original. **F8
+  Borrar no está en esta pila**: como ya manda el archivo a la papelera del sistema,
+  restaurarlo desde ahí (con la propia papelera de Windows/macOS/Linux) es más confiable
+  que reinventar esa función con APIs internas del sistema no documentadas.
 - F10 sale de la aplicación.
 
 **Estilo Norton Commander 5.51:**
@@ -193,6 +200,17 @@ Revisión propia sobre todo lo agregado en las últimas fases (no un audit exter
 - **Espacio en disco → Eliminar...**: reutiliza exactamente la misma protección que F8
   (un archivo de sistema protegido de Windows se rechaza antes de intentar nada) y el
   mismo `QFile::moveToTrash` (no hay borrado permanente nuevo en esta función).
+- **Ctrl+Z Deshacer**: no abre ninguna superficie nueva — deshacer una copia reutiliza el
+  mismo `QFile::moveToTrash` de F8 (nunca borra permanentemente), y deshacer un
+  movimiento/renombrado son las mismas llamadas `QFile::rename`/`QFile::copy` que F6 y
+  Renombrar ya usan, solo en sentido inverso. Deliberadamente no cubre F8 Borrar: como esa
+  papelera ya es la del propio sistema operativo, "deshacerla" de forma confiable
+  necesitaría API internas de shell no documentadas y dependientes de la versión de
+  Windows/macOS/Linux — se prefirió no construir sobre eso. Cubierto por
+  `tests/operations/UndoManagerTest.cpp` y por aserciones nuevas en `CopyJobTest.cpp`
+  que verifican que el registro (origen, destino real) es correcto incluso cuando
+  `Rename-on-conflict` cambia el nombre de destino, o cuando `Skip` no llega a escribir
+  nada (para que deshacer no intente tocar un archivo que nunca se tocó).
 - **Símbolo del sistema aquí (administrador)**: solo se activa con una acción explícita
   del usuario (clic en ese ítem del menú) y pasa por el propio diálogo de UAC de Windows
   (o `sudo` interactivo en macOS/Linux) — la app nunca eleva privilegios por sí sola ni

@@ -77,7 +77,10 @@ public:
         if (QFile::exists(m_dest)) {
             switch (m_overwrite) {
             case OverwritePolicy::Skip:
-                report(0, true, QString()); // counted as "completed", not an error
+                // Counted as "completed" (not an error) but nothing was actually written
+                // to m_dest -- must not be recorded as a completed (source, dest) pair,
+                // or undo would later try to move/delete a file that was never touched.
+                report(0, true, QString(), /*written=*/false);
                 return;
             case OverwritePolicy::Rename:
                 m_dest = findNonCollidingName(m_dest);
@@ -161,12 +164,15 @@ private:
         report(m_sizeBytes, true, QString());
     }
 
-    void report(qint64 bytes, bool ok, const QString& message) {
+    void report(qint64 bytes, bool ok, const QString& message, bool written = true) {
         CopyJob* job = m_job;
         QString source = m_source;
+        // The *actual* dest -- may differ from the ctor's if renamed on conflict. Empty
+        // when nothing was written (Skip), so it's never mistaken for a real completion.
+        QString dest = written ? m_dest : QString();
         QMetaObject::invokeMethod(
             job,
-            [job, bytes, ok, source, message]() { job->handleFileCompleted(bytes, ok, source, message); },
+            [job, bytes, ok, source, dest, message]() { job->handleFileCompleted(bytes, ok, source, dest, message); },
             Qt::QueuedConnection);
     }
 
@@ -255,11 +261,14 @@ void CopyJob::start() {
     }
 }
 
-void CopyJob::handleFileCompleted(qint64 bytesCopied, bool ok, const QString& path, const QString& message) {
+void CopyJob::handleFileCompleted(qint64 bytesCopied, bool ok, const QString& path, const QString& dest,
+                                   const QString& message) {
     m_lastCompletedFile = path; // only ever touched here, which always runs on this object's own thread
     if (ok) {
         m_filesCopied.fetch_add(1, std::memory_order_relaxed);
         m_bytesCopied.fetch_add(bytesCopied, std::memory_order_relaxed);
+        if (!dest.isEmpty()) // empty means nothing was actually written (Skip policy)
+            m_completedPairs.push_back({ path, dest });
     } else {
         QMutexLocker locker(&m_errorsMutex);
         m_errors.push_back({ path, message });
@@ -305,6 +314,8 @@ void CopyJob::finalize() {
     QMutexLocker locker(&m_errorsMutex);
     result.errors = m_errors;
     locker.unlock();
+
+    result.completedPairs = m_completedPairs;
 
     // Every individual file's source was already removed by CopyFileRunnable as it
     // succeeded; this just sweeps the now-empty directory trees left behind by a move.

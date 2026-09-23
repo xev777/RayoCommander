@@ -92,6 +92,13 @@ TEST_CASE("Skip policy leaves an existing conflict untouched", "[CopyJob]") {
     REQUIRE(readAll(dest.filePath("loose.txt")) == "do-not-overwrite-me");
     // The non-conflicting nested file copied byte-for-byte.
     REQUIRE(readAll(dest.filePath("subdir/nested.txt")) == "nested-content");
+
+    // completedPairs (what MainWindow's undo stack is built from) must record only the
+    // file that was actually written -- a skipped conflict was never touched, so
+    // "undoing" this copy must not try to remove the pre-existing loose.txt.
+    REQUIRE(result.completedPairs.size() == 1);
+    REQUIRE(result.completedPairs.first().first == source.filePath("subdir/nested.txt"));
+    REQUIRE(result.completedPairs.first().second == dest.filePath("subdir/nested.txt"));
 }
 
 TEST_CASE("Overwrite policy replaces an existing conflict", "[CopyJob]") {
@@ -143,6 +150,14 @@ TEST_CASE("Rename policy copies alongside an existing conflict instead of replac
     REQUIRE(result.errors.isEmpty());
     REQUIRE(readAll(dest.filePath("file.txt")) == "original-content"); // untouched
     REQUIRE(readAll(dest.filePath("file (2).txt")) == "new-content");  // copied alongside it
+
+    // completedPairs must record the *actual* destination used after the on-conflict
+    // rename, not the original "file.txt" the job was constructed with -- otherwise
+    // undoing this copy would try to trash the pre-existing "file.txt" instead of the
+    // new "file (2).txt" it's actually responsible for.
+    REQUIRE(result.completedPairs.size() == 1);
+    REQUIRE(result.completedPairs.first().first == source.filePath("file.txt"));
+    REQUIRE(result.completedPairs.first().second == dest.filePath("file (2).txt"));
 }
 
 TEST_CASE("Move mode removes the source file after a successful copy", "[CopyJob]") {
@@ -168,6 +183,11 @@ TEST_CASE("Move mode removes the source file after a successful copy", "[CopyJob
     REQUIRE(result.errors.isEmpty());
     REQUIRE(readAll(dest.filePath("file.txt")) == "move-me");
     REQUIRE_FALSE(QFile::exists(source.filePath("file.txt")));
+
+    // What MainWindow's undo stack needs to move this file back to where it came from.
+    REQUIRE(result.completedPairs.size() == 1);
+    REQUIRE(result.completedPairs.first().first == source.filePath("file.txt"));
+    REQUIRE(result.completedPairs.first().second == dest.filePath("file.txt"));
 }
 
 TEST_CASE("Move mode sweeps an emptied source directory but leaves a skipped one intact",

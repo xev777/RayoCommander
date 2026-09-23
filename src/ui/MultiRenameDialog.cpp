@@ -104,10 +104,12 @@ void MultiRenameDialog::performRename() {
             failures.append(tr("%1 (ya existe %2)").arg(m_fileNames[i], newName));
             continue;
         }
-        if (QFile::rename(oldPath, newPath))
+        if (QFile::rename(oldPath, newPath)) {
             ++renamed;
-        else
+            m_renamedPairs.push_back({ oldPath, newPath });
+        } else {
             failures.append(m_fileNames[i]);
+        }
     }
 
     QString message = tr("%1 archivo(s) renombrado(s).").arg(renamed);

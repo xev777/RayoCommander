@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QMetaType>
+#include <QPair>
 #include <QString>
 #include <QVector>
 
@@ -35,6 +36,13 @@ struct CopyResult {
     qint64 bytesCopied = 0;
     bool wasCancelled = false;
     QVector<CopyError> errors;
+
+    /// (source, actual destination) for every file that was really written -- "actual"
+    /// because OverwritePolicy::Rename can change the destination name at copy time
+    /// (e.g. "file (2).txt"), so this is the only reliable record of where each file
+    /// really ended up. Lets the caller build an undo entry without having to
+    /// re-derive destination paths (and possibly get them wrong).
+    QVector<QPair<QString, QString>> completedPairs;
 };
 
 } // namespace rc::operations

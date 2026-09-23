@@ -40,7 +40,10 @@ public:
     /// Called back from a worker thread via QMetaObject::invokeMethod(..., QueuedConnection)
     /// -- public because CopyFileRunnable (a free function's worth of logic living in an
     /// anonymous namespace in the .cpp) needs to reach it. Not meant for direct use.
-    void handleFileCompleted(qint64 bytesCopied, bool ok, const QString& path, const QString& message);
+    /// `dest` is the *actual* destination the file was written to (post-rename-on-conflict
+    /// if that applied); only meaningful when `ok` is true.
+    void handleFileCompleted(qint64 bytesCopied, bool ok, const QString& path, const QString& dest,
+                              const QString& message);
 
     /// Called (queued, throttled) while a chunked copy is in progress, so the "current
     /// file" bar in the UI moves smoothly on large files instead of jumping straight
@@ -87,6 +90,7 @@ private:
 
     QMutex m_errorsMutex;
     QVector<CopyError> m_errors;
+    QVector<QPair<QString, QString>> m_completedPairs; // (source, actual dest) -- see CopyResult::completedPairs
 
     QThreadPool m_pool;
     QElapsedTimer m_progressTimer;

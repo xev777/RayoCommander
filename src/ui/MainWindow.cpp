@@ -203,6 +203,12 @@ void MainWindow::buildAppMenu() {
     menu->setVisible(false);
 
     auto* filesMenu = menu->addMenu(tr("Archivos"));
+    m_undoAction = filesMenu->addAction(tr("Deshacer\tCtrl+Z"), this, [this]() { execute(CommandId::Undo, m_activeSide); });
+    m_undoAction->setStatusTip(
+        tr("Revierte la última copia, movimiento, renombrado o carpeta creada (no aplica a Borrar: "
+           "restaura ese archivo desde la papelera del sistema)"));
+    updateUndoAction();
+    filesMenu->addSeparator();
     filesMenu->addAction(tr("Ver\tF3"), this, [this]() { execute(CommandId::OpenViewer, m_activeSide); });
     filesMenu->addAction(tr("Editar\tF4"), this, [this]() { execute(CommandId::OpenEditor, m_activeSide); });
     filesMenu->addSeparator();
@@ -446,6 +452,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::OpenCommandPromptHereElevated:
         openCommandPromptHere(true);
         break;
+    case CommandId::Undo:
+        undoLastAction();
+        break;
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
     }
@@ -487,7 +496,7 @@ void MainWindow::startCopyOrMove(bool move) {
     connect(job, &operations::CopyJob::progressChanged, dialog, &ProgressDialog::onProgress);
     connect(job, &operations::CopyJob::fileFailed, dialog, &ProgressDialog::onFileFailed);
     connect(job, &operations::CopyJob::finished, dialog, &ProgressDialog::onFinished);
-    connect(job, &operations::CopyJob::finished, this, [this, job, move]() {
+    connect(job, &operations::CopyJob::finished, this, [this, job, move](const operations::CopyResult& result) {
         // A move can change the source panel's own contents (files/directories removed),
         // not just the destination's, so both need refreshing -- a plain copy only
         // touches the destination.
@@ -495,6 +504,17 @@ void MainWindow::startCopyOrMove(bool move) {
         navigateTo(destinationSide, panel(destinationSide).model->currentPath());
         if (move)
             navigateTo(m_activeSide, panel(m_activeSide).model->currentPath());
+
+        if (!result.completedPairs.isEmpty()) {
+            operations::UndoAction undo;
+            undo.kind = move ? operations::UndoActionKind::Move : operations::UndoActionKind::Copy;
+            undo.pairs = result.completedPairs;
+            undo.description = move ? tr("Mover %1 elemento(s)").arg(result.completedPairs.size())
+                                     : tr("Copiar %1 elemento(s)").arg(result.completedPairs.size());
+            m_undoManager.push(std::move(undo));
+            updateUndoAction();
+        }
+
         job->deleteLater();
     });
     connect(dialog, &ProgressDialog::cancelRequested, job, &operations::CopyJob::cancel);
@@ -516,6 +536,17 @@ void MainWindow::createDirectory() {
         QMessageBox::warning(this, tr("Crear directorio"), tr("No se pudo crear \"%1\".").arg(name));
         return;
     }
+
+    // mkpath() may have created several nested levels at once (e.g. "a/b/c"); undo only
+    // removes the top one we were actually asked for, and only while it's still empty --
+    // good enough for the common case without tracking every intermediate level created.
+    operations::UndoAction undo;
+    undo.kind = operations::UndoActionKind::CreateDirectory;
+    undo.pairs = { { QDir(p.model->currentPath()).filePath(name), QString() } };
+    undo.description = tr("Crear directorio \"%1\"").arg(name);
+    m_undoManager.push(std::move(undo));
+    updateUndoAction();
+
     navigateTo(m_activeSide, p.model->currentPath());
 }
 
@@ -951,6 +982,16 @@ void MainWindow::openMultiRename() {
 
     MultiRenameDialog dialog(p.model->currentPath(), names, this);
     dialog.exec();
+
+    if (!dialog.renamedPairs().isEmpty()) {
+        operations::UndoAction undo;
+        undo.kind = operations::UndoActionKind::Rename;
+        undo.pairs = dialog.renamedPairs();
+        undo.description = tr("Renombrar %1 elemento(s)").arg(dialog.renamedPairs().size());
+        m_undoManager.push(std::move(undo));
+        updateUndoAction();
+    }
+
     navigateTo(m_activeSide, p.model->currentPath()); // refresh to show any new names
 }
 
@@ -963,6 +1004,16 @@ void MainWindow::openFileProperties() {
     }
     PropertiesDialog dialog(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name), this);
     dialog.exec();
+
+    if (!dialog.renamedFrom().isEmpty()) {
+        operations::UndoAction undo;
+        undo.kind = operations::UndoActionKind::Rename;
+        undo.pairs = { { dialog.renamedFrom(), dialog.renamedTo() } };
+        undo.description = tr("Renombrar \"%1\"").arg(QFileInfo(dialog.renamedFrom()).fileName());
+        m_undoManager.push(std::move(undo));
+        updateUndoAction();
+    }
+
     navigateTo(m_activeSide, p.model->currentPath()); // refresh in case the name/attributes changed
 }
 
@@ -1189,6 +1240,76 @@ void MainWindow::openDiskUsageAnalyzer(QString startPath) {
             break;
         }
     }
+}
+
+void MainWindow::updateUndoAction() {
+    if (m_undoAction)
+        m_undoAction->setEnabled(m_undoManager.canUndo());
+}
+
+void MainWindow::undoLastAction() {
+    const auto action = m_undoManager.popForUndo();
+    if (!action)
+        return;
+    updateUndoAction();
+
+    QStringList failed;
+    switch (action->kind) {
+    case operations::UndoActionKind::CreateDirectory: {
+        const QString path = action->pairs.first().first;
+        if (QDir(path).exists() && !QDir().rmdir(path))
+            failed << tr("\"%1\" (ya no está vacía)").arg(QFileInfo(path).fileName());
+        break;
+    }
+    case operations::UndoActionKind::Rename: {
+        for (const auto& [oldPath, newPath] : action->pairs) {
+            if (QFile::exists(oldPath) || !QFile::exists(newPath) || !QFile::rename(newPath, oldPath))
+                failed << QFileInfo(newPath).fileName();
+        }
+        break;
+    }
+    case operations::UndoActionKind::Copy: {
+        // A copy never touches the source, so undoing it just removes what F5 created --
+        // to the trash, same as F8, not a permanent delete.
+        for (const auto& [source, dest] : action->pairs) {
+            Q_UNUSED(source);
+            if (QFile::exists(dest) && !QFile::moveToTrash(dest))
+                failed << QFileInfo(dest).fileName();
+        }
+        break;
+    }
+    case operations::UndoActionKind::Move: {
+        for (const auto& [originalPath, dest] : action->pairs) {
+            if (!QFile::exists(dest)) {
+                failed << QFileInfo(dest).fileName();
+                continue;
+            }
+            if (QFile::exists(originalPath)) {
+                failed << QFileInfo(dest).fileName(); // something's already there now
+                continue;
+            }
+            QDir().mkpath(QFileInfo(originalPath).absolutePath());
+            // A same-drive rename is the common case; cross-drive (or cross-device on
+            // Linux/macOS) can't be renamed in place, so fall back to copy + remove.
+            const bool ok = QFile::rename(dest, originalPath)
+                || (QFile::copy(dest, originalPath) && QFile::remove(dest));
+            if (!ok)
+                failed << QFileInfo(dest).fileName();
+        }
+        break;
+    }
+    }
+
+    if (!failed.isEmpty()) {
+        QMessageBox::warning(this, tr("Deshacer"),
+                              tr("No se pudo deshacer del todo \"%1\":\n%2")
+                                  .arg(action->description, failed.join(QStringLiteral(", "))));
+    }
+
+    // Undo can touch either panel regardless of which is active (e.g. undoing a move
+    // affects both the source and destination side), so refresh both.
+    navigateTo(PanelSide::Left, m_left.model->currentPath());
+    navigateTo(PanelSide::Right, m_right.model->currentPath());
 }
 
 void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {

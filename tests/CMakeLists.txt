@@ -13,6 +13,7 @@ add_executable(rc_tests
     filesystem/DiskUsageScannerTest.cpp
     filesystem/FileSearchEngineTest.cpp
     operations/CopyJobTest.cpp
+    operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ZipOperations.cpp

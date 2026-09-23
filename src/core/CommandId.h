@@ -59,6 +59,10 @@ enum class CommandId {
     DiskUsageAnalyzer,
     OpenCommandPromptHere,
     OpenCommandPromptHereElevated,
+
+    /// Ctrl+Z: reverses the most recent copy/move/rename/create-directory -- see
+    /// operations::UndoManager for exactly what's covered and why delete (F8) isn't.
+    Undo,
 };
 
 } // namespace rc::core

@@ -2,7 +2,9 @@
 #pragma once
 
 #include <QDialog>
+#include <QPair>
 #include <QStringList>
+#include <QVector>
 
 class QCheckBox;
 class QLineEdit;
@@ -19,6 +21,10 @@ class MultiRenameDialog : public QDialog {
 public:
     MultiRenameDialog(QString directory, QStringList fileNames, QWidget* parent = nullptr);
 
+    /// (old absolute path, new absolute path) for every rename that actually succeeded --
+    /// valid after the dialog closes accepted, lets the caller build a Ctrl+Z undo entry.
+    const QVector<QPair<QString, QString>>& renamedPairs() const { return m_renamedPairs; }
+
 private:
     void updatePreview();
     QString buildNewName(const QString& originalName, int index) const;
@@ -33,6 +39,8 @@ private:
     QSpinBox* m_startNumberSpin;
     QSpinBox* m_digitsSpin;
     QListWidget* m_preview;
+
+    QVector<QPair<QString, QString>> m_renamedPairs;
 };
 
 } // namespace rc::ui
