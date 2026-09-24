@@ -145,23 +145,43 @@ con el logo de la aplicación, igual que RayoCopy.
   instante, sin tener que volver a analizar todo. La implementación (algoritmo de
   *squarified treemap* de Bruls/Huizing/van Wijk, coloreado y trazado) es propia, no una
   copia de ninguna otra herramienta de análisis de disco.
-- **Búsqueda eficiente** (Alt+F7, ampliada): igual que antes localiza archivos por patrón
-  de nombre (con comodines, y ahora varios patrones separados por `;`, p. ej.
-  `*.txt;*.log`) desde el panel activo hacia abajo, pero ahora corre en segundo plano
-  (nunca bloquea la ventana, aunque la búsqueda tarde) y **además puede buscar texto
-  dentro de los archivos** (case-insensitive, se salta binarios y archivos muy grandes
-  automáticamente para no perder tiempo). Resultados en vivo a medida que aparecen, con
-  tamaño de cada uno; "Abrir ubicación" (o doble clic) salta el panel activo directo ahí.
+- **Búsqueda eficiente** (Alt+F7, ampliada): localiza archivos por patrón de nombre (con
+  comodines, y varios patrones separados por `;`, p. ej. `*.txt;*.log`), corriendo en
+  segundo plano (nunca bloquea la ventana, aunque la búsqueda tarde), y **puede buscar
+  texto dentro de los archivos** (case-insensitive, se salta binarios y archivos muy
+  grandes automáticamente). Un selector **"Carpeta actual" / "Todo el equipo"** define el
+  alcance: la segunda opción recorre todas las unidades listas (discos internos, USB
+  conectados, unidades de red ya montadas), una tras otra. Resultados en vivo a medida que
+  aparecen, con tamaño de cada uno; "Abrir ubicación" (o doble clic) salta el panel activo
+  directo ahí. La ruta/alcance de búsqueda se muestra en su propia línea, con el texto
+  recortado (`...`) si es muy larga — nunca compartiendo espacio con los campos de
+  entrada, que antes se reducían a un par de caracteres cuando la ruta de una búsqueda
+  anterior era larga (corregido).
 - **Símbolo del sistema aquí** (clic derecho, y en Comandos): abre una terminal real ya
-  posicionada en la carpeta del panel activo, sin tener que escribir `cd`. En Windows hay
-  una segunda opción, **"...(administrador)"**, que la abre elevada (UAC) para tareas que
-  lo requieran; en macOS/Linux el equivalente eleva con `sudo` dentro de la misma
-  terminal.
+  posicionada en la carpeta **sobre la que se hizo clic derecho** (o la del panel activo,
+  desde el menú Comandos), sin tener que escribir `cd`. En Windows hay una segunda opción,
+  **"...(administrador)"**, que la abre elevada (UAC) para tareas que lo requieran; en
+  macOS/Linux el equivalente eleva con `sudo` dentro de la misma terminal. La variante
+  administrador estaba aterrizando siempre en `C:\Windows\System32` en vez de la carpeta
+  elegida — un límite conocido de Windows (el proceso elevado se lanza por un camino
+  distinto que ignora el directorio de trabajo pedido) — corregido haciendo que la propia
+  consola haga `cd /d` a la carpeta correcta como primera acción, en vez de depender de
+  cómo Windows la lanzó.
 - **Rutas de red / UNC**: la línea de comandos también sirve de barra de direcciones —
   escribir `cd \\servidor\recurso` (o `\\servidor\recurso` directamente, o una ruta con
   letra de unidad como `D:\datos`) navega el panel activo ahí en vez de intentar
   ejecutarlo como comando; un texto que no sea una ruta reconocible (p. ej. `dir` o
   `git status`) se sigue mandando a la terminal, sin cambiar el comportamiento anterior.
+  Una unidad de red ya conectada aparece igual que cualquier otra en la barra de unidades
+  y en "Todo el equipo" de la búsqueda.
+- **Ventanas de diálogo de tamaño fijo**: los diálogos simples (Buscar, Propiedades,
+  Marcadores, Menú de usuario, Renombrado múltiple, NCD, Opciones, Ayuda...) tienen tamaño
+  fijo y ningún campo/combo cambia de tamaño por contenido dinámico — cualquier texto
+  potencialmente largo (una ruta, un estado de búsqueda) va en su propia línea con recorte
+  (`...` + tooltip con el texto completo) en vez de compartir fila con un campo de
+  entrada. El Editor, el Visor y Espacio en disco siguen siendo redimensionables a
+  propósito (edición/lectura de archivos grandes, mapa de disco), pero tampoco tienen ese
+  problema: sus etiquetas dinámicas ya usaban su propia fila con prioridad de espacio.
 
 ## Por qué no usa Robocopy
 
@@ -186,6 +206,13 @@ Revisión propia sobre todo lo agregado en las últimas fases (no un audit exter
 - **Propiedades → renombrar**: el campo "Nombre" rechaza `/` y `\`, para que no pueda
   convertirse en un mover-oculto hacia una ruta arbitraria (`../../otra_carpeta/x`); para
   mover un archivo a propósito está F6.
+- **Renombrado múltiple (Ctrl+M) → misma brecha, encontrada y corregida en esta revisión**:
+  a diferencia de Propiedades, el resultado de "Buscar/Reemplazar" no se validaba antes de
+  renombrar — un texto de reemplazo con `/` o `../` podía convertir un renombrado por lotes
+  en un mover-oculto (o uno que escapa la carpeta actual) exactamente igual que el caso ya
+  cubierto en Propiedades, pero sin esa protección. Corregido con la misma regla (rechaza
+  `/` y `\` en el nombre resultante, marcado en rojo en la vista previa antes de aplicar
+  nada); es el hallazgo concreto de esta revisión de seguridad, no solo teoría.
 - **Línea de comandos / F2 Menú de usuario**: ejecutan lo que el usuario escribe a
   propósito, en su propia terminal/shell local — mismo modelo de confianza que abrir una
   terminal manualmente, no una superficie nueva de "inyección" (el texto nunca viene de
@@ -222,6 +249,32 @@ Revisión propia sobre todo lo agregado en las últimas fases (no un audit exter
 - QZipReader/QZipWriter son API *privada* de QtGui (no pública/estable entre versiones
   de Qt) — se aceptó ese trade-off para no sumar una librería externa nueva solo para
   ZIP; ver el comentario en `src/ui/ZipOperations.h`.
+
+### Opciones de red
+
+- **Navegar a una ruta UNC** (`\\servidor\recurso`, ya sea escrita a mano o pegada) hace
+  que Windows intente autenticarse contra ese servidor automáticamente — esto es
+  comportamiento del propio Windows (idéntico a escribirla en el Explorador), no algo que
+  RayoCommander agregue o pueda evitar. El riesgo real y conocido es que un atacante
+  induzca a pegar/escribir una ruta hacia un servidor SMB bajo su control para capturar el
+  intento de autenticación NTLM ("UNC/NTLM relay") — la mitigación vive a nivel de
+  Windows/red (firma SMB, restringir NTLM, no a nivel de esta app), igual que para
+  cualquier otro programa consciente de rutas.
+- **Búsqueda "Todo el equipo"** solo recorre unidades que `QStorageInfo` ya reporta como
+  montadas y listas (`isReady()`) — esto incluye una unidad de red ya conectada con letra
+  de unidad, pero nunca intenta descubrir ni conectarse a recursos nuevos por su cuenta.
+  Una unidad de red lenta o que se desconecta a mitad de la búsqueda puede hacer que tarde
+  más de lo esperado; el botón "Detener" sigue disponible en todo momento.
+- **Símbolo del sistema aquí (administrador)**: verificado en vivo durante esta revisión
+  que el propio diálogo de Control de Cuentas de Usuario (UAC) de Windows aparece en el
+  *escritorio seguro* — una superficie aislada del sistema operativo que ignora por
+  diseño la entrada de teclado/mouse sintética de cualquier proceso, incluido este mismo
+  agente de IA controlando el equipo. No hay (ni puede haber, por diseño de Windows) forma
+  de que la app, ni nada que la controle, apruebe esa elevación por sí sola.
+- **Nada de esto agregado en esta fase envía datos fuera del equipo**: la búsqueda, el
+  mapa de espacio en disco y el símbolo del sistema son puramente locales; la única
+  conexión de red que cualquiera de ellos puede iniciar es la que el propio Windows hace
+  al resolver una ruta UNC que el usuario tecleó a propósito.
 
 ## Instalador de Windows
 

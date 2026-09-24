@@ -19,7 +19,11 @@ struct SearchResult {
 };
 
 struct SearchOptions {
-    QString startDirectory;
+    /// One entry for "carpeta actual" (the active panel's directory), one per ready
+    /// volume for "todo el equipo" -- see SearchDialog's scope combo. Walked one after
+    /// another, not in parallel: simpler cancellation/progress accounting, and searching
+    /// several drives at once would just contend with itself for disk I/O anyway.
+    QStringList startDirectories;
     QString namePattern = QStringLiteral("*"); // wildcard(s), e.g. "*.txt;*.log"
     QString contentText; // empty = filename-only search
     bool includeSubdirectories = true;

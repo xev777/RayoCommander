@@ -63,7 +63,7 @@ TEST_CASE("FileSearchEngine matches recursively by wildcard name pattern", "[Fil
     writeFile(root.filePath("subdir/notes.txt"), "world");
 
     SearchOptions options;
-    options.startDirectory = dir.path();
+    options.startDirectories = { dir.path() };
     options.namePattern = QStringLiteral("*.txt");
 
     FileSearchEngine engine(options);
@@ -90,7 +90,7 @@ TEST_CASE("FileSearchEngine content search matches only files containing the tex
     writeFile(root.filePath("no_needle.txt"), "nothing interesting here");
 
     SearchOptions options;
-    options.startDirectory = dir.path();
+    options.startDirectories = { dir.path() };
     options.namePattern = QStringLiteral("*.txt");
     options.contentText = QStringLiteral("target"); // lowercase: content search is case-insensitive
 
@@ -102,4 +102,33 @@ TEST_CASE("FileSearchEngine content search matches only files containing the tex
     REQUIRE_FALSE(cancelled);
     REQUIRE(total == 1);
     REQUIRE(QFileInfo(results.first().path).fileName() == QStringLiteral("has_needle.txt"));
+}
+
+TEST_CASE("FileSearchEngine walks every root in startDirectories, for the 'todo el equipo' scope",
+          "[FileSearchEngine]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir dirA;
+    QTemporaryDir dirB;
+    REQUIRE(dirA.isValid());
+    REQUIRE(dirB.isValid());
+    writeFile(QDir(dirA.path()).filePath("first.log"), "a");
+    writeFile(QDir(dirB.path()).filePath("second.log"), "b");
+
+    SearchOptions options;
+    options.startDirectories = { dirA.path(), dirB.path() };
+    options.namePattern = QStringLiteral("*.log");
+
+    FileSearchEngine engine(options);
+    QVector<SearchResult> results;
+    bool cancelled = false;
+    const int total = runSearch(engine, results, cancelled);
+
+    REQUIRE_FALSE(cancelled);
+    REQUIRE(total == 2);
+    QStringList names;
+    for (const auto& r : results)
+        names << QFileInfo(r.path).fileName();
+    names.sort();
+    REQUIRE(names == QStringList{ QStringLiteral("first.log"), QStringLiteral("second.log") });
 }

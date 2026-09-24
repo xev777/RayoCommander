@@ -35,9 +35,17 @@ PropertiesDialog::PropertiesDialog(QString path, QWidget* parent) : QDialog(pare
 
     m_nameEdit = new QLineEdit(info.fileName(), this);
 
+    // Elided (full path as a tooltip) rather than shown in full: an unbounded-length
+    // QLabel in a QFormLayout field column otherwise just keeps stretching the dialog
+    // wider for a deeply nested path, instead of the dialog staying a fixed, predictable
+    // size -- the same class of layout problem as SearchDialog's "search from" label.
+    auto* locationLabel = new QLabel(this);
+    locationLabel->setText(fontMetrics().elidedText(info.absolutePath(), Qt::ElideMiddle, 320));
+    locationLabel->setToolTip(info.absolutePath());
+
     auto* infoForm = new QFormLayout;
     infoForm->addRow(tr("Nombre:"), m_nameEdit);
-    infoForm->addRow(tr("Ubicación:"), new QLabel(info.absolutePath(), this));
+    infoForm->addRow(tr("Ubicación:"), locationLabel);
     infoForm->addRow(tr("Tipo:"), new QLabel(info.isDir() ? tr("Carpeta") : tr("Archivo"), this));
     if (!info.isDir())
         infoForm->addRow(tr("Tamaño:"), new QLabel(formatSize(info.size()), this));
@@ -115,6 +123,8 @@ PropertiesDialog::PropertiesDialog(QString path, QWidget* parent) : QDialog(pare
     layout->addLayout(infoForm);
     layout->addWidget(attributesBox);
     layout->addWidget(buttons);
+
+    setFixedSize(480, 420);
 }
 
 void PropertiesDialog::save() {

@@ -91,6 +91,8 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
+
+    setFixedSize(sizeHint());
 }
 
 void OptionsDialog::populateLanguageCombo() {

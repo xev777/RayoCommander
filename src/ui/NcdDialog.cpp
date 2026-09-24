@@ -11,7 +11,7 @@ namespace rc::ui {
 
 NcdDialog::NcdDialog(const QStringList& history, QWidget* parent) : QDialog(parent) {
     setWindowTitle(tr("Saltar a directorio (NCD)"));
-    resize(420, 360);
+    setFixedSize(420, 360);
 
     m_list = new QListWidget(this);
     m_list->addItems(history);

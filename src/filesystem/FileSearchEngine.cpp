@@ -67,10 +67,6 @@ void FileSearchEngine::run() {
     const QString needleLower = m_options.contentText.trimmed().toLower();
     const bool contentSearch = !needleLower.isEmpty();
 
-    QDirIterator it(m_options.startDirectory, filters,
-                     QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
-                     m_options.includeSubdirectories ? QDirIterator::Subdirectories : QDirIterator::IteratorFlag());
-
     QVector<SearchResult> batch;
     int total = 0;
     QString lastReportedDir;
@@ -85,35 +81,48 @@ void FileSearchEngine::run() {
         batch.clear();
     };
 
-    while (it.hasNext() && total < kMaxResults) {
-        if (m_cancelled->load())
+    // "Todo el equipo" walks one drive after another (not in parallel -- see the comment
+    // on SearchOptions::startDirectories) but shares the same batch/cap/progress-throttle
+    // state across all of them, so the result cap and result streaming behave exactly the
+    // same as a single-folder search.
+    for (const QString& root : m_options.startDirectories) {
+        if (m_cancelled->load() || total >= kMaxResults)
             break;
-        const QString path = it.next();
-        const QFileInfo info = it.fileInfo();
 
-        const QString dir = info.absolutePath();
-        if (dir != lastReportedDir) {
-            const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            if (now - lastProgressMs >= 150) {
-                lastProgressMs = now;
-                lastReportedDir = dir;
-                QMetaObject::invokeMethod(
-                    this, [this, dir]() { emit scanning(dir); }, Qt::QueuedConnection);
+        QDirIterator it(root, filters, QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                         m_options.includeSubdirectories ? QDirIterator::Subdirectories
+                                                          : QDirIterator::IteratorFlag());
+
+        while (it.hasNext() && total < kMaxResults) {
+            if (m_cancelled->load())
+                break;
+            const QString path = it.next();
+            const QFileInfo info = it.fileInfo();
+
+            const QString dir = info.absolutePath();
+            if (dir != lastReportedDir) {
+                const qint64 now = QDateTime::currentMSecsSinceEpoch();
+                if (now - lastProgressMs >= 150) {
+                    lastProgressMs = now;
+                    lastReportedDir = dir;
+                    QMetaObject::invokeMethod(
+                        this, [this, dir]() { emit scanning(dir); }, Qt::QueuedConnection);
+                }
             }
+
+            if (contentSearch && !fileContainsText(path, needleLower))
+                continue;
+
+            SearchResult result;
+            result.path = path;
+            result.sizeBytes = info.size();
+            result.modified = info.lastModified();
+            batch.push_back(result);
+            ++total;
+
+            if (batch.size() >= kBatchSize)
+                flushBatch();
         }
-
-        if (contentSearch && !fileContainsText(path, needleLower))
-            continue;
-
-        SearchResult result;
-        result.path = path;
-        result.sizeBytes = info.size();
-        result.modified = info.lastModified();
-        batch.push_back(result);
-        ++total;
-
-        if (batch.size() >= kBatchSize)
-            flushBatch();
     }
     flushBatch();
 

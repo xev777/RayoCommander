@@ -18,7 +18,7 @@ using settings::UserMenuEntry;
 UserMenuDialog::UserMenuDialog(settings::AppSettings& settings, QString workingDirectory, QWidget* parent)
     : QDialog(parent), m_settings(settings), m_workingDirectory(std::move(workingDirectory)) {
     setWindowTitle(tr("Menú de usuario (F2)"));
-    resize(420, 360);
+    setFixedSize(420, 360);
 
     m_list = new QListWidget(this);
     connect(m_list, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem*) { runSelected(); });

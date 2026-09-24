@@ -17,7 +17,7 @@ using settings::UserMenuEntry;
 UserMenuEditorDialog::UserMenuEditorDialog(settings::AppSettings& settings, QWidget* parent)
     : QDialog(parent), m_settings(settings), m_entries(settings.userMenuEntries()) {
     setWindowTitle(tr("Editar menú de usuario (F2)"));
-    resize(480, 400);
+    setFixedSize(480, 400);
 
     m_list = new QListWidget(this);
     m_labelEdit = new QLineEdit(this);

@@ -100,7 +100,7 @@ QWidget* buildAcercaDeTab(QWidget* parent) {
 
 HelpDialog::HelpDialog(QWidget* parent) : QDialog(parent) {
     setWindowTitle(tr("Ayuda"));
-    resize(560, 520);
+    setFixedSize(560, 520);
 
     m_tabs = new QTabWidget(this);
     m_tabs->addTab(buildAyudaTab(new QWidget(m_tabs)), tr("Ayuda"));

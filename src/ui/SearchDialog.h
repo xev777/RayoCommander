@@ -8,7 +8,7 @@
 
 #include <memory>
 
-class QCheckBox;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -16,11 +16,17 @@ class QPushButton;
 
 namespace rc::ui {
 
-/// Alt+F7 "Find File": recursive filename (and optionally in-file text) search starting
-/// at the active panel's current directory, backed by a background
-/// filesystem::FileSearchEngine so a search over a big tree never freezes the window --
-/// the specific complaint about Windows' own search this was built to answer. Double-click
-/// a result (or the "Abrir ubicación" button) jumps the active panel there.
+/// Alt+F7 "Find File": recursive filename (and optionally in-file text) search, backed
+/// by a background filesystem::FileSearchEngine so a search over a big tree never freezes
+/// the window -- the specific complaint about Windows' own search this was built to
+/// answer. Double-click a result (or the "Abrir ubicación" button) jumps the active panel
+/// there.
+///
+/// The dialog is a fixed size and every dynamic bit of text (the search-from location,
+/// the "scanning: <path>" status) is elided rather than laid out as a plain label next to
+/// an input field -- a long previously-searched path used to squeeze the actual pattern
+/// field down to a couple of characters wide, since a QGridLayout/QFormLayout column
+/// sizes itself to its widest cell.
 class SearchDialog : public QDialog {
     Q_OBJECT
 public:
@@ -39,11 +45,19 @@ private:
     void onSearchFinished(int totalMatches, bool wasCancelled);
     void chooseResult(int row);
     void openLocationForCurrentRow();
+    void updateScopeLabel();
+
+    /// The folder(s) FileSearchEngine should actually walk for the currently selected
+    /// scope -- one (the active panel's directory) for "Carpeta actual", one per ready
+    /// volume for "Todo el equipo".
+    QStringList resolveSearchRoots() const;
 
     QString m_startDirectory;
     std::unique_ptr<filesystem::FileSearchEngine> m_engine;
     QVector<filesystem::SearchResult> m_results;
 
+    QLabel* m_scopeInfoLabel;
+    QComboBox* m_scopeCombo;
     QLineEdit* m_patternEdit;
     QLineEdit* m_contentEdit;
     QPushButton* m_searchButton;

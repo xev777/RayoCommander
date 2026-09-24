@@ -1188,9 +1188,20 @@ void MainWindow::openCommandPromptHere(bool elevated) {
 
 #if defined(Q_OS_WIN)
     if (elevated) {
-        const std::wstring dirW = workingDir.toStdWString();
-        const HINSTANCE result =
-            ShellExecuteW(reinterpret_cast<HWND>(winId()), L"runas", L"cmd.exe", nullptr, dirW.c_str(), SW_SHOWNORMAL);
+        // lpDirectory is passed below too, but Windows' own UAC elevation path (the
+        // "runas" verb hands the launch off to the AppInfo/consent service, not a plain
+        // CreateProcess in this process) is well known to ignore it and start the new
+        // cmd.exe in %SystemRoot%\System32 regardless -- this is exactly the "always
+        // sends me to C:\Windows\System32" bug report. Making cmd.exe itself `cd /d` to
+        // the target as its very first action is what actually works, since that runs
+        // inside the new process after it's already started, independent of how it got
+        // launched. A folder name can't contain '"' on Windows (it's one of the
+        // characters NTFS rejects outright), so there's no need to escape it here.
+        const QString nativeDir = QDir::toNativeSeparators(workingDir);
+        const std::wstring dirW = nativeDir.toStdWString();
+        const std::wstring paramsW = (QStringLiteral("/k cd /d \"%1\"").arg(nativeDir)).toStdWString();
+        const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"runas", L"cmd.exe",
+                                                paramsW.c_str(), dirW.c_str(), SW_SHOWNORMAL);
         // > 32 means success; anything else is an error code, most commonly
         // ERROR_CANCELLED if the user simply dismissed the UAC prompt -- not worth a
         // scary error dialog for that specific, deliberate case.
@@ -1200,7 +1211,7 @@ void MainWindow::openCommandPromptHere(bool elevated) {
                                   tr("No se pudo abrir el símbolo del sistema como administrador."));
         }
     } else {
-        QProcess::startDetached(QStringLiteral("cmd.exe"), {}, workingDir);
+        QProcess::startDetached(QStringLiteral("cmd.exe"), {}, QDir::toNativeSeparators(workingDir));
     }
 #elif defined(Q_OS_MACOS)
     QString shellLine = QStringLiteral("cd %1").arg(shellQuoteSingle(workingDir));

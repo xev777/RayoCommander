@@ -20,7 +20,7 @@ namespace rc::ui {
 MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, QWidget* parent)
     : QDialog(parent), m_directory(std::move(directory)), m_fileNames(std::move(fileNames)) {
     setWindowTitle(tr("Renombrado múltiple (Ctrl+M)"));
-    resize(520, 480);
+    setFixedSize(520, 480);
 
     m_findEdit = new QLineEdit(this);
     m_replaceEdit = new QLineEdit(this);
@@ -84,7 +84,14 @@ void MultiRenameDialog::updatePreview() {
     m_preview->clear();
     for (int i = 0; i < m_fileNames.size(); ++i) {
         const QString newName = buildNewName(m_fileNames[i], i);
-        m_preview->addItem(QStringLiteral("%1  →  %2").arg(m_fileNames[i], newName));
+        const bool invalid = newName.contains(QLatin1Char('/')) || newName.contains(QLatin1Char('\\'));
+        auto* item =
+            new QListWidgetItem(invalid ? tr("%1  →  %2 (no válido: no puede contener \"/\" ni \"\\\")")
+                                               .arg(m_fileNames[i], newName)
+                                         : QStringLiteral("%1  →  %2").arg(m_fileNames[i], newName));
+        if (invalid)
+            item->setForeground(Qt::red);
+        m_preview->addItem(item);
     }
 }
 
@@ -97,6 +104,17 @@ void MultiRenameDialog::performRename() {
         const QString newName = buildNewName(m_fileNames[i], i);
         if (newName == m_fileNames[i])
             continue;
+
+        // "Buscar/Reemplazar" text is user-supplied and ends up directly in the new
+        // filename -- same rule PropertiesDialog's single-file rename already enforces:
+        // a "/" or "\" here would turn Ctrl+M into a hidden move (or, with "..", one that
+        // escapes this folder entirely) instead of a rename. F6 Move is the explicit,
+        // visible way to relocate a file; this dialog only renames in place.
+        if (newName.contains(QLatin1Char('/')) || newName.contains(QLatin1Char('\\'))) {
+            failures.append(tr("%1 (el resultado \"%2\" no puede contener \"/\" ni \"\\\")")
+                                 .arg(m_fileNames[i], newName));
+            continue;
+        }
 
         const QString oldPath = dir.filePath(m_fileNames[i]);
         const QString newPath = dir.filePath(newName);
