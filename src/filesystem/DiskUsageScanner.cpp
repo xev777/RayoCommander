@@ -67,6 +67,8 @@ std::shared_ptr<DiskUsageNode> DiskUsageScanner::scanDirectory(const QString& ab
     node->absolutePath = absolutePath;
     node->isDir = true;
     node->parent = parent;
+    if (!parent)
+        m_rootBeingBuilt = node.get(); // the one and only top-level call -- see the header comment
 
     if (m_cancelled->load())
         return node;
@@ -113,6 +115,7 @@ std::shared_ptr<DiskUsageNode> DiskUsageScanner::scanDirectory(const QString& ab
             node->children.push_back(std::move(leaf));
         }
         maybeReportProgress(childPath, false);
+        maybeEmitPartialTree(false);
     }
 
     std::sort(node->children.begin(), node->children.end(),
@@ -132,6 +135,32 @@ void DiskUsageScanner::maybeReportProgress(const QString& currentPath, bool forc
     const qint64 files = m_filesScanned;
     QMetaObject::invokeMethod(
         this, [this, bytes, files, currentPath]() { emit progress(bytes, files, currentPath); }, Qt::QueuedConnection);
+}
+
+void DiskUsageScanner::maybeEmitPartialTree(bool force) {
+    if (!m_rootBeingBuilt)
+        return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!force && now - m_lastPartialTreeMs < 500)
+        return;
+    m_lastPartialTreeMs = now;
+
+    // A snapshot, not a live reference into the tree still being built: copies the root's
+    // own current totals by value, and its `children` *container* -- not a deep copy of
+    // every descendant, just the QVector<shared_ptr<>> itself. That's enough to be safe:
+    // a child is only ever appended to `children` once its whole subtree has finished
+    // scanning (see the "Everything that reads `leaf`..." comment below), so every
+    // shared_ptr in this copied vector points at something the worker thread will never
+    // mutate again, however much scanning it still has left to do elsewhere in the tree.
+    auto snapshot = std::make_shared<DiskUsageNode>();
+    snapshot->name = m_rootBeingBuilt->name;
+    snapshot->absolutePath = m_rootBeingBuilt->absolutePath;
+    snapshot->isDir = m_rootBeingBuilt->isDir;
+    snapshot->sizeBytes = m_rootBeingBuilt->sizeBytes;
+    snapshot->fileCount = m_rootBeingBuilt->fileCount;
+    snapshot->children = m_rootBeingBuilt->children;
+    QMetaObject::invokeMethod(
+        this, [this, snapshot]() { emit partialTree(snapshot); }, Qt::QueuedConnection);
 }
 
 } // namespace rc::filesystem

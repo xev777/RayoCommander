@@ -157,15 +157,22 @@ con el logo de la aplicación, igual que RayoCopy.
   ejecutables), con carpetas anidadas dentro de carpetas hasta donde el tamaño del
   rectángulo lo permite mostrar con claridad. El escaneo corre en un hilo aparte —la
   ventana no se congela ni con cientos de miles de archivos— con progreso en vivo
-  (archivos/bytes analizados y ruta actual) y botón de cancelar. Un panel lateral muestra
-  el desglose por categoría con su tamaño y porcentaje, y un árbol expandible con nombre/
-  tamaño/%/elementos junto al mapa. Clic en una carpeta del mapa la explora (zoom dentro
-  de ella); "Ir a esta carpeta" navega el panel activo hasta ahí; "Abrir ubicación" hace
-  lo mismo con el archivo seleccionado en el árbol; "Eliminar..." lo manda a la papelera
-  (con la misma protección de archivos de sistema que F8) y recalcula los totales al
-  instante, sin tener que volver a analizar todo. La implementación (algoritmo de
-  *squarified treemap* de Bruls/Huizing/van Wijk, coloreado y trazado) es propia, no una
-  copia de ninguna otra herramienta de análisis de disco.
+  (archivos/bytes analizados y ruta actual) y botón de cancelar. **El mapa y la leyenda se
+  dibujan progresivamente mientras el análisis sigue en curso** (una instantánea de lo ya
+  analizado cada ~500ms), así que en una carpeta grande se puede ver y explorar lo que ya
+  se descubrió sin esperar a que termine todo; el árbol de la izquierda, en cambio, se
+  llena una sola vez al terminar, para no perder su selección/expansión mientras tanto. Un
+  panel lateral muestra el desglose por categoría con su tamaño y porcentaje, y un árbol
+  expandible con nombre/tamaño/%/elementos junto al mapa, **con su selección sincronizada
+  en ambos sentidos**: elegir una carpeta en el árbol resalta (y si hace falta, abre) su
+  rectángulo en el mapa, y clic en un rectángulo selecciona esa misma fila en el árbol.
+  Doble clic en una carpeta del mapa la explora (zoom dentro de ella); "Ir a esta carpeta"
+  navega el panel activo hasta ahí; "Abrir ubicación" hace lo mismo con el archivo
+  seleccionado en el árbol; "Eliminar..." lo manda a la papelera (con la misma protección
+  de archivos de sistema que F8) y recalcula los totales al instante, sin tener que volver
+  a analizar todo. La implementación (algoritmo de *squarified treemap* de Bruls/Huizing/
+  van Wijk, coloreado y trazado) es propia, no una copia de ninguna otra herramienta de
+  análisis de disco.
 - **Búsqueda eficiente** (Alt+F7, ampliada): localiza archivos por patrón de nombre (con
   comodines, y varios patrones separados por `;`, p. ej. `*.txt;*.log`), corriendo en
   segundo plano (nunca bloquea la ventana, aunque la búsqueda tarde), y **puede buscar

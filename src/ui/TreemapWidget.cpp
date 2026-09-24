@@ -7,6 +7,7 @@
 #include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPen>
 #include <QSet>
 #include <QToolTip>
 
@@ -231,8 +232,23 @@ void TreemapWidget::setRoot(std::shared_ptr<DiskUsageNode> root) {
     m_currentView = m_root;
     m_backStack.clear();
     m_hovered.reset();
+    m_selected.reset();
     update();
     emit viewChanged(m_currentView);
+}
+
+void TreemapWidget::updateRoot(std::shared_ptr<DiskUsageNode> root) {
+    m_root = std::move(root);
+    if (m_backStack.isEmpty()) {
+        // Not drilled into anything yet -- safe to just show the fresher data in place.
+        m_currentView = m_root;
+        update();
+        emit viewChanged(m_currentView);
+    }
+    // Already drilled down: leave m_currentView/m_backStack exactly as they are. They
+    // still point at real (just no-longer-"live") nodes from the previous snapshot, so
+    // nothing breaks -- the view simply won't reflect further scan progress until either
+    // the user backs out to the root or the final setRoot() lands once scanning finishes.
 }
 
 void TreemapWidget::drillInto(std::shared_ptr<DiskUsageNode> node) {
@@ -243,6 +259,7 @@ void TreemapWidget::drillInto(std::shared_ptr<DiskUsageNode> node) {
     m_backStack.push_back(m_currentView);
     m_currentView = node;
     m_hovered.reset();
+    m_selected.reset();
     update();
     emit viewChanged(m_currentView);
 }
@@ -252,6 +269,7 @@ void TreemapWidget::goBack() {
         return;
     m_currentView = m_backStack.takeLast();
     m_hovered.reset();
+    m_selected.reset();
     update();
     emit viewChanged(m_currentView);
 }
@@ -262,6 +280,45 @@ void TreemapWidget::goToRoot() {
     m_backStack.clear();
     m_currentView = m_root;
     m_hovered.reset();
+    m_selected.reset();
+    update();
+    emit viewChanged(m_currentView);
+}
+
+void TreemapWidget::setSelected(std::shared_ptr<DiskUsageNode> node) {
+    if (!node)
+        return;
+
+    DiskUsageNode* targetParent = node->parent;
+    if (targetParent && m_currentView.get() != targetParent) {
+        // drillInto() only knows how to descend one level from whatever's currently shown,
+        // so walk the ancestor chain from the root back down to targetParent, one hop at a
+        // time, matching each step against m_currentView's children by pointer identity.
+        QVector<DiskUsageNode*> chain;
+        for (DiskUsageNode* n = targetParent; n; n = n->parent)
+            chain.prepend(n);
+
+        m_backStack.clear();
+        m_currentView = m_root;
+        for (DiskUsageNode* step : chain) {
+            if (step == m_currentView.get())
+                continue;
+            std::shared_ptr<DiskUsageNode> match;
+            for (const auto& child : m_currentView->children) {
+                if (child.get() == step) {
+                    match = child;
+                    break;
+                }
+            }
+            if (!match)
+                break; // `node` isn't reachable from m_root (stale snapshot) -- show what we can
+            m_backStack.push_back(m_currentView);
+            m_currentView = match;
+        }
+    }
+
+    m_hovered.reset();
+    m_selected = std::move(node);
     update();
     emit viewChanged(m_currentView);
 }
@@ -279,6 +336,7 @@ void TreemapWidget::layoutAndPaint(QPainter& painter, const std::shared_ptr<Disk
         const FileCategory category = categorizeEntry(node->name, node->isDir);
         const QColor base = treemapCategoryColor(category);
         const bool isHovered = m_hovered && m_hovered.get() == node.get();
+        const bool isSelected = m_selected && m_selected.get() == node.get();
 
         // A simple diagonal highlight (lighter near the top-left corner) instead of a
         // flat fill -- gives the rectangles a bit of the "cushion" depth cue classic
@@ -288,7 +346,10 @@ void TreemapWidget::layoutAndPaint(QPainter& painter, const std::shared_ptr<Disk
         gradient.setColorAt(0.0, base.lighter(isHovered ? 160 : 130));
         gradient.setColorAt(1.0, base.darker(isHovered ? 105 : 115));
         painter.fillRect(rect, gradient);
-        painter.setPen(QColor(0, 0, 0, 90));
+        // Selection is a persistent, thicker outline (distinct from the transient hover
+        // lightening above) so it stays visible after the mouse moves away -- what the
+        // tree widget's own selection syncs against.
+        painter.setPen(QPen(isSelected ? QColor(255, 220, 80) : QColor(0, 0, 0, 90), isSelected ? 2 : 1));
         painter.drawRect(QRectF(rect).adjusted(0, 0, -1, -1));
 
         if (rect.width() >= kMinRectToLabel && rect.height() >= 14) {
@@ -380,6 +441,18 @@ void TreemapWidget::mouseMoveEvent(QMouseEvent* event) {
         QToolTip::hideText();
     }
     QWidget::mouseMoveEvent(event);
+}
+
+void TreemapWidget::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+        const auto node = nodeAt(event->pos());
+        if (node && node.get() != (m_selected ? m_selected.get() : nullptr)) {
+            m_selected = node;
+            update();
+            emit nodeSelected(node);
+        }
+    }
+    QWidget::mousePressEvent(event);
 }
 
 void TreemapWidget::mouseDoubleClickEvent(QMouseEvent* event) {

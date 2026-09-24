@@ -113,6 +113,7 @@ DiskUsageDialog::DiskUsageDialog(QString startDirectory, QWidget* parent)
     connect(m_treemap, &TreemapWidget::viewChanged, this, &DiskUsageDialog::onTreemapViewChanged);
     connect(m_treemap, &TreemapWidget::directoryActivated, this, &DiskUsageDialog::navigateToDirectory);
     connect(m_treemap, &TreemapWidget::fileActivated, this, &DiskUsageDialog::navigateToFile);
+    connect(m_treemap, &TreemapWidget::nodeSelected, this, &DiskUsageDialog::onTreemapNodeSelected);
     connect(m_treemap, &TreemapWidget::contextMenuRequestedFor, this, &DiskUsageDialog::showTreemapContextMenu);
 
     auto* breadcrumbWidget = new QWidget(this);
@@ -171,6 +172,7 @@ void DiskUsageDialog::startScan(const QString& path) {
 
     m_scanner = std::make_unique<filesystem::DiskUsageScanner>(path, this);
     connect(m_scanner.get(), &filesystem::DiskUsageScanner::progress, this, &DiskUsageDialog::onScanProgress);
+    connect(m_scanner.get(), &filesystem::DiskUsageScanner::partialTree, this, &DiskUsageDialog::onScanPartialTree);
     connect(m_scanner.get(), &filesystem::DiskUsageScanner::finished, this, &DiskUsageDialog::onScanFinished);
     m_scanner->start();
 }
@@ -181,6 +183,17 @@ void DiskUsageDialog::onScanProgress(qint64 bytesScanned, qint64 filesScanned, c
         tr("%1 archivo(s), %2 analizados -- %3")
             .arg(filesScanned)
             .arg(QLocale().formattedDataSize(bytesScanned), elided));
+}
+
+void DiskUsageDialog::onScanPartialTree(std::shared_ptr<DiskUsageNode> partialRoot) {
+    // Only the treemap (the actual "live map") and the small legend get updated from
+    // these in-progress snapshots. The QTreeWidget is left for onScanFinished(): rebuilding
+    // it from scratch every ~500ms would lose whatever the user has expanded/selected far
+    // more disruptively than the treemap's own updateRoot() (which preserves drill-down).
+    m_root = std::move(partialRoot);
+    m_treemap->updateRoot(m_root);
+    populateLegend();
+    updateButtonStates();
 }
 
 void DiskUsageDialog::onScanFinished(std::shared_ptr<DiskUsageNode> root, bool wasCancelled) {
@@ -380,6 +393,59 @@ void DiskUsageDialog::onItemExpanded(QTreeWidgetItem* item) {
 
 void DiskUsageDialog::onTreeSelectionChanged() {
     updateButtonStates();
+    if (m_syncingSelection)
+        return;
+    const auto node = selectedTreeNode();
+    if (!node)
+        return;
+    m_syncingSelection = true;
+    m_treemap->setSelected(node);
+    m_syncingSelection = false;
+}
+
+void DiskUsageDialog::onTreemapNodeSelected(std::shared_ptr<DiskUsageNode> node) {
+    if (m_syncingSelection || !node)
+        return;
+    m_syncingSelection = true;
+    selectNodeInTree(node);
+    m_syncingSelection = false;
+}
+
+void DiskUsageDialog::selectNodeInTree(const std::shared_ptr<DiskUsageNode>& node) {
+    if (!node || m_tree->topLevelItemCount() == 0)
+        return;
+
+    // Ancestor chain from the root down to (and including) `node`.
+    QVector<DiskUsageNode*> chain;
+    for (DiskUsageNode* n = node.get(); n; n = n->parent)
+        chain.prepend(n);
+
+    QTreeWidgetItem* item = m_tree->topLevelItem(0);
+    const auto rootNode = qvariant_cast<std::shared_ptr<DiskUsageNode>>(item->data(0, kNodeRole));
+    if (chain.isEmpty() || !rootNode || rootNode.get() != chain.first())
+        return; // stale node from a previous scan -- nothing sane to select
+    for (int i = 1; i < chain.size(); ++i) {
+        if (!item->data(0, kPopulatedRole).toBool()) {
+            const auto itemNode = qvariant_cast<std::shared_ptr<DiskUsageNode>>(item->data(0, kNodeRole));
+            if (itemNode)
+                populateChildren(item, itemNode);
+        }
+        QTreeWidgetItem* next = nullptr;
+        for (int c = 0; c < item->childCount(); ++c) {
+            QTreeWidgetItem* child = item->child(c);
+            const auto childNode = qvariant_cast<std::shared_ptr<DiskUsageNode>>(child->data(0, kNodeRole));
+            if (childNode && childNode.get() == chain[i]) {
+                next = child;
+                break;
+            }
+        }
+        if (!next)
+            return; // e.g. past the kMaxChildrenShown cutoff -- nothing to select
+        item->setExpanded(true);
+        item = next;
+    }
+    m_tree->setCurrentItem(item);
+    m_tree->scrollToItem(item);
 }
 
 void DiskUsageDialog::onTreemapViewChanged(std::shared_ptr<DiskUsageNode> node) {

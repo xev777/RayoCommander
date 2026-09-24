@@ -56,12 +56,19 @@ signals:
     /// Throttled to roughly every 150ms (not every file) so the UI thread isn't flooded
     /// with cross-thread calls during a scan of a huge tree.
     void progress(qint64 bytesScanned, qint64 filesScanned, const QString& currentPath);
+    /// A snapshot of the root's already-*completed* direct children, taken roughly every
+    /// 500ms while the scan is still running -- lets the treemap draw and be explored
+    /// before the whole tree is done, instead of only ever seeing it once at the end. It's
+    /// a genuinely independent copy (see maybeEmitPartialTree()), never the tree still
+    /// being mutated, so the UI thread can read it freely with no synchronization needed.
+    void partialTree(std::shared_ptr<rc::filesystem::DiskUsageNode> partialRoot);
     void finished(std::shared_ptr<rc::filesystem::DiskUsageNode> root, bool wasCancelled);
 
 private:
     std::shared_ptr<DiskUsageNode> scanDirectory(const QString& absolutePath, const QString& name,
                                                   DiskUsageNode* parent);
     void maybeReportProgress(const QString& currentPath, bool force);
+    void maybeEmitPartialTree(bool force);
 
     QString m_rootPath;
     std::unique_ptr<QThread> m_thread;
@@ -70,6 +77,11 @@ private:
     qint64 m_bytesScanned = 0; // only ever touched from the worker thread
     qint64 m_filesScanned = 0;
     qint64 m_lastProgressMs = 0;
+    qint64 m_lastPartialTreeMs = 0;
+    // Raw, non-owning, worker-thread-only: set once, at the top-level scanDirectory() call,
+    // purely so maybeEmitPartialTree() knows where to read a snapshot from. Never touched
+    // from the UI thread and never dereferenced after the scan finishes.
+    DiskUsageNode* m_rootBeingBuilt = nullptr;
 };
 
 } // namespace rc::filesystem

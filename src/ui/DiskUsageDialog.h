@@ -37,6 +37,7 @@ public:
 private:
     void startScan(const QString& path);
     void onScanProgress(qint64 bytesScanned, qint64 filesScanned, const QString& currentPath);
+    void onScanPartialTree(std::shared_ptr<filesystem::DiskUsageNode> partialRoot);
     void onScanFinished(std::shared_ptr<filesystem::DiskUsageNode> root, bool wasCancelled);
 
     void chooseFolder();
@@ -52,6 +53,10 @@ private:
     void onItemExpanded(QTreeWidgetItem* item);
     void onTreeSelectionChanged();
     void onTreemapViewChanged(std::shared_ptr<filesystem::DiskUsageNode> node);
+    void onTreemapNodeSelected(std::shared_ptr<filesystem::DiskUsageNode> node);
+    /// Expands whatever ancestors are needed and selects `node`'s tree item -- the
+    /// tree-widget side of syncing selection with a single-click in the treemap.
+    void selectNodeInTree(const std::shared_ptr<filesystem::DiskUsageNode>& node);
     void showTreemapContextMenu(std::shared_ptr<filesystem::DiskUsageNode> node, const QPoint& globalPos);
     void navigateToFile(const QString& absolutePath);
     void navigateToDirectory(const QString& absolutePath);
@@ -86,6 +91,9 @@ private:
 
     QString m_chosenDirectory;
     QString m_chosenFileName;
+    // Breaks the tree<->treemap selection sync from ping-ponging: each direction sets this
+    // before touching the other side, so the other's change handler short-circuits.
+    bool m_syncingSelection = false;
 };
 
 } // namespace rc::ui

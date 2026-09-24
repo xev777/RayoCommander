@@ -39,6 +39,13 @@ public:
     /// Replaces the whole tree and resets the drill-down view to its root.
     void setRoot(std::shared_ptr<filesystem::DiskUsageNode> root);
 
+    /// Replaces the whole tree like setRoot(), but -- unlike it -- leaves the current
+    /// drill-down view alone if the user has already navigated somewhere: used for the
+    /// periodic snapshots DiskUsageScanner emits while a scan is still running, so a live
+    /// update never yanks the view back to the root out from under someone mid-explore.
+    /// Once scanning finishes, the dialog calls plain setRoot() with the final tree anyway.
+    void updateRoot(std::shared_ptr<filesystem::DiskUsageNode> root);
+
     /// The directory currently being displayed (root, or a folder drilled into).
     std::shared_ptr<filesystem::DiskUsageNode> currentView() const { return m_currentView; }
     /// True once the view has been drilled into at least one level deep (covers both the
@@ -51,18 +58,26 @@ public slots:
     void goBack();
     void goToRoot();
 
+    /// Persistently highlights `node` (distinct from the transient hover highlight) and,
+    /// if it isn't one of the current view's direct children, drills down so it becomes
+    /// visible -- the treemap side of syncing selection with DiskUsageDialog's tree widget.
+    void setSelected(std::shared_ptr<filesystem::DiskUsageNode> node);
+
 signals:
     /// An empty directory rectangle was double-clicked (nothing to drill into, so this is
     /// the "go to this folder" signal instead).
     void directoryActivated(const QString& absolutePath);
     /// A file rectangle was double-clicked: "show me where this is."
     void fileActivated(const QString& absolutePath);
+    /// A rectangle was single-clicked -- the tree-widget side of the selection sync.
+    void nodeSelected(std::shared_ptr<filesystem::DiskUsageNode> node);
     void viewChanged(std::shared_ptr<filesystem::DiskUsageNode> node);
     void contextMenuRequestedFor(std::shared_ptr<filesystem::DiskUsageNode> node, const QPoint& globalPos);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void contextMenuEvent(QContextMenuEvent* event) override;
     void leaveEvent(QEvent* event) override;
@@ -83,6 +98,7 @@ private:
 
     QVector<LaidOutRect> m_layoutCache; // leaf-level rects only, for hit-testing/tooltips
     std::shared_ptr<filesystem::DiskUsageNode> m_hovered;
+    std::shared_ptr<filesystem::DiskUsageNode> m_selected;
 };
 
 } // namespace rc::ui
