@@ -15,7 +15,7 @@ jobs:
           - os: ubuntu-latest
             preset: linux-gcc
           - os: macos-latest
-            preset: linux-gcc # same GCC/Clang-style preset works unmodified on macOS
+            preset: macos-clang
 
     runs-on: ${{ matrix.os }}
 
