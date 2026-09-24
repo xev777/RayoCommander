@@ -18,6 +18,7 @@
 #include "ui/PanelTableView.h"
 #include "ui/PropertiesDialog.h"
 #include "ui/SearchDialog.h"
+#include "ui/TerminalPanel.h"
 #include "ui/TransferQueueDialog.h"
 #include "ui/UserMenuDialog.h"
 #include "ui/ViewerDialog.h"
@@ -177,6 +178,7 @@ void MainWindow::buildUi() {
             m_activeSide = side;
             applyTheme(); // re-paint borders to reflect the newly active panel
             m_commandLine->setPrompt(panel(side).model->currentPath());
+            m_terminalPanel->syncPath(panel(side).model->currentPath());
             updateStatusBar();
         });
         connect(p->view, &QTableView::doubleClicked, this,
@@ -223,10 +225,18 @@ void MainWindow::buildUi() {
     connect(m_functionKeyBar, &FunctionKeyBar::commandRequested, this,
             [this](CommandId cmd) { execute(cmd, m_activeSide); });
 
+    // Hidden until Ctrl+` (or Comandos -> Terminal) toggles it -- "un panel inferior
+    // desplegable" that drops down above the command line, not a permanent fixture.
+    m_terminalPanel = new TerminalPanel(this);
+    m_terminalPanel->setVisible(false);
+    connect(m_terminalPanel, &TerminalPanel::closeRequested, this,
+            [this]() { m_terminalPanel->setVisible(false); });
+
     auto* central = new QWidget(this);
     auto* rootLayout = new QVBoxLayout(central);
     rootLayout->setContentsMargins(4, 4, 4, 4);
     rootLayout->addLayout(panelsLayout, 1);
+    rootLayout->addWidget(m_terminalPanel);
     rootLayout->addWidget(m_commandLine);
     rootLayout->addWidget(m_functionKeyBar);
     setCentralWidget(central);
@@ -307,6 +317,8 @@ void MainWindow::buildAppMenu() {
     commandsMenu->addAction(tr("Símbolo del sistema aquí (administrador)"), this,
                              [this]() { execute(CommandId::OpenCommandPromptHereElevated, m_activeSide); });
 #endif
+    commandsMenu->addAction(tr("Terminal integrado\tCtrl+`"), this,
+                             [this]() { execute(CommandId::ToggleTerminal, m_activeSide); });
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
@@ -341,6 +353,7 @@ void MainWindow::applyTheme() {
 
     m_functionKeyBar->setTheme(theme);
     m_commandLine->setTheme(theme);
+    m_terminalPanel->setTheme(theme);
 
     menuBar()->setStyleSheet(QStringLiteral("QMenuBar { background-color: %1; color: %2; }"
                                              "QMenuBar::item:selected { background-color: %3; }")
@@ -368,8 +381,10 @@ void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<v
         if (ok) {
             Panel& p = panel(side);
             p.pathLabel->setText(p.model->currentPath());
-            if (side == m_activeSide)
+            if (side == m_activeSide) {
                 m_commandLine->setPrompt(p.model->currentPath());
+                m_terminalPanel->syncPath(p.model->currentPath());
+            }
             m_settings.addToDirectoryHistory(side, p.model->currentPath());
             syncFsWatcher();
         }
@@ -525,6 +540,11 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::Undo:
         undoLastAction();
+        break;
+    case CommandId::ToggleTerminal:
+        m_terminalPanel->setVisible(!m_terminalPanel->isVisible());
+        if (m_terminalPanel->isVisible())
+            m_terminalPanel->syncPath(panel(m_activeSide).model->currentPath());
         break;
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
@@ -1358,6 +1378,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::UserMenu, tr("Menú de usuario..."), {} },
         { CommandId::DiskUsageAnalyzer, tr("Espacio en disco..."), {} },
         { CommandId::OpenCommandPromptHere, tr("Símbolo del sistema aquí"), {} },
+        { CommandId::ToggleTerminal, tr("Terminal integrado"), {} },
         { CommandId::OpenOptions, tr("Configuración..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },

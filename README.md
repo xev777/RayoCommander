@@ -128,9 +128,18 @@ con el logo de la aplicación, igual que RayoCopy.
   ejecuta en una terminal real del sistema, en la carpeta del panel activo — `cmd.exe`
   en Windows, `Terminal.app` en macOS (vía AppleScript), y en Linux la primera terminal
   disponible entre `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal` o
-  `xterm`. No hay una consola embebida ni ejecución oculta: siempre se abre una ventana
-  de terminal de verdad, exactamente como hacía Norton Commander (que corría *dentro* de
-  la consola de DOS).
+  `xterm`. Cada comando abre (o reutiliza) una ventana de terminal nueva — pensado para
+  comandos sueltos, uno a la vez.
+- **Terminal integrado** (Ctrl+\` o Comandos → Terminal integrado): a diferencia de la
+  línea de comandos de arriba, este es un panel inferior desplegable con una shell real y
+  persistente (PowerShell, CMD o WSL en Windows; Bash o Sh en Linux/macOS, elegible desde
+  su propio desplegable) que sigue viva entre comandos y **sincroniza su carpeta actual
+  con el panel activo automáticamente** al navegar. No es un emulador de terminal
+  completo (no hay color ANSI ni redibujado tipo readline dentro de la shell, y
+  programas de pantalla completa como `vim`/`htop` no van a funcionar bien — la
+  entrada/salida va por tuberías, no por un pseudo-terminal) pero para lanzar comandos
+  reales y ver su salida, con historial (flechas arriba/abajo) e integrado en la ventana
+  en vez de abrir algo aparte, cumple bien su función.
 - **Nombres y rutas largas**: el `.exe` de Windows declara `longPathAware`, así que los
   nombres de archivo/carpeta y rutas por encima del límite clásico de 260 caracteres
   funcionan en todo el explorador de archivos y el editor (requiere tener las rutas

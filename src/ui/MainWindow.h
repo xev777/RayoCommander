@@ -34,6 +34,7 @@ class DriveBar;
 class FunctionKeyBar;
 class PanelItemDelegate;
 class PanelTableModel;
+class TerminalPanel;
 class TransferQueueDialog;
 class PanelTableView;
 
@@ -126,6 +127,7 @@ private:
 
     FunctionKeyBar* m_functionKeyBar = nullptr;
     CommandLineWidget* m_commandLine = nullptr;
+    TerminalPanel* m_terminalPanel = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
     QPointer<operations::CopyJob> m_activeJob;
     TransferQueueDialog* m_transferQueue = nullptr; // lazily created on the first F5/F6

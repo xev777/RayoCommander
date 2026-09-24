@@ -63,6 +63,9 @@ enum class CommandId {
     /// Ctrl+Z: reverses the most recent copy/move/rename/create-directory -- see
     /// operations::UndoManager for exactly what's covered and why delete (F8) isn't.
     Undo,
+
+    /// Ctrl+` : shows/hides the bottom terminal panel (ui::TerminalPanel).
+    ToggleTerminal,
 };
 
 } // namespace rc::core
