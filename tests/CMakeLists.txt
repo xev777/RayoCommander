@@ -12,6 +12,7 @@ add_executable(rc_tests
     filesystem/PathUtilsTest.cpp
     filesystem/DiskUsageScannerTest.cpp
     filesystem/FileSearchEngineTest.cpp
+    filesystem/DirectoryScannerTest.cpp
     operations/CopyJobTest.cpp
     operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp

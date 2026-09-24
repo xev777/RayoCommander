@@ -3,6 +3,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QHBoxLayout>
 #include <QImageReader>
 #include <QLabel>
 #include <QPixmap>
@@ -14,9 +15,10 @@
 namespace rc::ui {
 
 namespace {
-// Viewing is meant to be quick, not a general-purpose file browser for gigabyte files --
-// cap how much we read so F3 on a huge file doesn't stall the UI or blow up memory.
-constexpr qint64 kMaxBytesToLoad = 5 * 1024 * 1024;
+// The *rendered* window, not the mapped one: converting bytes to a QString (text mode)
+// or a hex dump is what actually costs memory/time, so that stays capped and growable via
+// "Cargar más" even though the underlying mmap already covers the whole file cheaply.
+constexpr qint64 kWindowBytes = 5 * 1024 * 1024;
 
 bool looksLikeImage(const QString& path) {
     const QByteArray suffix = QFileInfo(path).suffix().toLower().toLatin1();
@@ -31,7 +33,7 @@ bool looksLikeImage(const QString& path) {
 }
 } // namespace
 
-ViewerDialog::ViewerDialog(QString path, QWidget* parent) : QDialog(parent), m_path(std::move(path)) {
+ViewerDialog::ViewerDialog(QString path, QWidget* parent) : QDialog(parent), m_path(std::move(path)), m_file(m_path) {
     setWindowTitle(tr("Ver: %1").arg(QFileInfo(m_path).fileName()));
     resize(720, 560);
 
@@ -54,15 +56,43 @@ ViewerDialog::ViewerDialog(QString path, QWidget* parent) : QDialog(parent), m_p
     m_modeButton = new QPushButton(tr("Ver en hexadecimal"), this);
     connect(m_modeButton, &QPushButton::clicked, this, &ViewerDialog::toggleMode);
 
+    m_loadMoreButton = new QPushButton(tr("Cargar más"), this);
+    m_loadMoreButton->setVisible(false);
+    connect(m_loadMoreButton, &QPushButton::clicked, this, &ViewerDialog::loadMore);
+
+    auto* buttonRow = new QHBoxLayout;
+    buttonRow->addWidget(m_modeButton);
+    buttonRow->addWidget(m_loadMoreButton);
+    buttonRow->addStretch(1);
+
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(m_textEdit, 1);
     layout->addWidget(m_imageScrollArea, 1);
-    layout->addWidget(m_modeButton);
+    layout->addLayout(buttonRow);
 
     if (m_isImage)
         loadImage();
     else
         loadText();
+}
+
+ViewerDialog::~ViewerDialog() {
+    if (m_mapped)
+        m_file.unmap(m_mapped);
+}
+
+bool ViewerDialog::ensureMapped() {
+    if (m_mapped)
+        return true;
+    if (!m_file.isOpen() && !m_file.open(QIODevice::ReadOnly))
+        return false;
+
+    m_mappedSize = m_file.size();
+    if (m_mappedSize == 0)
+        return false; // QFile::map() requires size > 0; an empty file has nothing to map
+
+    m_mapped = m_file.map(0, m_mappedSize);
+    return m_mapped != nullptr;
 }
 
 void ViewerDialog::toggleMode() {
@@ -96,30 +126,37 @@ void ViewerDialog::loadText() {
     m_imageScrollArea->setVisible(false);
     m_textEdit->setVisible(true);
 
-    QFile file(m_path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        m_textEdit->setPlainText(tr("No se pudo abrir el archivo."));
+    if (!ensureMapped()) {
+        m_textEdit->setPlainText(m_mappedSize == 0 ? tr("(archivo vacío)") : tr("No se pudo abrir el archivo."));
+        m_loadMoreButton->setVisible(false);
         return;
     }
+    if (m_windowBytes == 0)
+        m_windowBytes = qMin(kWindowBytes, m_mappedSize);
 
-    const QByteArray data = file.read(kMaxBytesToLoad);
+    const QByteArray data = QByteArray::fromRawData(reinterpret_cast<const char*>(m_mapped), m_windowBytes);
     QString text = QString::fromUtf8(data);
-    if (file.bytesAvailable() > 0)
-        text += tr("\n\n[... archivo truncado, mostrando los primeros %1 MB ...]").arg(kMaxBytesToLoad / (1024 * 1024));
+    if (m_windowBytes < m_mappedSize)
+        text += tr("\n\n[... mostrando los primeros %1 MB de %2 MB -- \"Cargar más\" para ver más ...]")
+                    .arg(m_windowBytes / (1024 * 1024))
+                    .arg(m_mappedSize / (1024 * 1024));
     m_textEdit->setPlainText(text);
+    m_loadMoreButton->setVisible(m_windowBytes < m_mappedSize);
 }
 
 void ViewerDialog::loadHex() {
     m_imageScrollArea->setVisible(false);
     m_textEdit->setVisible(true);
 
-    QFile file(m_path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        m_textEdit->setPlainText(tr("No se pudo abrir el archivo."));
+    if (!ensureMapped()) {
+        m_textEdit->setPlainText(m_mappedSize == 0 ? tr("(archivo vacío)") : tr("No se pudo abrir el archivo."));
+        m_loadMoreButton->setVisible(false);
         return;
     }
+    if (m_windowBytes == 0)
+        m_windowBytes = qMin(kWindowBytes, m_mappedSize);
 
-    const QByteArray data = file.read(kMaxBytesToLoad);
+    const QByteArray data = QByteArray::fromRawData(reinterpret_cast<const char*>(m_mapped), m_windowBytes);
     QString out;
     out.reserve(data.size() * 4);
 
@@ -141,10 +178,21 @@ void ViewerDialog::loadHex() {
             out += (c >= 0x20 && c < 0x7f) ? QLatin1Char(c) : QLatin1Char('.');
         out += QLatin1Char('\n');
     }
-    if (file.bytesAvailable() > 0)
-        out += tr("\n[... archivo truncado, mostrando los primeros %1 MB ...]").arg(kMaxBytesToLoad / (1024 * 1024));
+    if (m_windowBytes < m_mappedSize)
+        out += tr("\n[... mostrando los primeros %1 MB de %2 MB -- \"Cargar más\" para ver más ...]")
+                   .arg(m_windowBytes / (1024 * 1024))
+                   .arg(m_mappedSize / (1024 * 1024));
 
     m_textEdit->setPlainText(out);
+    m_loadMoreButton->setVisible(m_windowBytes < m_mappedSize);
+}
+
+void ViewerDialog::loadMore() {
+    m_windowBytes = qMin(m_windowBytes + kWindowBytes, m_mappedSize);
+    if (m_hexMode)
+        loadHex();
+    else
+        loadText();
 }
 
 } // namespace rc::ui

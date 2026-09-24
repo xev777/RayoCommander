@@ -21,6 +21,13 @@ public:
     /// included so they can be colored differently.
     bool reload(const QString& path, bool includeHidden = true);
 
+    /// Installs entries produced elsewhere (DirectoryScanner's background walk) as if
+    /// reload() had just produced them synchronously. No filesystem access here.
+    void setEntries(const QString& path, QVector<DirectoryEntry> entries) {
+        m_path = path;
+        m_entries = std::move(entries);
+    }
+
     const QString& path() const { return m_path; }
     const QVector<DirectoryEntry>& entries() const { return m_entries; }
 

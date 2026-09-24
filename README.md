@@ -59,6 +59,23 @@ con el logo de la aplicación, igual que RayoCopy.
   que reinventar esa función con APIs internas del sistema no documentadas.
 - F10 sale de la aplicación.
 
+**Motor y rendimiento:**
+- **Navegación asíncrona**: cada panel ya renderiza solo las filas visibles (el modelo/
+  vista de Qt lo da gratis), pero además el *listado* de una carpeta corre en un hilo
+  aparte (`filesystem::DirectoryScanner`) en vez de bloquear la interfaz — entrar a una
+  carpeta con cientos de miles de archivos no congela la ventana, y navegar dos veces
+  seguido cancela el escaneo anterior en vez de esperarlo. Mientras el escaneo corre, la
+  ruta del panel muestra "(cargando…)" como confirmación de que el clic/Enter sí se
+  registró.
+- **Actualización automática ante cambios externos**: cada panel vigila su carpeta actual
+  con `QFileSystemWatcher`, así que crear/borrar/renombrar algo desde fuera de la
+  app (otro programa, una copia externa, `git checkout`...) refresca el panel solo, sin
+  necesidad de Ctrl+R — las ráfagas de cambios (p. ej. una copia grande escribiendo muchos
+  archivos) se agrupan en una sola actualización cada ~500 ms en vez de re-escanear en
+  cada notificación individual. En rutas de red que no soportan notificaciones de cambio a
+  nivel de sistema operativo, esto simplemente no dispara (sigue funcionando Ctrl+R como
+  antes).
+
 **Estilo Norton Commander 5.51:**
 - **F1 — Ayuda**: referencia de todas las teclas, más una pestaña **Acerca de** (versión,
   licencia, créditos).
@@ -66,7 +83,11 @@ con el logo de la aplicación, igual que RayoCopy.
   ejecutan en la carpeta del panel activo. Editable desde el propio menú.
 - **F3 — Ver**: visor de solo lectura — texto, hexadecimal, o la imagen en sí para
   cualquier formato que Qt sepa decodificar en este build (PNG/JPEG/GIF/BMP/ICO/SVG...,
-  detectado por extensión contra los codecs realmente cargados, no una lista fija).
+  detectado por extensión contra los codecs realmente cargados, no una lista fija). En
+  modo texto/hexadecimal usa un **mapeo en memoria** (`QFile::map()`) del archivo en vez
+  de leerlo: abrir un log o una ISO de varios gigabytes es prácticamente instantáneo (el
+  sistema operativo trae las páginas a memoria bajo demanda, no de una vez), y el botón
+  **"Cargar más"** extiende lo mostrado en bloques de 5 MB sin volver a tocar el disco.
 - **F4 — Editar**: editor integrado con números de línea, resaltado de sintaxis
   (C/C++, Python, JSON, XML/HTML, Markdown, INI, Shell — según la extensión), buscar
   (Ctrl+F), buscar y reemplazar (Ctrl+H), ir a la línea (Ctrl+G), ajuste de línea

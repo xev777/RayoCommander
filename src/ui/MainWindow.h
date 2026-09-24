@@ -13,15 +13,18 @@
 #include <QPointer>
 #include <QVector>
 #include <array>
+#include <functional>
 
 namespace rc::operations {
 class CopyJob;
 }
 
 class QAction;
+class QFileSystemWatcher;
 class QFrame;
 class QLabel;
 class QMenu;
+class QTimer;
 
 namespace rc::ui {
 
@@ -48,6 +51,10 @@ public:
         PanelTableView* view;
         PanelTableModel* model;
         PanelItemDelegate* delegate;
+        // Coalesces bursts of QFileSystemWatcher::directoryChanged (e.g. every file
+        // landing during a large external copy into this folder) into a single refresh
+        // instead of re-scanning the directory on every single notification.
+        QTimer* watchDebounce;
     };
 
 private:
@@ -55,7 +62,17 @@ private:
     void buildAppMenu();
     void applyTheme();
     void retranslateUi();
-    void navigateTo(core::PanelSide side, const QString& path);
+    /// Navigates `side` to `path` without blocking the UI thread even for very large
+    /// directories (see PanelTableModel::reloadAsync). `onDone(ok)`, if given, fires once
+    /// the panel has actually been updated -- needed by callers that immediately look up a
+    /// row in the just-navigated panel (e.g. to select a search/disk-usage result), since
+    /// that row doesn't exist yet the instant navigateTo() returns.
+    void navigateTo(core::PanelSide side, const QString& path, std::function<void(bool ok)> onDone = nullptr);
+    /// Re-points the file system watcher at both panels' current directories, dropping
+    /// whatever it was watching before. Called after every successful navigation so
+    /// external changes (another program creating/deleting/renaming something here) get
+    /// picked up automatically -- see Panel::watchDebounce for how bursts are coalesced.
+    void syncFsWatcher();
     void execute(core::CommandId command, core::PanelSide requestingSide);
     Panel& panel(core::PanelSide side) { return side == core::PanelSide::Left ? m_left : m_right; }
     void updateStatusBar();
@@ -110,6 +127,7 @@ private:
     QPointer<operations::CopyJob> m_activeJob;
     operations::UndoManager m_undoManager;
     QAction* m_undoAction = nullptr;
+    QFileSystemWatcher* m_fsWatcher = nullptr;
 
     ThemeManager m_themeManager;
     i18n::TranslationManager m_translationManager;

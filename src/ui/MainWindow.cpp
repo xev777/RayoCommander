@@ -28,6 +28,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileSystemWatcher>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHash>
@@ -46,6 +47,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStorageInfo>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <string>
@@ -94,6 +96,10 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     p.delegate = new PanelItemDelegate(p.frame);
     p.view->setItemDelegate(p.delegate);
     p.view->horizontalHeader()->setSectionResizeMode(PanelTableModel::NameColumn, QHeaderView::Stretch);
+
+    p.watchDebounce = new QTimer(p.frame);
+    p.watchDebounce->setSingleShot(true);
+    p.watchDebounce->setInterval(500);
 
     auto* topRow = new QHBoxLayout;
     topRow->setContentsMargins(0, 0, 0, 0);
@@ -162,7 +168,18 @@ void MainWindow::buildUi() {
             if (side == m_activeSide)
                 updateStatusBar();
         });
+        connect(p->watchDebounce, &QTimer::timeout, this, [this, side]() {
+            navigateTo(side, panel(side).model->currentPath());
+        });
     }
+
+    m_fsWatcher = new QFileSystemWatcher(this);
+    connect(m_fsWatcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString& path) {
+        for (Panel* p : { &m_left, &m_right }) {
+            if (p->model->currentPath() == path)
+                p->watchDebounce->start(); // (re)start the single-shot debounce
+        }
+    });
 
     auto* panelsLayout = new QHBoxLayout;
     panelsLayout->addWidget(m_left.frame);
@@ -313,13 +330,41 @@ void MainWindow::retranslateUi() {
     m_right.view->viewport()->update();
 }
 
-void MainWindow::navigateTo(PanelSide side, const QString& path) {
+void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<void(bool ok)> onDone) {
     Panel& p = panel(side);
-    if (p.model->reload(path, m_settings.showHiddenFiles())) {
-        p.pathLabel->setText(p.model->currentPath());
-        if (side == m_activeSide)
-            m_commandLine->setPrompt(p.model->currentPath());
-        m_settings.addToDirectoryHistory(side, p.model->currentPath());
+    // Set immediately, before the (async) scan even starts: for an ordinary folder the
+    // real update below lands within a handful of milliseconds and overwrites this before
+    // it's ever seen, but for a folder large enough that the scan takes a visible moment,
+    // this is what tells the user their click/Enter actually registered instead of the
+    // panel just sitting there looking unresponsive.
+    p.pathLabel->setText(tr("%1 (cargando…)").arg(path));
+    p.model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, onDone](bool ok) {
+        if (ok) {
+            Panel& p = panel(side);
+            p.pathLabel->setText(p.model->currentPath());
+            if (side == m_activeSide)
+                m_commandLine->setPrompt(p.model->currentPath());
+            m_settings.addToDirectoryHistory(side, p.model->currentPath());
+            syncFsWatcher();
+        }
+        if (onDone)
+            onDone(ok);
+    });
+}
+
+void MainWindow::syncFsWatcher() {
+    if (!m_fsWatcher)
+        return;
+    const QStringList watched = m_fsWatcher->directories();
+    if (!watched.isEmpty())
+        m_fsWatcher->removePaths(watched);
+    for (Panel* p : { &m_left, &m_right }) {
+        const QString path = p->model->currentPath();
+        // A path QFileSystemWatcher can't watch (e.g. some network shares don't support
+        // OS-level change notifications) just means external changes there won't
+        // auto-refresh -- addPath() returning false here isn't an error worth surfacing.
+        if (!path.isEmpty())
+            m_fsWatcher->addPath(path);
     }
 }
 
@@ -950,15 +995,19 @@ void MainWindow::openSearch() {
     if (dialog.exec() != QDialog::Accepted)
         return;
 
-    navigateTo(m_activeSide, dialog.chosenDirectory());
-
-    Panel& p = panel(m_activeSide);
-    for (int row = 0; row < p.model->rowCount(); ++row) {
-        if (p.model->entryAt(row).name == dialog.chosenFileName()) {
-            p.view->setCurrentIndex(p.model->index(row, 0));
-            break;
+    const PanelSide targetSide = m_activeSide;
+    const QString fileName = dialog.chosenFileName();
+    navigateTo(m_activeSide, dialog.chosenDirectory(), [this, targetSide, fileName](bool ok) {
+        if (!ok || fileName.isEmpty())
+            return;
+        Panel& p = panel(targetSide);
+        for (int row = 0; row < p.model->rowCount(); ++row) {
+            if (p.model->entryAt(row).name == fileName) {
+                p.view->setCurrentIndex(p.model->index(row, 0));
+                break;
+            }
         }
-    }
+    });
 }
 
 void MainWindow::openBookmarks() {
@@ -1252,17 +1301,19 @@ void MainWindow::openDiskUsageAnalyzer(QString startPath) {
     if (dialog.exec() != QDialog::Accepted)
         return;
 
-    navigateTo(m_activeSide, dialog.chosenDirectory());
-    if (dialog.chosenFileName().isEmpty())
-        return;
-
-    Panel& p = panel(m_activeSide);
-    for (int row = 0; row < p.model->rowCount(); ++row) {
-        if (p.model->entryAt(row).name == dialog.chosenFileName()) {
-            p.view->setCurrentIndex(p.model->index(row, 0));
-            break;
+    const PanelSide targetSide = m_activeSide;
+    const QString fileName = dialog.chosenFileName();
+    navigateTo(m_activeSide, dialog.chosenDirectory(), [this, targetSide, fileName](bool ok) {
+        if (!ok || fileName.isEmpty())
+            return;
+        Panel& p = panel(targetSide);
+        for (int row = 0; row < p.model->rowCount(); ++row) {
+            if (p.model->entryAt(row).name == fileName) {
+                p.view->setCurrentIndex(p.model->index(row, 0));
+                break;
+            }
         }
-    }
+    });
 }
 
 void MainWindow::updateUndoAction() {

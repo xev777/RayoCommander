@@ -2,9 +2,13 @@
 #pragma once
 
 #include "filesystem/DirectoryListing.h"
+#include "filesystem/DirectoryScanner.h"
 
 #include <QAbstractTableModel>
 #include <QSet>
+
+#include <functional>
+#include <memory>
 
 namespace rc::ui {
 
@@ -19,6 +23,15 @@ public:
     explicit PanelTableModel(QObject* parent = nullptr);
 
     bool reload(const QString& path, bool includeHidden = true);
+
+    /// Non-blocking counterpart to reload(): enumerates `path` on a background thread
+    /// (filesystem::DirectoryScanner) so navigating into a folder with hundreds of
+    /// thousands of entries never stalls the UI thread. `onDone(ok)` fires once, on the
+    /// UI thread, when the scan completes (or fails to -- `path` doesn't exist/isn't
+    /// readable). Calling this again before a previous call finishes cancels the earlier
+    /// scan; its result, if already in flight, is discarded rather than applied.
+    void reloadAsync(const QString& path, bool includeHidden = true, std::function<void(bool ok)> onDone = nullptr);
+
     const QString& currentPath() const { return m_listing.path(); }
     const filesystem::DirectoryEntry& entryAt(int row) const { return m_listing.entries().at(row); }
 
@@ -37,6 +50,7 @@ public:
 private:
     filesystem::DirectoryListing m_listing;
     QSet<int> m_markedRows;
+    std::unique_ptr<filesystem::DirectoryScanner> m_scanner;
 };
 
 } // namespace rc::ui

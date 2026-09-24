@@ -17,6 +17,27 @@ bool PanelTableModel::reload(const QString& path, bool includeHidden) {
     return ok;
 }
 
+void PanelTableModel::reloadAsync(const QString& path, bool includeHidden, std::function<void(bool)> onDone) {
+    // Destroys any previous scanner first (its destructor cancels + waits), so a scan
+    // superseded by a newer navigation never gets to apply its (by-then-stale) result --
+    // Qt silently drops the queued finished() call once the scanner object is gone.
+    m_scanner.reset();
+    m_scanner = std::make_unique<filesystem::DirectoryScanner>(path, includeHidden, this);
+    connect(m_scanner.get(), &filesystem::DirectoryScanner::finished, this,
+            [this, onDone](bool ok, const QString& resolvedPath, QVector<filesystem::DirectoryEntry> entries,
+                           bool /*wasCancelled*/) {
+                if (ok) {
+                    beginResetModel();
+                    m_listing.setEntries(resolvedPath, std::move(entries));
+                    m_markedRows.clear();
+                    endResetModel();
+                }
+                if (onDone)
+                    onDone(ok);
+            });
+    m_scanner->start();
+}
+
 bool PanelTableModel::isMarked(int row) const {
     return m_markedRows.contains(row);
 }
