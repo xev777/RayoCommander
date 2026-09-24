@@ -43,9 +43,13 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
 
     m_themeCombo = new QComboBox(this);
     // Order matches the id strings AppSettings::themeId()/setThemeId() use.
+    m_themeCombo->addItem(tr("Automático (según el sistema)"), QStringLiteral("auto"));
     m_themeCombo->addItem(tr("Clásico (retro DOS)"), QStringLiteral("classic"));
     m_themeCombo->addItem(tr("Oscuro"), QStringLiteral("dark"));
     m_themeCombo->addItem(tr("Claro (estilo Windows)"), QStringLiteral("light"));
+    m_themeCombo->setToolTip(
+        tr("\"Automático\" sigue el modo claro/oscuro de Windows, macOS o Linux, y cambia solo "
+           "si lo cambias en el sistema mientras la app está abierta."));
     m_themeCombo->setCurrentIndex(m_themeCombo->findData(m_settings.themeId()));
 
     m_languageCombo = new QComboBox(this);

@@ -25,6 +25,7 @@ set(RC_UI_SOURCES
     SplashWindow.cpp
     CodeEditor.cpp
     SyntaxHighlighter.cpp
+    CommandPaletteDialog.cpp
     theme/Theme.h
     theme/ThemeManager.cpp
     theme/ClassicTheme.cpp

@@ -141,14 +141,28 @@ con el logo de la aplicación, igual que RayoCopy.
   **cargar paquetes de idioma adicionales**: cualquier archivo `.qm` (formato estándar
   de traducción de Qt) desde "Cargar paquete de idioma...", sin recompilar la app —
   quedan recordados entre sesiones.
-- Tres temas/skins (F9 → Opciones → Configuración): **Clásico** (recreación original de
-  la paleta azul/cian retro, sin assets de Norton Commander, con la fuente libre
+- Cuatro temas/skins (F9 → Opciones → Configuración): **Automático** (sigue el modo
+  claro/oscuro de Windows 11/macOS/Linux en tiempo real — vía `QStyleHints::colorScheme()`
+  — y cambia solo si lo cambias en el sistema con la app ya abierta, sin reiniciar),
+  **Clásico** (recreación original de la paleta azul/cian retro, sin assets de Norton
+  Commander, con la fuente libre
   [Px437 IBM VGA 8x16](themes/classic/fonts/ATTRIBUTION.md) CC BY-SA 4.0 para el look
   bitmap DOS auténtico, texto puro sin iconos), y **Oscuro**/**Claro** (look moderno tipo
   Explorador: fuente proporcional del sistema en vez de monoespaciada, iconos reales de
   archivo/carpeta por fila — vía `QFileIconProvider`, los del propio sistema operativo —
   y el estilo Qt "Fusion" aplicado a toda la app, diálogos incluidos, para una apariencia
-  consistente y estilizada en los tres sistemas operativos).
+  consistente y estilizada en los tres sistemas operativos). "Automático" elige entre
+  Oscuro y Claro según el sistema — Clásico no tiene noción de claro/oscuro propia, es una
+  paleta fija.
+- **Paleta de comandos** (Ctrl+Shift+P, funciona sin importar qué widget tenga el foco):
+  un buscador rápido con autocompletado en vivo sobre todos los comandos con nombre de la
+  app (copiar, mover, buscar, espacio en disco, deshacer...), cada uno con su atajo de
+  teclado real al lado (tomado de la misma tabla de atajos, nunca puede desincronizarse).
+  Escribe para filtrar, flechas para moverte, Enter ejecuta.
+- **Indicador visual de capacidad**: una barra discreta junto a cada selector de unidad,
+  coloreada verde/amarillo/rojo según qué tan llena está (mismo criterio que el
+  Explorador/Finder), con el detalle exacto en libras/usados al pasar el mouse. Se
+  actualiza junto con el resto de la barra de unidades, cada ~2 segundos.
 
 **Herramientas avanzadas:**
 - **Espacio en disco** (clic derecho → "Espacio en disco aquí...", o Comandos → "Espacio

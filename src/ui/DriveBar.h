@@ -6,8 +6,34 @@
 #include <QWidget>
 
 class QComboBox;
+class QLabel;
 
 namespace rc::ui {
+
+/// Small discrete used/free proportion bar shown next to a DriveBar's combo box --
+/// "Indicadores visuales de capacidad" from the feature list: at a glance, is this drive
+/// nearly full, without opening Propiedades or Espacio en disco. Green/yellow/red by how
+/// full it is, same convention Explorer/Finder/most file managers already use, so it
+/// reads instantly rather than needing its own legend.
+class CapacityIndicator : public QWidget {
+    Q_OBJECT
+public:
+    explicit CapacityIndicator(QWidget* parent = nullptr);
+
+    void setTheme(const Theme& theme);
+    void setUsage(qint64 usedBytes, qint64 totalBytes);
+    void clear();
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+
+private:
+    qint64 m_usedBytes = 0;
+    qint64 m_totalBytes = 0;
+    bool m_hasData = false;
+    QColor m_trackColor;
+    QColor m_borderColor;
+};
 
 /// A small drive/volume selector above each panel -- Windows drive letters, or mount
 /// points on Linux/macOS -- refreshed on a timer via QStorageInfo::mountedVolumes(), so
@@ -26,8 +52,10 @@ signals:
 
 private:
     void refresh();
+    void updateCapacityIndicator();
 
     QComboBox* m_combo;
+    CapacityIndicator* m_capacity;
 };
 
 } // namespace rc::ui

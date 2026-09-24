@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/MainWindow.h"
+#include "input/KeymapTable.h"
 #include "operations/CopyJob.h"
 #include "ui/BookmarksDialog.h"
 #include "ui/CommandLineWidget.h"
+#include "ui/CommandPaletteDialog.h"
 #include "ui/DiskUsageDialog.h"
 #include "ui/DriveBar.h"
 #include "ui/EditorDialog.h"
@@ -47,6 +49,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStorageInfo>
+#include <QStyleHints>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -74,6 +77,13 @@ Theme themeById(const QString& id) {
         return modernDarkTheme();
     if (id == QLatin1String("light"))
         return modernLightTheme();
+    if (id == QLatin1String("auto")) {
+        // "Classic" has no light/dark notion of its own (it's a fixed retro palette), so
+        // "auto" picks between the two modern skins only, based on what Windows/macOS/
+        // Linux currently reports as the system-wide preference.
+        return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark ? modernDarkTheme()
+                                                                                       : modernLightTheme();
+    }
     return classicTheme();
 }
 
@@ -123,6 +133,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(&m_themeManager, &ThemeManager::themeChanged, this, [this](const Theme&) { applyTheme(); });
     connect(&m_translationManager, &i18n::TranslationManager::languageChanged, this,
             [this](const QString&) { retranslateUi(); });
+    // Only matters while themeId() == "auto" -- re-resolves and re-applies immediately if
+    // the user flips their OS between light/dark mode with the app already open, instead
+    // of requiring a restart (or a trip through Opciones) to pick it up.
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
+        if (m_settings.themeId() == QLatin1String("auto"))
+            m_themeManager.setTheme(themeById(m_settings.themeId()));
+    });
 
     m_themeManager.setTheme(themeById(m_settings.themeId()));
     m_translationManager.setLanguage(m_settings.languageId());
@@ -130,6 +147,15 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     navigateTo(PanelSide::Left, home);
     navigateTo(PanelSide::Right, home);
+
+    // A window-wide shortcut (not routed through KeyDispatcher/PanelTableView like the
+    // rest of the keybindings) so it fires no matter which child widget currently has
+    // focus -- the command line, a panel, anything -- matching how every other app with a
+    // command palette behaves.
+    auto* paletteAction = new QAction(this);
+    paletteAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P));
+    connect(paletteAction, &QAction::triggered, this, &MainWindow::openCommandPalette);
+    addAction(paletteAction);
 
     applyTheme();
     m_left.view->setFocus();
@@ -1292,6 +1318,63 @@ void MainWindow::openCommandPromptHere(bool elevated, QString startPath) {
                                  "gnome-terminal, konsole, xfce4-terminal, xterm)."));
     }
 #endif
+}
+
+void MainWindow::openCommandPalette() {
+    // Same labels the menus already use (minus their "\tShortcut" suffix, since the
+    // palette shows the shortcut separately) -- one source of truth for the wording, two
+    // ways to reach the same command. Deliberately only the meaningful, discrete actions
+    // (not MoveSelectionUp/ToggleSelection/... -- those aren't "commands" a user would
+    // search for by name, they're what the arrow keys already do).
+    QVector<CommandPaletteEntry> entries = {
+        { CommandId::OpenViewer, tr("Ver"), {} },
+        { CommandId::OpenEditor, tr("Editar"), {} },
+        { CommandId::CopySelected, tr("Copiar"), {} },
+        { CommandId::MoveSelected, tr("Mover"), {} },
+        { CommandId::CreateDirectory, tr("Crear directorio"), {} },
+        { CommandId::DeleteSelected, tr("Borrar"), {} },
+        { CommandId::FileProperties, tr("Propiedades..."), {} },
+        { CommandId::MultiRename, tr("Renombrado múltiple..."), {} },
+        { CommandId::CompareFiles, tr("Comparar archivos..."), {} },
+        { CommandId::ComputeChecksum, tr("Sumas de verificación (MD5/SHA-256)..."), {} },
+        { CommandId::SplitFile, tr("Dividir archivo..."), {} },
+        { CommandId::JoinFiles, tr("Unir archivos..."), {} },
+        { CommandId::CompressToZip, tr("Comprimir a ZIP..."), {} },
+        { CommandId::ExtractHere, tr("Extraer aquí"), {} },
+        { CommandId::Undo, tr("Deshacer"), {} },
+        { CommandId::Search, tr("Buscar archivos..."), {} },
+        { CommandId::JumpToDirectory, tr("Saltar a directorio (NCD)..."), {} },
+        { CommandId::Bookmarks, tr("Marcadores..."), {} },
+        { CommandId::CompareDirectories, tr("Comparar directorios"), {} },
+        { CommandId::UserMenu, tr("Menú de usuario..."), {} },
+        { CommandId::DiskUsageAnalyzer, tr("Espacio en disco..."), {} },
+        { CommandId::OpenCommandPromptHere, tr("Símbolo del sistema aquí"), {} },
+        { CommandId::OpenOptions, tr("Configuración..."), {} },
+        { CommandId::OpenHelp, tr("Ayuda"), {} },
+        { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
+        { CommandId::EnterDirectory, tr("Entrar a la carpeta"), {} },
+        { CommandId::ParentDirectory, tr("Subir a la carpeta padre"), {} },
+        { CommandId::SwitchPanel, tr("Cambiar de panel"), {} },
+        { CommandId::Quit, tr("Salir"), {} },
+    };
+#if defined(Q_OS_WIN)
+    entries.push_back({ CommandId::OpenCommandPromptHereElevated, tr("Símbolo del sistema aquí (administrador)"), {} });
+#endif
+
+    // Fill in shortcutHint from whatever's actually bound in KeymapTable, so the palette
+    // never shows a shortcut that's drifted out of sync with the real one.
+    for (CommandPaletteEntry& entry : entries) {
+        for (const input::KeyBinding& binding : input::defaultBindings()) {
+            if (binding.command == entry.command) {
+                entry.shortcutHint = binding.sequence.toString(QKeySequence::NativeText);
+                break;
+            }
+        }
+    }
+
+    CommandPaletteDialog dialog(entries, this);
+    if (dialog.exec() == QDialog::Accepted)
+        execute(dialog.chosenCommand(), m_activeSide);
 }
 
 void MainWindow::openDiskUsageAnalyzer(QString startPath) {

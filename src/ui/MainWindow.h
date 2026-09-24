@@ -101,6 +101,7 @@ private:
     void extractSelectedZip();
     void openDiskUsageAnalyzer(QString startPath = QString());
     void openCommandPromptHere(bool elevated, QString startPath = QString());
+    void openCommandPalette();
     void handleCommandLineInput(const QString& input);
     void undoLastAction();
     void updateUndoAction();
