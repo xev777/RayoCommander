@@ -3,6 +3,7 @@
 
 #include "operations/CopyOptions.h"
 #include "operations/CopyProgress.h"
+#include "operations/RateLimiter.h"
 
 #include <QElapsedTimer>
 #include <QMutex>
@@ -36,6 +37,19 @@ public:
 
     void start();
     void cancel();
+
+    /// Cooperative pause: in-flight workers finish whatever chunk they're mid-write on,
+    /// then block (checking cancel too, so pause never prevents cancelling) until
+    /// resume() or cancel(). Part of "Administrador de cola de transferencias" --
+    /// pausing one transfer to let another in the queue (or the rest of the system) have
+    /// the disk for a while.
+    void pause();
+    void resume();
+    bool isPaused() const { return m_paused->load(std::memory_order_relaxed); }
+
+    /// 0 = unlimited. Safe to change live, including while the job is running/paused.
+    void setSpeedLimitBytesPerSecond(qint64 bytesPerSecond) { m_rateLimiter->setLimitBytesPerSecond(bytesPerSecond); }
+    qint64 speedLimitBytesPerSecond() const { return m_rateLimiter->limitBytesPerSecond(); }
 
     /// Called back from a worker thread via QMetaObject::invokeMethod(..., QueuedConnection)
     /// -- public because CopyFileRunnable (a free function's worth of logic living in an
@@ -77,6 +91,8 @@ private:
     qint64 m_totalBytes = 0;
 
     std::shared_ptr<std::atomic<bool>> m_cancelled;
+    std::shared_ptr<std::atomic<bool>> m_paused;
+    std::shared_ptr<RateLimiter> m_rateLimiter = std::make_shared<RateLimiter>();
     std::atomic<qint64> m_filesCompleted{ 0 };
     std::atomic<qint64> m_filesCopied{ 0 };
     std::atomic<qint64> m_bytesCopied{ 0 };

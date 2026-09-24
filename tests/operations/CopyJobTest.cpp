@@ -253,3 +253,58 @@ TEST_CASE("Cancelling mid-copy stops before every file completes", "[CopyJob]") 
     REQUIRE(result.wasCancelled);
     REQUIRE(result.filesCopied < result.totalFiles);
 }
+
+TEST_CASE("Pausing before start blocks the copy until resumed", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+
+    const QByteArray content(3 * 1024 * 1024, 'p'); // multi-chunk at CopyJob's 1 MiB chunk size
+    {
+        QFile f(source.filePath("big.bin"));
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(content);
+    }
+
+    CopyOptions options;
+    options.maxDegreeOfParallelism = 1;
+    CopyJob job({ source.filePath("big.bin") }, destDir.path(), options);
+    job.pause();
+    REQUIRE(job.isPaused());
+
+    bool finishedTooEarly = false;
+    QObject::connect(&job, &CopyJob::finished, &job, [&](const CopyResult&) { finishedTooEarly = true; });
+
+    job.start();
+
+    // Give the worker thread ample opportunity to run if it weren't actually paused.
+    QEventLoop waitLoop;
+    QTimer::singleShot(400, &waitLoop, &QEventLoop::quit);
+    waitLoop.exec();
+    REQUIRE_FALSE(finishedTooEarly);
+
+    job.resume();
+    REQUIRE_FALSE(job.isPaused());
+
+    CopyResult result;
+    QEventLoop finishLoop;
+    QObject::connect(&job, &CopyJob::finished, &finishLoop, [&](const CopyResult& r) {
+        result = r;
+        finishLoop.quit();
+    });
+    QTimer safetyTimeout;
+    safetyTimeout.setSingleShot(true);
+    QObject::connect(&safetyTimeout, &QTimer::timeout, &finishLoop, &QEventLoop::quit);
+    safetyTimeout.start(10000);
+    finishLoop.exec();
+
+    REQUIRE(result.filesCopied == 1);
+    REQUIRE(result.errors.isEmpty());
+    QFile destFile(QDir(destDir.path()).filePath("big.bin"));
+    REQUIRE(destFile.open(QIODevice::ReadOnly));
+    REQUIRE(destFile.readAll() == content);
+}

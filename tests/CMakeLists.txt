@@ -14,6 +14,7 @@ add_executable(rc_tests
     filesystem/FileSearchEngineTest.cpp
     filesystem/DirectoryScannerTest.cpp
     operations/CopyJobTest.cpp
+    operations/RateLimiterTest.cpp
     operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp

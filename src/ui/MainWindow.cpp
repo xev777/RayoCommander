@@ -16,9 +16,9 @@
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 #include "ui/PanelTableView.h"
-#include "ui/ProgressDialog.h"
 #include "ui/PropertiesDialog.h"
 #include "ui/SearchDialog.h"
+#include "ui/TransferQueueDialog.h"
 #include "ui/UserMenuDialog.h"
 #include "ui/ViewerDialog.h"
 #include "ui/ZipOperations.h"
@@ -562,37 +562,46 @@ void MainWindow::startCopyOrMove(bool move) {
 
     auto* job = new operations::CopyJob(paths, destination.model->currentPath(), options);
     m_activeJob = job;
+    m_pendingJobIsMove[job] = move;
 
-    auto* dialog = new ProgressDialog(this);
-    connect(job, &operations::CopyJob::progressChanged, dialog, &ProgressDialog::onProgress);
-    connect(job, &operations::CopyJob::fileFailed, dialog, &ProgressDialog::onFileFailed);
-    connect(job, &operations::CopyJob::finished, dialog, &ProgressDialog::onFinished);
-    connect(job, &operations::CopyJob::finished, this, [this, job, move](const operations::CopyResult& result) {
-        // A move can change the source panel's own contents (files/directories removed),
-        // not just the destination's, so both need refreshing -- a plain copy only
-        // touches the destination.
-        const PanelSide destinationSide = core::otherPanel(m_activeSide);
-        navigateTo(destinationSide, panel(destinationSide).model->currentPath());
-        if (move)
-            navigateTo(m_activeSide, panel(m_activeSide).model->currentPath());
+    // "Administrador de cola de transferencias": one shared, non-modal window for every
+    // F5/F6 instead of a standalone dialog per operation -- lazily created on the first
+    // transfer, then reused (and re-shown/raised) for every one after that. It owns
+    // starting the job (possibly after others already queued ahead of it) and deleting it
+    // once finished; MainWindow only needs jobFinished for panel refresh/undo. Connected
+    // exactly once (not per-call): a per-call lambda capturing `move` would go stale --
+    // jobFinished can fire for a *later* job while an *earlier* call's connection is still
+    // attached, since every F5/F6 shares this one signal.
+    if (!m_transferQueue) {
+        m_transferQueue = new TransferQueueDialog(this);
+        connect(m_transferQueue, &TransferQueueDialog::jobFinished, this,
+                [this](operations::CopyJob* finishedJob, const operations::CopyResult& result) {
+                    const bool wasMove = m_pendingJobIsMove.take(finishedJob);
 
-        if (!result.completedPairs.isEmpty()) {
-            operations::UndoAction undo;
-            undo.kind = move ? operations::UndoActionKind::Move : operations::UndoActionKind::Copy;
-            undo.pairs = result.completedPairs;
-            undo.description = move ? tr("Mover %1 elemento(s)").arg(result.completedPairs.size())
-                                     : tr("Copiar %1 elemento(s)").arg(result.completedPairs.size());
-            m_undoManager.push(std::move(undo));
-            updateUndoAction();
-        }
+                    // A move can change the source panel's own contents (files/directories
+                    // removed), not just the destination's, so both need refreshing -- a
+                    // plain copy only touches the destination.
+                    const PanelSide destinationSide = core::otherPanel(m_activeSide);
+                    navigateTo(destinationSide, panel(destinationSide).model->currentPath());
+                    if (wasMove)
+                        navigateTo(m_activeSide, panel(m_activeSide).model->currentPath());
 
-        job->deleteLater();
-    });
-    connect(dialog, &ProgressDialog::cancelRequested, job, &operations::CopyJob::cancel);
-    connect(dialog, &QDialog::finished, dialog, &QDialog::deleteLater);
+                    if (!result.completedPairs.isEmpty()) {
+                        operations::UndoAction undo;
+                        undo.kind = wasMove ? operations::UndoActionKind::Move : operations::UndoActionKind::Copy;
+                        undo.pairs = result.completedPairs;
+                        undo.description = wasMove ? tr("Mover %1 elemento(s)").arg(result.completedPairs.size())
+                                                    : tr("Copiar %1 elemento(s)").arg(result.completedPairs.size());
+                        m_undoManager.push(std::move(undo));
+                        updateUndoAction();
+                    }
+                });
+    }
 
-    dialog->show();
-    job->start();
+    const QString description = move
+        ? tr("Mover %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath())
+        : tr("Copiar %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath());
+    m_transferQueue->enqueue(job, description);
 }
 
 void MainWindow::createDirectory() {

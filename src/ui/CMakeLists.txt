@@ -6,7 +6,7 @@ set(RC_UI_SOURCES
     PanelItemDelegate.cpp
     FunctionKeyBar.cpp
     CommandLineWidget.cpp
-    ProgressDialog.cpp
+    TransferQueueDialog.cpp
     OptionsDialog.cpp
     UserMenuDialog.cpp
     UserMenuEditorDialog.cpp

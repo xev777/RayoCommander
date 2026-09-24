@@ -8,6 +8,7 @@
 #include "settings/AppSettings.h"
 #include "ui/theme/ThemeManager.h"
 
+#include <QHash>
 #include <QMainWindow>
 #include <QPoint>
 #include <QPointer>
@@ -33,6 +34,7 @@ class DriveBar;
 class FunctionKeyBar;
 class PanelItemDelegate;
 class PanelTableModel;
+class TransferQueueDialog;
 class PanelTableView;
 
 class MainWindow : public QMainWindow {
@@ -126,6 +128,11 @@ private:
     CommandLineWidget* m_commandLine = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
     QPointer<operations::CopyJob> m_activeJob;
+    TransferQueueDialog* m_transferQueue = nullptr; // lazily created on the first F5/F6
+    // Whether each currently in-flight CopyJob is a move (vs. a copy) -- keyed by raw
+    // pointer since TransferQueueDialog::jobFinished only identifies the job that way;
+    // entries are removed as each job finishes (see startCopyOrMove()).
+    QHash<operations::CopyJob*, bool> m_pendingJobIsMove;
     operations::UndoManager m_undoManager;
     QAction* m_undoAction = nullptr;
     QFileSystemWatcher* m_fsWatcher = nullptr;

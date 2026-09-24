@@ -9,6 +9,7 @@
 #include <QMetaObject>
 #include <QRunnable>
 #include <QStack>
+#include <QThread>
 
 namespace rc::operations {
 
@@ -54,6 +55,7 @@ class CopyFileRunnable : public QRunnable {
 public:
     CopyFileRunnable(CopyJob* job, QString source, QString dest, qint64 sizeBytes,
                       OverwritePolicy overwrite, bool move, std::shared_ptr<std::atomic<bool>> cancelled,
+                      std::shared_ptr<std::atomic<bool>> paused, std::shared_ptr<RateLimiter> rateLimiter,
                       std::shared_ptr<std::atomic<qint64>> inFlightTotalBytes,
                       std::shared_ptr<std::atomic<qint64>> inFlightBytesCopied)
         : m_job(job)
@@ -63,6 +65,8 @@ public:
         , m_overwrite(overwrite)
         , m_move(move)
         , m_cancelled(std::move(cancelled))
+        , m_paused(std::move(paused))
+        , m_rateLimiter(std::move(rateLimiter))
         , m_inFlightTotalBytes(std::move(inFlightTotalBytes))
         , m_inFlightBytesCopied(std::move(inFlightBytesCopied)) {
         setAutoDelete(true);
@@ -123,6 +127,12 @@ private:
                 report(0, false, QStringLiteral("Cancelado"));
                 return;
             }
+            // Blocks this worker thread only -- the file stays open with its position
+            // untouched, so resuming just continues the read/write loop where it left
+            // off. Still re-checks cancel every 100ms so pausing can never make a
+            // transfer un-cancellable.
+            while (m_paused->load(std::memory_order_relaxed) && !m_cancelled->load(std::memory_order_relaxed))
+                QThread::msleep(100);
 
             const QByteArray chunk = source.read(kChunkSize);
             if (chunk.isEmpty() && source.error() != QFile::NoError) {
@@ -140,6 +150,7 @@ private:
 
             written += chunk.size();
             m_inFlightBytesCopied->fetch_add(chunk.size(), std::memory_order_relaxed);
+            m_rateLimiter->throttle(chunk.size());
 
             if (chunkReportTimer.elapsed() >= 100) {
                 chunkReportTimer.restart();
@@ -183,6 +194,8 @@ private:
     OverwritePolicy m_overwrite;
     bool m_move;
     std::shared_ptr<std::atomic<bool>> m_cancelled;
+    std::shared_ptr<std::atomic<bool>> m_paused;
+    std::shared_ptr<RateLimiter> m_rateLimiter;
     std::shared_ptr<std::atomic<qint64>> m_inFlightTotalBytes;
     std::shared_ptr<std::atomic<qint64>> m_inFlightBytesCopied;
 };
@@ -194,12 +207,21 @@ CopyJob::CopyJob(QVector<QString> sourcePaths, QString destinationDir, CopyOptio
     , m_sourcePaths(std::move(sourcePaths))
     , m_destinationDir(std::move(destinationDir))
     , m_options(options)
-    , m_cancelled(std::make_shared<std::atomic<bool>>(false)) {
+    , m_cancelled(std::make_shared<std::atomic<bool>>(false))
+    , m_paused(std::make_shared<std::atomic<bool>>(false)) {
     m_pool.setMaxThreadCount(m_options.maxDegreeOfParallelism);
 }
 
 void CopyJob::cancel() {
     m_cancelled->store(true, std::memory_order_relaxed);
+}
+
+void CopyJob::pause() {
+    m_paused->store(true, std::memory_order_relaxed);
+}
+
+void CopyJob::resume() {
+    m_paused->store(false, std::memory_order_relaxed);
 }
 
 void CopyJob::enumerate() {
@@ -255,8 +277,8 @@ void CopyJob::start() {
 
     for (const FileEntry& file : m_files) {
         auto* runnable = new CopyFileRunnable(this, file.sourcePath, file.destPath, file.sizeBytes,
-                                               m_options.overwrite, m_options.moveAfterCopy, m_cancelled,
-                                               m_inFlightTotalBytes, m_inFlightBytesCopied);
+                                               m_options.overwrite, m_options.moveAfterCopy, m_cancelled, m_paused,
+                                               m_rateLimiter, m_inFlightTotalBytes, m_inFlightBytesCopied);
         m_pool.start(runnable);
     }
 }

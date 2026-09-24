@@ -38,11 +38,18 @@ con el logo de la aplicación, igual que RayoCopy.
 - F5 copia y **F6 mueve** con el mismo motor asíncrono paralelo y **configurable** (F9 →
   Opciones → Configuración): no bloquea la interfaz, con **doble barra de progreso**
   (archivo actual + total, avanzando de verdad en archivos grandes gracias a copia por
-  bloques), cancelación, y **política de conflicto configurable** (saltar / sobrescribir /
+  bloques), y **política de conflicto configurable** (saltar / sobrescribir /
   renombrar). F6 nunca borra un origen antes de confirmar que su copia terminó bien, y
-  solo limpia carpetas de origen que quedaron realmente vacías. La ventana de progreso
-  tiene tamaño fijo (no crece con nombres de archivo largos: se acortan con "..." en su
-  lugar) y también se usa al comprimir/extraer ZIP.
+  solo limpia carpetas de origen que quedaron realmente vacías. También se usa (con su
+  propia ventana simple de progreso) al comprimir/extraer ZIP.
+- **Administrador de cola de transferencias**: cada F5/F6 se agrega a una única ventana
+  no modal de "Transferencias" en vez de abrir un diálogo aparte por operación, y corren
+  de a una (en cola) — la siguiente arranca sola apenas termina la anterior. Cada fila
+  tiene su propio **Pausar/Reanudar** (cooperativo: los archivos en curso terminan su
+  bloque actual y esperan, sin dejar nada a medio escribir) y **Cancelar/Quitar**; un
+  límite de velocidad opcional (MB/s, "Sin límite" por defecto) se aplica a la
+  transferencia activa, útil para dejar disco/red libres para otra cosa mientras se
+  copian muchos archivos.
 - **F7 crea directorios**; **F8 borra** enviando a la papelera del sistema
   (`QFile::moveToTrash`, no un borrado permanente) tras confirmar. Un archivo con el
   atributo de sistema protegido de Windows **no se puede borrar** desde la app —F8 lo
