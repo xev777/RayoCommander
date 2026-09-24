@@ -1183,23 +1183,27 @@ void MainWindow::runShellCommand(const QString& command) {
 #endif
 }
 
-void MainWindow::openCommandPromptHere(bool elevated) {
-    const QString workingDir = panel(m_activeSide).model->currentPath();
+void MainWindow::openCommandPromptHere(bool elevated, QString startPath) {
+    if (startPath.isEmpty())
+        startPath = panel(m_activeSide).model->currentPath();
+    const QString workingDir = startPath;
 
 #if defined(Q_OS_WIN)
+    // Making cmd.exe itself `cd /d` to the target as its very first action -- rather than
+    // relying on the launcher's "start in this directory" parameter -- is used for BOTH
+    // paths here, not just the elevated one. The elevated ("runas") launch is well known
+    // to ignore lpDirectory (the original "always sends me to C:\Windows\System32" bug
+    // report); the non-elevated QProcess::startDetached() path was reported separately as
+    // not opening a window at all with just a bare `cmd.exe` + workingDirectory. Driving
+    // both through the same explicit `/k cd /d "<dir>"` command line removes the
+    // dependency on either launcher's directory handling and keeps the two paths
+    // consistent. A folder name can't contain '"' on Windows (one of the characters NTFS
+    // rejects outright), so there's no need to escape it here.
+    const QString nativeDir = QDir::toNativeSeparators(workingDir);
+    const QString params = QStringLiteral("/k cd /d \"%1\"").arg(nativeDir);
     if (elevated) {
-        // lpDirectory is passed below too, but Windows' own UAC elevation path (the
-        // "runas" verb hands the launch off to the AppInfo/consent service, not a plain
-        // CreateProcess in this process) is well known to ignore it and start the new
-        // cmd.exe in %SystemRoot%\System32 regardless -- this is exactly the "always
-        // sends me to C:\Windows\System32" bug report. Making cmd.exe itself `cd /d` to
-        // the target as its very first action is what actually works, since that runs
-        // inside the new process after it's already started, independent of how it got
-        // launched. A folder name can't contain '"' on Windows (it's one of the
-        // characters NTFS rejects outright), so there's no need to escape it here.
-        const QString nativeDir = QDir::toNativeSeparators(workingDir);
         const std::wstring dirW = nativeDir.toStdWString();
-        const std::wstring paramsW = (QStringLiteral("/k cd /d \"%1\"").arg(nativeDir)).toStdWString();
+        const std::wstring paramsW = params.toStdWString();
         const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"runas", L"cmd.exe",
                                                 paramsW.c_str(), dirW.c_str(), SW_SHOWNORMAL);
         // > 32 means success; anything else is an error code, most commonly
@@ -1211,7 +1215,15 @@ void MainWindow::openCommandPromptHere(bool elevated) {
                                   tr("No se pudo abrir el símbolo del sistema como administrador."));
         }
     } else {
-        QProcess::startDetached(QStringLiteral("cmd.exe"), {}, QDir::toNativeSeparators(workingDir));
+        // Unlike the elevated branch (ShellExecuteW, checked above), a failure here was
+        // previously silent -- the reported symptom ("no window opens, nothing happens")
+        // is exactly what a false return with no error dialog looks like. Now surfaced.
+        if (!QProcess::startDetached(QStringLiteral("cmd.exe"), { QStringLiteral("/k"),
+                                                                    QStringLiteral("cd"), QStringLiteral("/d"),
+                                                                    nativeDir })) {
+            QMessageBox::warning(this, tr("Símbolo del sistema"),
+                                  tr("No se pudo abrir el símbolo del sistema."));
+        }
     }
 #elif defined(Q_OS_MACOS)
     QString shellLine = QStringLiteral("cd %1").arg(shellQuoteSingle(workingDir));
@@ -1361,9 +1373,16 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
         openDiskUsageAnalyzer(target);
     });
     menu.addSeparator();
-    addCmd(tr("Símbolo del sistema aquí"), CommandId::OpenCommandPromptHere);
+    auto cmdPromptTarget = [this, side, row, isDirEntry]() {
+        m_activeSide = side;
+        return isDirEntry ? QDir(panel(side).model->currentPath()).filePath(panel(side).model->entryAt(row).name)
+                           : panel(side).model->currentPath();
+    };
+    menu.addAction(tr("Símbolo del sistema aquí"), this,
+                    [this, cmdPromptTarget]() { openCommandPromptHere(false, cmdPromptTarget()); });
 #if defined(Q_OS_WIN)
-    addCmd(tr("Símbolo del sistema aquí (administrador)"), CommandId::OpenCommandPromptHereElevated);
+    menu.addAction(tr("Símbolo del sistema aquí (administrador)"), this,
+                    [this, cmdPromptTarget]() { openCommandPromptHere(true, cmdPromptTarget()); });
 #endif
     menu.addSeparator();
     addCmd(tr("Propiedades..."), CommandId::FileProperties, hasSelection);

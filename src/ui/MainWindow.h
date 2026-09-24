@@ -83,7 +83,7 @@ private:
     void compressSelected();
     void extractSelectedZip();
     void openDiskUsageAnalyzer(QString startPath = QString());
-    void openCommandPromptHere(bool elevated);
+    void openCommandPromptHere(bool elevated, QString startPath = QString());
     void handleCommandLineInput(const QString& input);
     void undoLastAction();
     void updateUndoAction();
