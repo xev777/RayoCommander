@@ -31,6 +31,8 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::CTRL | Qt::Key_M), CommandId::MultiRename },
         { QKeySequence(Qt::CTRL | Qt::Key_Z), CommandId::Undo },
         { QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft), CommandId::ToggleTerminal },
+        { QKeySequence(Qt::CTRL | Qt::Key_T), CommandId::NewTab },
+        { QKeySequence(Qt::CTRL | Qt::Key_W), CommandId::CloseTab },
 
         // Panel navigation (FR-003): arrows, Home/End, PageUp/PageDown, Enter/Backspace.
         { QKeySequence(Qt::Key_Up), CommandId::MoveSelectionUp },

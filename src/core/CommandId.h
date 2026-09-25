@@ -66,6 +66,10 @@ enum class CommandId {
 
     /// Ctrl+` : shows/hides the bottom terminal panel (ui::TerminalPanel).
     ToggleTerminal,
+
+    /// Ctrl+T / Ctrl+W: "Pestañas por panel" -- open/close a tab on the requesting side.
+    NewTab,
+    CloseTab,
 };
 
 } // namespace rc::core

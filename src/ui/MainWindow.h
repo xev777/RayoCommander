@@ -25,6 +25,8 @@ class QFileSystemWatcher;
 class QFrame;
 class QLabel;
 class QMenu;
+class QStackedWidget;
+class QTabBar;
 class QTimer;
 
 namespace rc::ui {
@@ -60,6 +62,20 @@ public:
         QTimer* watchDebounce;
     };
 
+    /// "Pestañas por panel": each side of the dual-pane now holds one or more independent
+    /// Panel instances (own model/view/marks/scroll position -- a real tab, not a
+    /// remembered path re-navigated to on switch), stacked in `stack` and picked by
+    /// `tabBar`. `panel(side)` always resolves to `tabs[activeIndex]`, so every existing
+    /// call site that used to reach into m_left/m_right directly keeps working unchanged
+    /// -- it's just "the active tab of this side" instead of "the only panel on this side".
+    struct PanelTabs {
+        QWidget* container; // tabBar + stack, what actually goes in the side-by-side layout
+        QTabBar* tabBar;
+        QStackedWidget* stack;
+        QVector<Panel> tabs;
+        int activeIndex = 0;
+    };
+
 private:
     void buildUi();
     void buildAppMenu();
@@ -71,16 +87,43 @@ private:
     /// row in the just-navigated panel (e.g. to select a search/disk-usage result), since
     /// that row doesn't exist yet the instant navigateTo() returns.
     void navigateTo(core::PanelSide side, const QString& path, std::function<void(bool ok)> onDone = nullptr);
+    /// The actual guts of navigateTo(), taking the target tab's model/label directly
+    /// instead of resolving `panel(side)` itself -- lets callers reload a SPECIFIC tab
+    /// (e.g. a background tab whose watched directory changed) rather than always "whatever
+    /// tab happens to be active on this side right now". See navigateTo()'s body for why
+    /// stable pointers matter here.
+    void reloadPanel(core::PanelSide side, PanelTableModel* model, QLabel* pathLabel, const QString& path,
+                      std::function<void(bool ok)> onDone = nullptr);
     /// Re-points the file system watcher at both panels' current directories, dropping
     /// whatever it was watching before. Called after every successful navigation so
     /// external changes (another program creating/deleting/renaming something here) get
     /// picked up automatically -- see Panel::watchDebounce for how bursts are coalesced.
     void syncFsWatcher();
     void execute(core::CommandId command, core::PanelSide requestingSide);
-    Panel& panel(core::PanelSide side) { return side == core::PanelSide::Left ? m_left : m_right; }
+    PanelTabs& panelTabs(core::PanelSide side) { return side == core::PanelSide::Left ? m_left : m_right; }
+    Panel& panel(core::PanelSide side) {
+        PanelTabs& t = panelTabs(side);
+        return t.tabs[t.activeIndex];
+    }
     void updateStatusBar();
     void runShellCommand(const QString& command);
     void showPanelContextMenu(core::PanelSide side, const QPoint& globalPos);
+
+    /// Wires up every signal a Panel needs regardless of which tab/side it belongs to --
+    /// factored out of buildUi() so a tab opened later (addTab()) gets exactly the same
+    /// behavior as the two tabs created at startup.
+    void wirePanelSignals(Panel& p, core::PanelSide side);
+    /// Appends a new tab on `side` starting at `path`, makes it the active tab, and
+    /// focuses it. `label`, if empty, is derived from `path`'s folder name.
+    void addTab(core::PanelSide side, const QString& path, QString label = QString());
+    /// Closes tab `index` on `side`. Refuses (no-op) if it's the last tab on that side --
+    /// a side always shows *something*. Picks a sensible neighboring tab to activate.
+    void closeTab(core::PanelSide side, int index);
+    void onTabActivated(core::PanelSide side, int index);
+    /// Finds whichever tab on `side` owns `model` (not necessarily the active one -- a
+    /// background tab's async navigation can finish after the user has switched away from
+    /// it) and refreshes its tab-bar label/tooltip from the model's current path.
+    void updateTabLabel(core::PanelSide side, PanelTableModel* model);
 
     void startCopyOrMove(bool move);
     void createDirectory();
@@ -121,8 +164,8 @@ private:
     /// rule every per-file command in this class needs, so it lives in one place.
     QVector<QString> selectedPaths(Panel& p) const;
 
-    Panel m_left;
-    Panel m_right;
+    PanelTabs m_left;
+    PanelTabs m_right;
     core::PanelSide m_activeSide = core::PanelSide::Left;
 
     FunctionKeyBar* m_functionKeyBar = nullptr;

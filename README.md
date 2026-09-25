@@ -140,6 +140,12 @@ con el logo de la aplicación, igual que RayoCopy.
   entrada/salida va por tuberías, no por un pseudo-terminal) pero para lanzar comandos
   reales y ver su salida, con historial (flechas arriba/abajo) e integrado en la ventana
   en vez de abrir algo aparte, cumple bien su función.
+- **Pestañas por panel** (Ctrl+T abre, Ctrl+W cierra, clic para cambiar): cada lado del
+  panel dual admite varias pestañas independientes — su propia carpeta, cursor, marcas y
+  posición de scroll — igual que las pestañas de un navegador o terminal. Una pestaña
+  nueva arranca en la carpeta actual de la pestaña activa (duplicarla, no reiniciar al
+  directorio de inicio); el título de cada pestaña se actualiza solo al navegar. No se
+  puede cerrar la última pestaña de un lado — un panel siempre muestra algo.
 - **Nombres y rutas largas**: el `.exe` de Windows declara `longPathAware`, así que los
   nombres de archivo/carpeta y rutas por encima del límite clásico de 260 caracteres
   funcionan en todo el explorador de archivos y el editor (requiere tener las rutas

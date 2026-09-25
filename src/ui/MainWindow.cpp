@@ -47,10 +47,12 @@
 #include <QProgressDialog>
 #include <QRegularExpression>
 #include <QSet>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStorageInfo>
 #include <QStyleHints>
+#include <QTabBar>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -146,8 +148,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_translationManager.setLanguage(m_settings.languageId());
 
     const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
-    navigateTo(PanelSide::Left, home);
-    navigateTo(PanelSide::Right, home);
+    addTab(PanelSide::Left, home);
+    addTab(PanelSide::Right, home); // runs last, so it's what ends up focused -- reclaimed below
 
     // A window-wide shortcut (not routed through KeyDispatcher/PanelTableView like the
     // rest of the keybindings) so it fires no matter which child widget currently has
@@ -159,7 +161,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     addAction(paletteAction);
 
     applyTheme();
-    m_left.view->setFocus();
+    panel(PanelSide::Left).view->setFocus();
 }
 
 void MainWindow::buildUi() {
@@ -167,51 +169,40 @@ void MainWindow::buildUi() {
     resize(1000, 620);
     buildAppMenu();
 
-    m_left = buildPanel(this);
-    m_right = buildPanel(this);
+    for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+        PanelTabs& t = panelTabs(side);
+        t.container = new QWidget(this);
+        t.tabBar = new QTabBar(t.container);
+        t.tabBar->setTabsClosable(true);
+        t.tabBar->setExpanding(false);
+        t.tabBar->setMovable(true);
+        t.tabBar->setToolTip(tr("Ctrl+T abre una pestaña nueva en este panel; Ctrl+W cierra la actual."));
+        t.stack = new QStackedWidget(t.container);
+        connect(t.tabBar, &QTabBar::currentChanged, this, [this, side](int index) { onTabActivated(side, index); });
+        connect(t.tabBar, &QTabBar::tabCloseRequested, this, [this, side](int index) { closeTab(side, index); });
 
-    for (Panel* p : { &m_left, &m_right }) {
-        const PanelSide side = (p == &m_left) ? PanelSide::Left : PanelSide::Right;
-        connect(p->view, &PanelTableView::commandRequested, this,
-                [this, side](CommandId cmd) { execute(cmd, side); });
-        connect(p->view, &PanelTableView::focusReceived, this, [this, side]() {
-            m_activeSide = side;
-            applyTheme(); // re-paint borders to reflect the newly active panel
-            m_commandLine->setPrompt(panel(side).model->currentPath());
-            m_terminalPanel->syncPath(panel(side).model->currentPath());
-            updateStatusBar();
-        });
-        connect(p->view, &QTableView::doubleClicked, this,
-                [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
-        connect(p->view, &PanelTableView::contextMenuRequested, this,
-                [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); });
-        connect(p->driveBar, &DriveBar::driveSelected, this, [this, side](const QString& path) {
-            navigateTo(side, path);
-        });
-        connect(p->model, &QAbstractItemModel::dataChanged, this, [this, side]() {
-            if (side == m_activeSide)
-                updateStatusBar();
-        });
-        connect(p->model, &QAbstractItemModel::modelReset, this, [this, side]() {
-            if (side == m_activeSide)
-                updateStatusBar();
-        });
-        connect(p->watchDebounce, &QTimer::timeout, this, [this, side]() {
-            navigateTo(side, panel(side).model->currentPath());
-        });
+        auto* tabsLayout = new QVBoxLayout(t.container);
+        tabsLayout->setContentsMargins(0, 0, 0, 0);
+        tabsLayout->setSpacing(0);
+        tabsLayout->addWidget(t.tabBar);
+        tabsLayout->addWidget(t.stack, 1);
     }
 
     m_fsWatcher = new QFileSystemWatcher(this);
     connect(m_fsWatcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString& path) {
-        for (Panel* p : { &m_left, &m_right }) {
-            if (p->model->currentPath() == path)
-                p->watchDebounce->start(); // (re)start the single-shot debounce
+        // Watches every open tab on both sides (see syncFsWatcher()), so a background tab's
+        // directory can also trigger its own debounce -- not just the active tab's.
+        for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+            for (Panel& p : panelTabs(side).tabs) {
+                if (p.model->currentPath() == path)
+                    p.watchDebounce->start(); // (re)start the single-shot debounce
+            }
         }
     });
 
     auto* panelsLayout = new QHBoxLayout;
-    panelsLayout->addWidget(m_left.frame);
-    panelsLayout->addWidget(m_right.frame);
+    panelsLayout->addWidget(m_left.container);
+    panelsLayout->addWidget(m_right.container);
 
     m_commandLine = new CommandLineWidget(this);
     m_commandLine->setToolTip(
@@ -245,6 +236,106 @@ void MainWindow::buildUi() {
     m_freeSpaceLabel->setToolTip(tr("Espacio libre en la unidad del panel activo"));
     statusBar()->addPermanentWidget(m_freeSpaceLabel);
     statusBar()->setVisible(true);
+}
+
+void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
+    // Factored out of buildUi() so a tab opened later via addTab() behaves identically to
+    // the two tabs created at startup -- every Panel, whichever tab/side it belongs to,
+    // needs exactly this same set of connections.
+    connect(p.view, &PanelTableView::commandRequested, this, [this, side](CommandId cmd) { execute(cmd, side); });
+    connect(p.view, &PanelTableView::focusReceived, this, [this, side]() {
+        m_activeSide = side;
+        applyTheme(); // re-paint borders to reflect the newly active panel
+        m_commandLine->setPrompt(panel(side).model->currentPath());
+        m_terminalPanel->syncPath(panel(side).model->currentPath());
+        updateStatusBar();
+    });
+    connect(p.view, &QTableView::doubleClicked, this,
+            [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
+    connect(p.view, &PanelTableView::contextMenuRequested, this,
+            [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); });
+    connect(p.driveBar, &DriveBar::driveSelected, this, [this, side](const QString& path) { navigateTo(side, path); });
+    connect(p.model, &QAbstractItemModel::dataChanged, this, [this, side]() {
+        if (side == m_activeSide)
+            updateStatusBar();
+    });
+    connect(p.model, &QAbstractItemModel::modelReset, this, [this, side]() {
+        if (side == m_activeSide)
+            updateStatusBar();
+    });
+    // Captures model/pathLabel by pointer (stable -- see reloadPanel()) rather than `p` by
+    // reference, since `p` lives inside a QVector<Panel> that reallocates on addTab()/
+    // closeTab(); this way the right tab reloads even if it's a background tab, or if other
+    // tabs have been opened/closed on this side since wirePanelSignals() ran.
+    connect(p.watchDebounce, &QTimer::timeout, this, [this, side, model = p.model, pathLabel = p.pathLabel]() {
+        reloadPanel(side, model, pathLabel, model->currentPath());
+    });
+}
+
+void MainWindow::addTab(PanelSide side, const QString& path, QString label) {
+    PanelTabs& t = panelTabs(side);
+    Panel p = buildPanel(t.stack);
+    wirePanelSignals(p, side);
+    t.stack->addWidget(p.frame);
+    t.tabs.push_back(p);
+    const int index = t.tabs.size() - 1;
+
+    t.tabBar->addTab(label.isEmpty() ? tr("(nueva)") : label);
+    t.tabBar->setTabToolTip(index, path);
+    // Explicit rather than relying solely on QTabBar's own currentChanged: for the very
+    // first tab on a side, Qt may or may not consider that a "change" from index -1, and
+    // onTabActivated() is idempotent, so calling it ourselves guarantees the new tab is
+    // truly wired up as active regardless of Qt's exact signal timing here.
+    t.tabBar->setCurrentIndex(index);
+    onTabActivated(side, index);
+
+    // navigateTo() itself refreshes this tab's label once the scan completes (it now
+    // resolves the owning tab by model pointer, not index, so this is safe even if more
+    // tabs are opened/closed before the scan finishes).
+    navigateTo(side, path);
+}
+
+void MainWindow::closeTab(PanelSide side, int index) {
+    PanelTabs& t = panelTabs(side);
+    if (t.tabs.size() <= 1 || index < 0 || index >= t.tabs.size())
+        return; // a side always shows *something* -- refuse to close the last tab
+
+    const Panel closing = t.tabs[index];
+    t.tabs.removeAt(index);
+    t.stack->removeWidget(closing.frame);
+    t.tabBar->removeTab(index); // may synchronously retarget currentChanged; onTabActivated() below is authoritative either way
+    closing.frame->deleteLater(); // cascades: view/model/driveBar/delegate/watchDebounce are all its children
+
+    onTabActivated(side, qMin(index, t.tabs.size() - 1));
+}
+
+void MainWindow::onTabActivated(PanelSide side, int index) {
+    PanelTabs& t = panelTabs(side);
+    if (index < 0 || index >= t.tabs.size())
+        return;
+    t.activeIndex = index;
+    t.stack->setCurrentIndex(index);
+    // Focusing the tab's view triggers wirePanelSignals()'s focusReceived handler, which
+    // is what actually re-syncs m_activeSide/theme/command line/terminal/status bar for
+    // "the active tab of this side" -- no need to duplicate that here.
+    t.tabs[index].view->setFocus();
+}
+
+void MainWindow::updateTabLabel(PanelSide side, PanelTableModel* model) {
+    PanelTabs& t = panelTabs(side);
+    for (int index = 0; index < t.tabs.size(); ++index) {
+        if (t.tabs[index].model != model)
+            continue;
+        const QString path = model->currentPath();
+        const QString name = QFileInfo(path).fileName();
+        // A drive root ("C:/", "/") has no file name of its own -- fall back to the full
+        // path rather than showing an empty tab label.
+        t.tabBar->setTabText(index, name.isEmpty() ? path : name);
+        t.tabBar->setTabToolTip(index, path);
+        return;
+    }
+    // The tab may have been closed while its navigation was still in flight -- nothing to
+    // update in that case.
 }
 
 void MainWindow::buildAppMenu() {
@@ -319,6 +410,10 @@ void MainWindow::buildAppMenu() {
 #endif
     commandsMenu->addAction(tr("Terminal integrado\tCtrl+`"), this,
                              [this]() { execute(CommandId::ToggleTerminal, m_activeSide); });
+    commandsMenu->addSeparator();
+    commandsMenu->addAction(tr("Nueva pestaña\tCtrl+T"), this, [this]() { execute(CommandId::NewTab, m_activeSide); });
+    commandsMenu->addAction(tr("Cerrar pestaña\tCtrl+W"), this,
+                             [this]() { execute(CommandId::CloseTab, m_activeSide); });
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
@@ -331,24 +426,31 @@ void MainWindow::buildAppMenu() {
 void MainWindow::applyTheme() {
     const Theme& theme = m_themeManager.current();
 
-    for (Panel* p : { &m_left, &m_right }) {
-        const bool active = (p == &m_left ? PanelSide::Left : PanelSide::Right) == m_activeSide;
-        const QColor border = active ? theme.activePanelBorder : theme.inactivePanelBorder;
-        p->frame->setStyleSheet(QStringLiteral("QFrame { background-color: %1; border: 2px solid %2; }")
-                                     .arg(theme.panelBackground.name(), border.name()));
-        p->pathLabel->setStyleSheet(
-            QStringLiteral("color: %1; background-color: %2;").arg(theme.menuForeground.name(), theme.menuBackground.name()));
-        p->pathLabel->setFont(theme.monospaceFont);
-        // The "which panel is active" light: a bright green dot for the active panel, a
-        // dim gray one for the other -- an explicit indicator alongside the border-color
-        // change, for at-a-glance clarity independent of theme/border contrast.
-        p->activeLight->setStyleSheet(
-            QStringLiteral("background-color: %1; border-radius: 6px; border: 1px solid %2;")
-                .arg(active ? QStringLiteral("#2ECC40") : QStringLiteral("#777777"), theme.menuBackground.name()));
-        p->driveBar->setTheme(theme);
-        p->view->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
-        p->delegate->setTheme(theme);
-        p->view->viewport()->update();
+    for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+        PanelTabs& t = panelTabs(side);
+        // Only the active tab of each side shows the "which panel is active" styling; every
+        // OTHER tab (including background tabs on the currently-focused side) is painted as
+        // inactive, since it isn't the one the keyboard is pointed at.
+        for (int i = 0; i < t.tabs.size(); ++i) {
+            Panel& p = t.tabs[i];
+            const bool active = side == m_activeSide && i == t.activeIndex;
+            const QColor border = active ? theme.activePanelBorder : theme.inactivePanelBorder;
+            p.frame->setStyleSheet(QStringLiteral("QFrame { background-color: %1; border: 2px solid %2; }")
+                                        .arg(theme.panelBackground.name(), border.name()));
+            p.pathLabel->setStyleSheet(QStringLiteral("color: %1; background-color: %2;")
+                                            .arg(theme.menuForeground.name(), theme.menuBackground.name()));
+            p.pathLabel->setFont(theme.monospaceFont);
+            // The "which panel is active" light: a bright green dot for the active panel, a
+            // dim gray one for the other -- an explicit indicator alongside the border-color
+            // change, for at-a-glance clarity independent of theme/border contrast.
+            p.activeLight->setStyleSheet(
+                QStringLiteral("background-color: %1; border-radius: 6px; border: 1px solid %2;")
+                    .arg(active ? QStringLiteral("#2ECC40") : QStringLiteral("#777777"), theme.menuBackground.name()));
+            p.driveBar->setTheme(theme);
+            p.view->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
+            p.delegate->setTheme(theme);
+            p.view->viewport()->update();
+        }
     }
 
     m_functionKeyBar->setTheme(theme);
@@ -365,28 +467,45 @@ void MainWindow::retranslateUi() {
     setWindowTitle(tr("RayoCommander"));
     // Panel headers/menus re-query tr() the next time they paint; PanelTableModel's
     // headerData() already calls tr() live, so a viewport update is enough here.
-    m_left.view->viewport()->update();
-    m_right.view->viewport()->update();
+    for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+        for (Panel& p : panelTabs(side).tabs)
+            p.view->viewport()->update();
+    }
 }
 
 void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<void(bool ok)> onDone) {
     Panel& p = panel(side);
+    // Resolved to stable pointers up front and handed to reloadPanel() rather than letting
+    // it re-derive panel(side) itself: PanelTabs::tabs is a QVector<Panel>, whose
+    // references/pointers are NOT stable across addTab()/closeTab() (possible reallocation
+    // or index shift). p.model/p.pathLabel themselves ARE stable (heap QObjects parented to
+    // p.frame), so pinning those means an in-flight scan always lands on the right tab
+    // regardless of what tab changes happen on this side meanwhile.
+    reloadPanel(side, p.model, p.pathLabel, path, onDone);
+}
+
+void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pathLabel, const QString& path,
+                              std::function<void(bool ok)> onDone) {
     // Set immediately, before the (async) scan even starts: for an ordinary folder the
     // real update below lands within a handful of milliseconds and overwrites this before
     // it's ever seen, but for a folder large enough that the scan takes a visible moment,
     // this is what tells the user their click/Enter actually registered instead of the
     // panel just sitting there looking unresponsive.
-    p.pathLabel->setText(tr("%1 (cargando…)").arg(path));
-    p.model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, onDone](bool ok) {
+    pathLabel->setText(tr("%1 (cargando…)").arg(path));
+    model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone](bool ok) {
         if (ok) {
-            Panel& p = panel(side);
-            p.pathLabel->setText(p.model->currentPath());
-            if (side == m_activeSide) {
-                m_commandLine->setPrompt(p.model->currentPath());
-                m_terminalPanel->syncPath(p.model->currentPath());
+            pathLabel->setText(model->currentPath());
+            // Chrome shared by the whole side (command line, terminal) only reflects
+            // whichever tab is currently active -- skip it if the user has since switched
+            // away from the tab that just finished navigating (or this reload was for a
+            // background tab in the first place, e.g. an fs-watcher-triggered refresh).
+            if (side == m_activeSide && panel(side).model == model) {
+                m_commandLine->setPrompt(model->currentPath());
+                m_terminalPanel->syncPath(model->currentPath());
             }
-            m_settings.addToDirectoryHistory(side, p.model->currentPath());
+            m_settings.addToDirectoryHistory(side, model->currentPath());
             syncFsWatcher();
+            updateTabLabel(side, model);
         }
         if (onDone)
             onDone(ok);
@@ -399,13 +518,17 @@ void MainWindow::syncFsWatcher() {
     const QStringList watched = m_fsWatcher->directories();
     if (!watched.isEmpty())
         m_fsWatcher->removePaths(watched);
-    for (Panel* p : { &m_left, &m_right }) {
-        const QString path = p->model->currentPath();
-        // A path QFileSystemWatcher can't watch (e.g. some network shares don't support
-        // OS-level change notifications) just means external changes there won't
-        // auto-refresh -- addPath() returning false here isn't an error worth surfacing.
-        if (!path.isEmpty())
-            m_fsWatcher->addPath(path);
+    // Watches every open tab on both sides, not just the active ones -- a background tab
+    // should still auto-refresh when something external changes its directory.
+    for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+        for (Panel& p : panelTabs(side).tabs) {
+            const QString path = p.model->currentPath();
+            // A path QFileSystemWatcher can't watch (e.g. some network shares don't support
+            // OS-level change notifications) just means external changes there won't
+            // auto-refresh -- addPath() returning false here isn't an error worth surfacing.
+            if (!path.isEmpty() && !m_fsWatcher->directories().contains(path))
+                m_fsWatcher->addPath(path);
+        }
     }
 }
 
@@ -545,6 +668,15 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         m_terminalPanel->setVisible(!m_terminalPanel->isVisible());
         if (m_terminalPanel->isVisible())
             m_terminalPanel->syncPath(panel(m_activeSide).model->currentPath());
+        break;
+    case CommandId::NewTab:
+        // Starts the new tab at the requesting side's current directory -- the common
+        // "duplicate this tab" expectation (matches browsers/terminals), rather than
+        // resetting to the home directory.
+        addTab(requestingSide, panel(requestingSide).model->currentPath());
+        break;
+    case CommandId::CloseTab:
+        closeTab(requestingSide, panelTabs(requestingSide).activeIndex);
         break;
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
@@ -735,30 +867,33 @@ void MainWindow::compareDirectories() {
         return map;
     };
 
-    const QHash<QString, Info> leftInfo = buildInfo(m_left);
-    const QHash<QString, Info> rightInfo = buildInfo(m_right);
+    Panel& left = panel(PanelSide::Left);
+    Panel& right = panel(PanelSide::Right);
 
-    m_left.model->clearMarks();
-    m_right.model->clearMarks();
+    const QHash<QString, Info> leftInfo = buildInfo(left);
+    const QHash<QString, Info> rightInfo = buildInfo(right);
+
+    left.model->clearMarks();
+    right.model->clearMarks();
 
     int diffCount = 0;
-    for (int i = 0; i < m_left.model->rowCount(); ++i) {
-        const auto& entry = m_left.model->entryAt(i);
+    for (int i = 0; i < left.model->rowCount(); ++i) {
+        const auto& entry = left.model->entryAt(i);
         if (entry.isDir)
             continue;
         const auto it = rightInfo.constFind(entry.name);
         if (it == rightInfo.constEnd() || it->size != entry.sizeBytes || it->modified != entry.modified) {
-            m_left.model->setMarked(i, true);
+            left.model->setMarked(i, true);
             ++diffCount;
         }
     }
-    for (int i = 0; i < m_right.model->rowCount(); ++i) {
-        const auto& entry = m_right.model->entryAt(i);
+    for (int i = 0; i < right.model->rowCount(); ++i) {
+        const auto& entry = right.model->entryAt(i);
         if (entry.isDir)
             continue;
         const auto it = leftInfo.constFind(entry.name);
         if (it == leftInfo.constEnd() || it->size != entry.sizeBytes || it->modified != entry.modified)
-            m_right.model->setMarked(i, true);
+            right.model->setMarked(i, true);
     }
 
     QMessageBox::information(this, tr("Comparar directorios"),
@@ -767,16 +902,18 @@ void MainWindow::compareDirectories() {
 }
 
 void MainWindow::compareFiles() {
-    const int leftRow = m_left.view->currentIndex().row();
-    const int rightRow = m_right.view->currentIndex().row();
-    if (leftRow < 0 || rightRow < 0 || m_left.model->entryAt(leftRow).isDir
-        || m_right.model->entryAt(rightRow).isDir) {
+    Panel& left = panel(PanelSide::Left);
+    Panel& right = panel(PanelSide::Right);
+    const int leftRow = left.view->currentIndex().row();
+    const int rightRow = right.view->currentIndex().row();
+    if (leftRow < 0 || rightRow < 0 || left.model->entryAt(leftRow).isDir
+        || right.model->entryAt(rightRow).isDir) {
         QMessageBox::warning(this, tr("Comparar archivos"), tr("Selecciona un archivo en cada panel."));
         return;
     }
 
-    QFile a(QDir(m_left.model->currentPath()).filePath(m_left.model->entryAt(leftRow).name));
-    QFile b(QDir(m_right.model->currentPath()).filePath(m_right.model->entryAt(rightRow).name));
+    QFile a(QDir(left.model->currentPath()).filePath(left.model->entryAt(leftRow).name));
+    QFile b(QDir(right.model->currentPath()).filePath(right.model->entryAt(rightRow).name));
     if (!a.open(QIODevice::ReadOnly) || !b.open(QIODevice::ReadOnly)) {
         QMessageBox::warning(this, tr("Comparar archivos"), tr("No se pudieron abrir los archivos."));
         return;
@@ -844,8 +981,8 @@ void MainWindow::openOptions() {
     connect(&dialog, &OptionsDialog::languageChanged, this,
             [this](const QString& id) { m_translationManager.setLanguage(id); });
     connect(&dialog, &OptionsDialog::showHiddenFilesChanged, this, [this](bool) {
-        navigateTo(PanelSide::Left, m_left.model->currentPath());
-        navigateTo(PanelSide::Right, m_right.model->currentPath());
+        navigateTo(PanelSide::Left, panel(PanelSide::Left).model->currentPath());
+        navigateTo(PanelSide::Right, panel(PanelSide::Right).model->currentPath());
     });
     dialog.exec();
 }
@@ -1379,6 +1516,8 @@ void MainWindow::openCommandPalette() {
         { CommandId::DiskUsageAnalyzer, tr("Espacio en disco..."), {} },
         { CommandId::OpenCommandPromptHere, tr("Símbolo del sistema aquí"), {} },
         { CommandId::ToggleTerminal, tr("Terminal integrado"), {} },
+        { CommandId::NewTab, tr("Nueva pestaña"), {} },
+        { CommandId::CloseTab, tr("Cerrar pestaña"), {} },
         { CommandId::OpenOptions, tr("Configuración..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
@@ -1495,8 +1634,8 @@ void MainWindow::undoLastAction() {
 
     // Undo can touch either panel regardless of which is active (e.g. undoing a move
     // affects both the source and destination side), so refresh both.
-    navigateTo(PanelSide::Left, m_left.model->currentPath());
-    navigateTo(PanelSide::Right, m_right.model->currentPath());
+    navigateTo(PanelSide::Left, panel(PanelSide::Left).model->currentPath());
+    navigateTo(PanelSide::Right, panel(PanelSide::Right).model->currentPath());
 }
 
 void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
