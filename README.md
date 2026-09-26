@@ -188,6 +188,16 @@ con el logo de la aplicación, igual que RayoCopy.
 - **Modo compacto** (F9 → Opciones → Configuración → "Modo compacto"): reduce el tamaño
   de letra y el alto de fila de los paneles para que quepa más información en pantalla,
   a costa de legibilidad — independiente del tema de color elegido.
+- **Encabezados de columna ordenables y redimensionables**: clic en "Nombre"/"Ext."/
+  "Tamaño"/"Modificado"/"Atrib." ordena por esa columna (otro clic invierte el orden);
+  las carpetas siempre se agrupan antes que los archivos, sin importar la columna, igual
+  que el Explorador/Total Commander. Arrastra el borde de una columna para cambiar su
+  ancho, o doble clic en el borde para ajustarlo al contenido (comportamiento nativo de
+  Qt). Ordenar limpia las marcas (Insert/Espacio) del panel, igual que navegar a otra
+  carpeta — las marcas se guardan por posición de fila, que un reordenamiento invalida.
+- **Tecla Supr** funciona igual que F8 (enviar a la papelera) — la tecla que el propio
+  Explorador de Windows usa como principal para borrar.
+- **Aplicación de 64 bits**: compilada nativamente para x86-64 (no hay build de 32 bits).
 - **Nombres y rutas largas**: el `.exe` de Windows declara `longPathAware`, así que los
   nombres de archivo/carpeta y rutas por encima del límite clásico de 260 caracteres
   funcionan en todo el explorador de archivos y el editor (requiere tener las rutas

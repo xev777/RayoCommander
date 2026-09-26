@@ -135,6 +135,12 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     p.delegate = new PanelItemDelegate(p.frame);
     p.view->setItemDelegate(p.delegate);
     p.view->horizontalHeader()->setSectionResizeMode(PanelTableModel::NameColumn, QHeaderView::Stretch);
+    // Clicking a column header sorts by it (PanelTableModel::sort() does the actual
+    // reordering; QTableView wires the click/indicator/toggle-direction machinery
+    // automatically once this is on). The other columns stay QHeaderView's default
+    // Interactive resize mode -- draggable, and Qt's own built-in double-click-the-
+    // divider-to-fit-content gesture already works on them for free.
+    p.view->setSortingEnabled(true);
 
     p.watchDebounce = new QTimer(p.frame);
     p.watchDebounce->setSingleShot(true);
@@ -1108,12 +1114,15 @@ void MainWindow::deleteSelected() {
     // for the visual side of the same distinction.
     QVector<int> rows;
     for (int row = 0; row < p.model->rowCount(); ++row) {
-        if (p.model->isMarked(row))
+        if (p.model->isMarked(row) && !p.model->entryAt(row).isParentDir)
             rows.push_back(row);
     }
     if (rows.isEmpty()) {
         const int row = p.view->currentIndex().row();
-        if (row >= 0)
+        // ".." must never reach moveToTrash() below: entry.name == ".." resolves via
+        // QDir::filePath() to the *parent* directory itself -- sending that to the trash
+        // would be catastrophic, not a harmless no-op, if this guard were missing.
+        if (row >= 0 && !p.model->entryAt(row).isParentDir)
             rows.push_back(row);
     }
     if (rows.isEmpty())

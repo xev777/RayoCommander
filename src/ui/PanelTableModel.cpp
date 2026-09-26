@@ -5,6 +5,8 @@
 #include <QFileInfo>
 #include <QLocale>
 
+#include <algorithm>
+
 namespace rc::ui {
 
 using filesystem::DirectoryEntry;
@@ -15,8 +17,10 @@ bool PanelTableModel::reload(const QString& path, bool includeHidden) {
     beginResetModel();
     const bool ok = m_listing.reload(path, includeHidden);
     m_markedRows.clear();
-    if (ok)
+    if (ok) {
         addParentEntryIfApplicable();
+        applySort();
+    }
     endResetModel();
     return ok;
 }
@@ -35,6 +39,7 @@ void PanelTableModel::reloadAsync(const QString& path, bool includeHidden, std::
                     m_listing.setEntries(resolvedPath, std::move(entries));
                     m_markedRows.clear();
                     addParentEntryIfApplicable();
+                    applySort();
                     endResetModel();
                 }
                 if (onDone)
@@ -57,6 +62,59 @@ void PanelTableModel::addParentEntryIfApplicable() {
     withParent.push_back(std::move(parent));
     withParent += m_listing.entries();
     m_listing.setEntries(m_listing.path(), std::move(withParent));
+}
+
+void PanelTableModel::sort(int column, Qt::SortOrder order) {
+    beginResetModel();
+    m_sortColumn = column;
+    m_sortOrder = order;
+    m_markedRows.clear(); // marks are by row index -- a re-sort invalidates them, same as a navigation
+    applySort();
+    endResetModel();
+}
+
+void PanelTableModel::applySort() {
+    QVector<DirectoryEntry> entries = m_listing.entries();
+    if (entries.isEmpty())
+        return;
+
+    // The synthetic ".." row (if present) is always entries[0] -- see
+    // addParentEntryIfApplicable() -- and stays pinned there, untouched by sorting.
+    const bool hasParent = entries.first().isParentDir;
+    DirectoryEntry parent;
+    if (hasParent)
+        parent = entries.takeFirst();
+
+    const int column = m_sortColumn;
+    const bool ascending = m_sortOrder == Qt::AscendingOrder;
+    std::stable_sort(entries.begin(), entries.end(), [column, ascending](const DirectoryEntry& a, const DirectoryEntry& b) {
+        // Directories always grouped before files regardless of column/direction --
+        // matches Explorer/Total Commander's own default "carpetas primero" behavior.
+        if (a.isDir != b.isDir)
+            return a.isDir;
+
+        int relative = 0;
+        switch (column) {
+        case SizeColumn:
+            relative = a.sizeBytes < b.sizeBytes ? -1 : (a.sizeBytes > b.sizeBytes ? 1 : 0);
+            break;
+        case ModifiedColumn:
+            relative = a.modified < b.modified ? -1 : (a.modified > b.modified ? 1 : 0);
+            break;
+        case ExtensionColumn:
+            relative = QFileInfo(a.name).suffix().compare(QFileInfo(b.name).suffix(), Qt::CaseInsensitive);
+            break;
+        default:
+            break; // NameColumn and AttributesColumn both fall back to the name tiebreak below
+        }
+        if (relative == 0)
+            relative = a.name.compare(b.name, Qt::CaseInsensitive);
+        return ascending ? relative < 0 : relative > 0;
+    });
+
+    if (hasParent)
+        entries.prepend(std::move(parent));
+    m_listing.setEntries(m_listing.path(), std::move(entries));
 }
 
 bool PanelTableModel::isMarked(int row) const {

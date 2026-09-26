@@ -47,7 +47,20 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
+    /// Wired up automatically by QTableView::setSortingEnabled(true) -- clicking a column
+    /// header calls this directly. Directories always sort before files regardless of
+    /// column/direction (matching Explorer/Total Commander's default), and the synthetic
+    /// ".." row (see addParentEntryIfApplicable()) is never touched -- it stays pinned at
+    /// row 0. Marks are cleared: they're stored by row index (see m_markedRows), which a
+    /// re-sort invalidates the same way a navigation already does.
+    void sort(int column, Qt::SortOrder order = Qt::AscendingOrder) override;
+
 private:
+    /// Re-orders m_listing's entries according to m_sortColumn/m_sortOrder -- the actual
+    /// comparator sort() above delegates to, also re-applied after every reload/
+    /// reloadAsync so a freshly-loaded directory respects whatever the panel was already
+    /// sorted by instead of resetting to insertion order.
+    void applySort();
     /// Prepends a synthetic ".." row (filesystem::DirectoryEntry::isParentDir) to
     /// m_listing's entries when the just-loaded path has a parent directory to go up to
     /// (i.e. isn't a filesystem root). Called after every successful reload/reloadAsync,
@@ -60,6 +73,8 @@ private:
     filesystem::DirectoryListing m_listing;
     QSet<int> m_markedRows;
     std::unique_ptr<filesystem::DirectoryScanner> m_scanner;
+    int m_sortColumn = NameColumn;
+    Qt::SortOrder m_sortOrder = Qt::AscendingOrder;
 };
 
 } // namespace rc::ui

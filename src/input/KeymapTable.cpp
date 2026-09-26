@@ -16,6 +16,7 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::Key_F6), CommandId::MoveSelected },
         { QKeySequence(Qt::Key_F7), CommandId::CreateDirectory },
         { QKeySequence(Qt::Key_F8), CommandId::DeleteSelected },
+        { QKeySequence(Qt::Key_Delete), CommandId::DeleteSelected }, // matches Explorer's own primary delete key
         { QKeySequence(Qt::Key_F9), CommandId::ToggleAppMenu },
         { QKeySequence(Qt::Key_F10), CommandId::Quit },
         { QKeySequence(Qt::Key_Tab), CommandId::SwitchPanel },
