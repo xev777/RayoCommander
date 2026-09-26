@@ -27,6 +27,7 @@
 #include "ui/theme/ModernThemes.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
@@ -45,6 +46,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QProcess>
 #include <QProgressDialog>
 #include <QRegularExpression>
@@ -383,12 +385,11 @@ void MainWindow::updateTabLabel(PanelSide side, PanelTableModel* model) {
 }
 
 void MainWindow::buildAppMenu() {
-    // F9 in Norton Commander toggles a pull-down menu bar that's otherwise hidden; we
-    // reproduce that show/hide behavior (see the ToggleAppMenu case in execute()) rather
-    // than leaving a menu bar permanently on screen, which the Classic theme's retro
-    // look doesn't really have room for.
+    // Visible by default -- F9 (ToggleAppMenu, see execute()) still hides/shows it, but
+    // starting hidden surprised users expecting the conventional "menu bar is just there"
+    // behavior every other app on the system already has.
     auto* menu = menuBar();
-    menu->setVisible(false);
+    menu->setVisible(true);
 
     auto* filesMenu = menu->addMenu(tr("Archivos"));
     m_undoAction = filesMenu->addAction(tr("Deshacer\tCtrl+Z"), this, [this]() { execute(CommandId::Undo, m_activeSide); });
@@ -404,6 +405,22 @@ void MainWindow::buildAppMenu() {
         ->setStatusTip(tr("Copia los archivos marcados (o el actual) al otro panel"));
     filesMenu->addAction(tr("Mover\tF6"), this, [this]() { execute(CommandId::MoveSelected, m_activeSide); })
         ->setStatusTip(tr("Mueve los archivos marcados (o el actual) al otro panel"));
+    filesMenu->addSeparator();
+    filesMenu
+        ->addAction(tr("Copiar al portapapeles\tCtrl+C"), this,
+                    [this]() { execute(CommandId::ClipboardCopy, m_activeSide); })
+        ->setStatusTip(tr("Copia los archivos marcados (o el actual) al portapapeles del sistema -- "
+                           "interoperable con el Explorador/Finder"));
+    filesMenu
+        ->addAction(tr("Cortar al portapapeles\tCtrl+X"), this,
+                    [this]() { execute(CommandId::ClipboardCut, m_activeSide); })
+        ->setStatusTip(tr("Como copiar, pero al pegar mueve en vez de copiar"));
+    filesMenu->addAction(tr("Pegar\tCtrl+V"), this, [this]() { execute(CommandId::ClipboardPaste, m_activeSide); })
+        ->setStatusTip(tr("Copia (o mueve, si se cortó) lo que haya en el portapapeles a la carpeta actual"));
+    filesMenu
+        ->addAction(tr("Renombrar\tShift+F6"), this, [this]() { execute(CommandId::QuickRename, m_activeSide); })
+        ->setStatusTip(tr("Renombra el elemento actual de inmediato"));
+    filesMenu->addSeparator();
     filesMenu
         ->addAction(tr("Crear directorio\tF7"), this,
                     [this]() { execute(CommandId::CreateDirectory, m_activeSide); })
@@ -701,13 +718,8 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         } else {
             // Anything else: open it with whatever the OS has associated with its type --
             // the exact "double-click a .pdf/.docx/.exe and it just opens" behavior every
-            // native file manager (Explorer, Finder, Nautilus) provides, via Qt's
-            // cross-platform equivalent of ShellExecute's default verb.
-            if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
-                QMessageBox::warning(this, tr("Abrir"),
-                                      tr("No se pudo abrir \"%1\": no hay una aplicación asociada, o falló al iniciarse.")
-                                          .arg(QFileInfo(path).fileName()));
-            }
+            // native file manager (Explorer, Finder, Nautilus) provides.
+            openFileWithDefaultApp(path, /*elevated=*/false);
         }
         break;
     }
@@ -850,6 +862,18 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::OpenNetworkPath:
         openNetworkPath();
         break;
+    case CommandId::ClipboardCopy:
+        copyOrCutToClipboard(/*cut=*/false);
+        break;
+    case CommandId::ClipboardCut:
+        copyOrCutToClipboard(/*cut=*/true);
+        break;
+    case CommandId::ClipboardPaste:
+        pasteFromClipboard();
+        break;
+    case CommandId::QuickRename:
+        quickRename();
+        break;
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
     }
@@ -877,6 +901,19 @@ void MainWindow::startCopyOrMove(bool move) {
     if (paths.isEmpty())
         return;
 
+    const QString description =
+        move ? tr("Mover %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath())
+             : tr("Copiar %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath());
+    startTransfer(paths, destination.model->currentPath(), move, core::otherPanel(m_activeSide), m_activeSide,
+                  description);
+}
+
+void MainWindow::startTransfer(const QVector<QString>& paths, const QString& destinationDir, bool move,
+                                core::PanelSide destinationSide, std::optional<core::PanelSide> sourceSide,
+                                const QString& description) {
+    if (paths.isEmpty())
+        return;
+
     operations::CopyOptions options;
     if (const int configured = m_settings.copyThreadCount(); configured > 0)
         options.maxDegreeOfParallelism = configured;
@@ -884,31 +921,51 @@ void MainWindow::startCopyOrMove(bool move) {
     options.overwrite = static_cast<operations::OverwritePolicy>(m_settings.copyOverwritePolicy());
     options.moveAfterCopy = move;
 
-    auto* job = new operations::CopyJob(paths, destination.model->currentPath(), options);
+    auto* job = new operations::CopyJob(paths, destinationDir, options);
     m_activeJob = job;
     m_pendingJobIsMove[job] = move;
+    // The side(s) to refresh are fixed at enqueue time rather than re-derived from
+    // m_activeSide when the job finishes -- the user may well have switched panels/tabs
+    // while a large transfer was still running.
+    m_pendingJobDestinationSide[job] = destinationSide;
+    m_pendingJobSourceSide[job] = sourceSide;
 
     // "Administrador de cola de transferencias": one shared, non-modal window for every
-    // F5/F6 instead of a standalone dialog per operation -- lazily created on the first
-    // transfer, then reused (and re-shown/raised) for every one after that. It owns
-    // starting the job (possibly after others already queued ahead of it) and deleting it
-    // once finished; MainWindow only needs jobFinished for panel refresh/undo. Connected
-    // exactly once (not per-call): a per-call lambda capturing `move` would go stale --
-    // jobFinished can fire for a *later* job while an *earlier* call's connection is still
-    // attached, since every F5/F6 shares this one signal.
+    // transfer (F5/F6, or a Ctrl+V paste) instead of a standalone dialog per operation --
+    // lazily created on the first one, then reused (and re-shown/raised) for every one
+    // after that. It owns starting the job (possibly after others already queued ahead of
+    // it) and deleting it once finished; MainWindow only needs jobFinished for panel
+    // refresh/undo. Connected exactly once (not per-call): a per-call lambda capturing
+    // `move`/sides would go stale -- jobFinished can fire for a *later* job while an
+    // *earlier* call's connection is still attached, since every transfer shares this one
+    // signal (hence stashing per-job state in the QHash members above instead).
     if (!m_transferQueue) {
         m_transferQueue = new TransferQueueDialog(this);
         connect(m_transferQueue, &TransferQueueDialog::jobFinished, this,
                 [this](operations::CopyJob* finishedJob, const operations::CopyResult& result) {
                     const bool wasMove = m_pendingJobIsMove.take(finishedJob);
+                    const PanelSide destSide = m_pendingJobDestinationSide.take(finishedJob);
+                    const std::optional<PanelSide> srcSide = m_pendingJobSourceSide.take(finishedJob);
 
-                    // A move can change the source panel's own contents (files/directories
+                    // A move can change the source side's own contents (files/directories
                     // removed), not just the destination's, so both need refreshing -- a
                     // plain copy only touches the destination.
-                    const PanelSide destinationSide = core::otherPanel(m_activeSide);
-                    navigateTo(destinationSide, panel(destinationSide).model->currentPath());
-                    if (wasMove)
-                        navigateTo(m_activeSide, panel(m_activeSide).model->currentPath());
+                    navigateTo(destSide, panel(destSide).model->currentPath());
+                    if (wasMove) {
+                        if (srcSide.has_value()) {
+                            if (*srcSide != destSide)
+                                navigateTo(*srcSide, panel(*srcSide).model->currentPath());
+                        } else {
+                            // A clipboard paste's source isn't necessarily either visible
+                            // panel (could be Explorer, or a RayoCommander tab that's since
+                            // navigated elsewhere) -- refresh both defensively rather than
+                            // risk leaving a stale, now-nonexistent row on screen somewhere.
+                            for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+                                if (side != destSide)
+                                    navigateTo(side, panel(side).model->currentPath());
+                            }
+                        }
+                    }
 
                     if (!result.completedPairs.isEmpty()) {
                         operations::UndoAction undo;
@@ -922,10 +979,98 @@ void MainWindow::startCopyOrMove(bool move) {
                 });
     }
 
-    const QString description = move
-        ? tr("Mover %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath())
-        : tr("Copiar %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath());
     m_transferQueue->enqueue(job, description);
+}
+
+void MainWindow::copyOrCutToClipboard(bool cut) {
+    const QVector<QString> paths = selectedPaths(panel(m_activeSide));
+    if (paths.isEmpty())
+        return;
+
+    QList<QUrl> urls;
+    urls.reserve(paths.size());
+    for (const QString& path : paths)
+        urls.push_back(QUrl::fromLocalFile(path));
+
+    auto* mimeData = new QMimeData();
+    mimeData->setUrls(urls);
+#if defined(Q_OS_WIN)
+    if (cut) {
+        // "Preferred DropEffect": a public, documented Windows shell clipboard convention
+        // (CFSTR_PREFERREDDROPEFFECT) every file manager already honors -- including
+        // Explorer itself -- not a proprietary format belonging to any one app. Tells
+        // whoever pastes (here, or in Explorer) to move instead of copy.
+        QByteArray dropEffect(4, '\0');
+        dropEffect[0] = 2; // DROPEFFECT_MOVE, little-endian DWORD
+        mimeData->setData(QStringLiteral("Preferred DropEffect"), dropEffect);
+    }
+#else
+    Q_UNUSED(cut); // no equivalent clipboard convention elsewhere -- paste always copies
+#endif
+    QGuiApplication::clipboard()->setMimeData(mimeData);
+}
+
+void MainWindow::pasteFromClipboard() {
+    const QMimeData* mimeData = QGuiApplication::clipboard()->mimeData();
+    if (!mimeData || !mimeData->hasUrls())
+        return;
+
+    QVector<QString> paths;
+    for (const QUrl& url : mimeData->urls()) {
+        if (url.isLocalFile())
+            paths.push_back(url.toLocalFile());
+    }
+    if (paths.isEmpty())
+        return;
+
+    bool move = false;
+#if defined(Q_OS_WIN)
+    const QByteArray dropEffect = mimeData->data(QStringLiteral("Preferred DropEffect"));
+    move = dropEffect.size() >= 1 && (dropEffect[0] & 0x2) != 0;
+#endif
+
+    Panel& destination = panel(m_activeSide);
+    const QString description =
+        move ? tr("Mover %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath())
+             : tr("Copiar %1 elemento(s) a %2").arg(paths.size()).arg(destination.model->currentPath());
+    // No known source side -- see startTransfer()/the jobFinished handler for why that
+    // matters for a move (defensive dual-refresh instead of a guess).
+    startTransfer(paths, destination.model->currentPath(), move, m_activeSide, std::nullopt, description);
+}
+
+void MainWindow::quickRename() {
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0 || p.model->entryAt(row).isParentDir)
+        return;
+
+    const QString oldName = p.model->entryAt(row).name;
+    bool ok = false;
+    const QString newName =
+        QInputDialog::getText(this, tr("Renombrar"), tr("Nuevo nombre:"), QLineEdit::Normal, oldName, &ok);
+    if (!ok || newName.isEmpty() || newName == oldName)
+        return;
+
+    const QDir dir(p.model->currentPath());
+    const QString oldPath = dir.filePath(oldName);
+    const QString newPath = dir.filePath(newName);
+    if (QFileInfo::exists(newPath)) {
+        QMessageBox::warning(this, tr("Renombrar"), tr("Ya existe un elemento llamado \"%1\".").arg(newName));
+        return;
+    }
+    if (!QFile::rename(oldPath, newPath)) {
+        QMessageBox::warning(this, tr("Renombrar"), tr("No se pudo renombrar \"%1\".").arg(oldName));
+        return;
+    }
+
+    operations::UndoAction undo;
+    undo.kind = operations::UndoActionKind::Rename;
+    undo.pairs = { { oldPath, newPath } };
+    undo.description = tr("Renombrar \"%1\"").arg(oldName);
+    m_undoManager.push(std::move(undo));
+    updateUndoAction();
+
+    navigateTo(m_activeSide, p.model->currentPath());
 }
 
 void MainWindow::createDirectory() {
@@ -1626,6 +1771,36 @@ void MainWindow::runShellCommand(const QString& command) {
 #endif
 }
 
+void MainWindow::openFileWithDefaultApp(const QString& path, bool elevated) {
+#if defined(Q_OS_WIN)
+    // ShellExecuteW directly, not QDesktopServices::openUrl(): the latter failed outright
+    // for at least one real executable that requests elevation via its own manifest (a
+    // reported bug -- an installer .exe, "no hay una aplicación asociada, o falló al
+    // iniciarse" even though double-clicking the same file in Explorer works fine).
+    // ShellExecuteW is the actual mechanism Explorer itself uses for double-click-open, so
+    // matching it here directly is both the fix and the most faithful behavior: with the
+    // "open" verb, Windows shows its own UAC consent prompt automatically when (and only
+    // when) the target's manifest asks for it -- RayoCommander never decides to elevate
+    // anything on its own unless the user explicitly asks via `elevated`.
+    const std::wstring pathW = QDir::toNativeSeparators(path).toStdWString();
+    const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), elevated ? L"runas" : L"open",
+                                            pathW.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    const auto code = reinterpret_cast<INT_PTR>(result);
+    if (code <= 32 && code != ERROR_CANCELLED) {
+        QMessageBox::warning(this, tr("Abrir"),
+                              tr("No se pudo abrir \"%1\": no hay una aplicación asociada, o falló al iniciarse.")
+                                  .arg(QFileInfo(path).fileName()));
+    }
+#else
+    Q_UNUSED(elevated); // no equivalent concept via QDesktopServices on macOS/Linux
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
+        QMessageBox::warning(this, tr("Abrir"),
+                              tr("No se pudo abrir \"%1\": no hay una aplicación asociada, o falló al iniciarse.")
+                                  .arg(QFileInfo(path).fileName()));
+    }
+#endif
+}
+
 void MainWindow::openCommandPromptHere(bool elevated, QString startPath) {
     if (startPath.isEmpty())
         startPath = panel(m_activeSide).model->currentPath();
@@ -1694,6 +1869,10 @@ void MainWindow::openCommandPalette() {
         { CommandId::OpenEditor, tr("Editar"), {} },
         { CommandId::CopySelected, tr("Copiar"), {} },
         { CommandId::MoveSelected, tr("Mover"), {} },
+        { CommandId::ClipboardCopy, tr("Copiar al portapapeles"), {} },
+        { CommandId::ClipboardCut, tr("Cortar al portapapeles"), {} },
+        { CommandId::ClipboardPaste, tr("Pegar"), {} },
+        { CommandId::QuickRename, tr("Renombrar"), {} },
         { CommandId::CreateDirectory, tr("Crear directorio"), {} },
         { CommandId::DeleteSelected, tr("Borrar"), {} },
         { CommandId::FileProperties, tr("Propiedades..."), {} },
@@ -1861,12 +2040,43 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
         return action;
     };
 
+#if defined(Q_OS_WIN)
+    // Matches Explorer's own context menu: "Abrir" first (bold/default there; a plain
+    // first entry here), and "Ejecutar como administrador" only for something Windows
+    // would actually let you elevate -- not, say, a .txt file.
+    if (isFile) {
+        const QString path = QDir(panel(side).model->currentPath()).filePath(p.model->entryAt(row).name);
+        const QString suffix = QFileInfo(path).suffix().toLower();
+        const bool isExecutable = suffix == QLatin1String("exe") || suffix == QLatin1String("bat")
+            || suffix == QLatin1String("cmd") || suffix == QLatin1String("com") || suffix == QLatin1String("msi");
+        auto* openAction = menu.addAction(tr("Abrir"), this, [this, side, path]() {
+            m_activeSide = side;
+            openFileWithDefaultApp(path, /*elevated=*/false);
+        });
+        QFont boldFont = openAction->font();
+        boldFont.setBold(true);
+        openAction->setFont(boldFont); // the default action, same visual cue Explorer gives it
+        if (isExecutable) {
+            menu.addAction(tr("Ejecutar como administrador"), this, [this, side, path]() {
+                m_activeSide = side;
+                openFileWithDefaultApp(path, /*elevated=*/true);
+            });
+        }
+        menu.addSeparator();
+    }
+#endif
+
     addCmd(tr("Ver"), CommandId::OpenViewer, isFile);
     addCmd(tr("Editar"), CommandId::OpenEditor, isFile);
     menu.addSeparator();
     addCmd(tr("Copiar"), CommandId::CopySelected, canOperateOnSelection);
     addCmd(tr("Mover"), CommandId::MoveSelected, canOperateOnSelection);
     addCmd(tr("Borrar"), CommandId::DeleteSelected, canOperateOnSelection);
+    addCmd(tr("Renombrar"), CommandId::QuickRename, canOperateOnSelection);
+    menu.addSeparator();
+    addCmd(tr("Copiar al portapapeles"), CommandId::ClipboardCopy, canOperateOnSelection);
+    addCmd(tr("Cortar al portapapeles"), CommandId::ClipboardCut, canOperateOnSelection);
+    addCmd(tr("Pegar"), CommandId::ClipboardPaste); // pastes into the current folder regardless of selection
     menu.addSeparator();
     addCmd(tr("Comprimir a ZIP..."), CommandId::CompressToZip, canOperateOnSelection);
     addCmd(tr("Extraer aquí"), CommandId::ExtractHere, isZip);

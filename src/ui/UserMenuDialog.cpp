@@ -3,6 +3,7 @@
 #include "ui/UserMenuEditorDialog.h"
 
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -10,6 +11,12 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QVBoxLayout>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
+#endif
 
 namespace rc::ui {
 
@@ -58,8 +65,15 @@ void UserMenuDialog::runSelected() {
 
     const UserMenuEntry& entry = entries[row];
 #ifdef Q_OS_WIN
-    const bool started = QProcess::startDetached(
-        QStringLiteral("cmd.exe"), { QStringLiteral("/c"), entry.command }, m_workingDirectory);
+    // ShellExecuteW rather than QProcess::startDetached(): the latter's child inherits
+    // this GUI-subsystem app's own invalid stdio handles and can die before the command
+    // ever runs -- see MainWindow::runShellCommand()/openCommandPromptHere() for the full
+    // explanation; this is the exact same bug class in a second place that spawns cmd.exe.
+    const std::wstring dirW = QDir::toNativeSeparators(m_workingDirectory).toStdWString();
+    const std::wstring paramsW = QStringLiteral("/c %1").arg(entry.command).toStdWString();
+    const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"open", L"cmd.exe", paramsW.c_str(),
+                                            dirW.c_str(), SW_SHOWNORMAL);
+    const bool started = reinterpret_cast<INT_PTR>(result) > 32;
 #else
     const bool started =
         QProcess::startDetached(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), entry.command }, m_workingDirectory);

@@ -83,6 +83,17 @@ enum class CommandId {
 
     /// Comandos -> "Abrir ruta de red...": prompts for a UNC path and navigates there.
     OpenNetworkPath,
+
+    /// Ctrl+C / Ctrl+X / Ctrl+V: OS-clipboard copy/cut/paste, interoperable with Explorer/
+    /// Finder -- distinct from CopySelected/MoveSelected (F5/F6), which always move
+    /// between this app's own two panels rather than through the system clipboard.
+    ClipboardCopy,
+    ClipboardCut,
+    ClipboardPaste,
+
+    /// Shift+F6 (Total Commander's binding): rename the current row in place, immediately
+    /// -- see MultiRename (Ctrl+M) for renaming many files at once by pattern instead.
+    QuickRename,
 };
 
 } // namespace rc::core

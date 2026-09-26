@@ -15,6 +15,7 @@
 #include <QVector>
 #include <array>
 #include <functional>
+#include <optional>
 
 namespace rc::operations {
 class CopyJob;
@@ -146,6 +147,30 @@ private:
     void updateTabLabel(core::PanelSide side, PanelTableModel* model);
 
     void startCopyOrMove(bool move);
+    /// Shared by startCopyOrMove() (F5/F6, always active-side-marked -> other-side) and
+    /// pasteFromClipboard() (Ctrl+V, clipboard contents -> active side): builds the
+    /// CopyJob, enqueues it on the shared TransferQueueDialog, and wires up the
+    /// refresh/undo that fires once it finishes.
+    void startTransfer(const QVector<QString>& paths, const QString& destinationDir, bool move,
+                        core::PanelSide destinationSide, std::optional<core::PanelSide> sourceSide,
+                        const QString& description);
+    /// Ctrl+C / Ctrl+X: puts the active panel's selected paths on the OS clipboard as a
+    /// standard `text/uri-list`, interoperable with Explorer/Finder -- copy or paste
+    /// *into* RayoCommander from there works the same way. Cut additionally sets the
+    /// Windows shell's "Preferred DropEffect" format so a paste (here or in Explorer)
+    /// moves instead of copies; there's no equivalent convention to set elsewhere, so Cut
+    /// behaves like Copy on macOS/Linux (paste always copies).
+    void copyOrCutToClipboard(bool cut);
+    /// Ctrl+V: copies (or moves, if the clipboard was Cut from) whatever files/folders the
+    /// OS clipboard is currently holding into the active panel's current directory -- from
+    /// RayoCommander itself, or from Explorer/Finder. Silently does nothing if the
+    /// clipboard holds no file list.
+    void pasteFromClipboard();
+    /// Shift+F6 (Total Commander's binding -- F2 here is already "Menú de usuario", per
+    /// the original spec): renames the current row in place, immediately, without the
+    /// find/replace-pattern machinery openMultiRename() (Ctrl+M) offers for renaming many
+    /// files at once.
+    void quickRename();
     void createDirectory();
     void deleteSelected();
     void openFileProperties();
@@ -165,6 +190,13 @@ private:
     void joinFiles();
     void compressSelected();
     void extractSelectedZip();
+    /// Opens `path` with whatever the OS has associated with its type -- the same thing
+    /// double-clicking it in Explorer/Finder does. `elevated` requests the "Ejecutar como
+    /// administrador" verb (Windows only; ignored elsewhere, where there's no equivalent
+    /// concept via this mechanism). Without it, Windows still elevates on its own when the
+    /// target's own manifest requires it (e.g. most installers) -- exactly Explorer's
+    /// default-double-click behavior, not something this app decides.
+    void openFileWithDefaultApp(const QString& path, bool elevated);
     void openDiskUsageAnalyzer(QString startPath = QString());
     /// Comandos -> "Abrir ruta de red...": prompts for a UNC path (\\servidor\recurso) and
     /// navigates the active panel there. tryNavigateFromInput() already handles typing a
@@ -200,10 +232,16 @@ private:
     QLabel* m_freeSpaceLabel = nullptr;
     QPointer<operations::CopyJob> m_activeJob;
     TransferQueueDialog* m_transferQueue = nullptr; // lazily created on the first F5/F6
-    // Whether each currently in-flight CopyJob is a move (vs. a copy) -- keyed by raw
-    // pointer since TransferQueueDialog::jobFinished only identifies the job that way;
-    // entries are removed as each job finishes (see startCopyOrMove()).
+    // Whether each currently in-flight CopyJob is a move (vs. a copy), and which side is
+    // its destination/source -- keyed by raw pointer since TransferQueueDialog::
+    // jobFinished only identifies the job that way; entries are removed as each job
+    // finishes (see startTransfer()). Source side is std::nullopt for a clipboard paste,
+    // whose source might not correspond to either visible panel at all (pasted from
+    // Explorer, or from a RayoCommander tab that's since navigated elsewhere) -- a move
+    // with no known source side refreshes *both* sides defensively instead of guessing.
     QHash<operations::CopyJob*, bool> m_pendingJobIsMove;
+    QHash<operations::CopyJob*, core::PanelSide> m_pendingJobDestinationSide;
+    QHash<operations::CopyJob*, std::optional<core::PanelSide>> m_pendingJobSourceSide;
     operations::UndoManager m_undoManager;
     QAction* m_undoAction = nullptr;
     QFileSystemWatcher* m_fsWatcher = nullptr;

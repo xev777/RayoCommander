@@ -101,8 +101,9 @@ con el logo de la aplicación, igual que RayoCopy.
   opcional, y barra de estado (línea/columna, codificación). Al cerrar con cambios sin
   guardar, pregunta explícitamente **Guardar / No guardar / Cancelar** — igual que
   Notepad, VS Code o Word — en vez de solo ofrecer descartarlos.
-- **F9 — Menú de aplicación** (oculto hasta pulsar F9, igual que el original): Archivos,
-  Comandos, Opciones, Ayuda.
+- **F9 — Menú de aplicación**: Archivos, Comandos, Opciones, Ayuda. Visible por defecto
+  (a diferencia del Norton Commander original, que lo escondía) — F9 lo oculta/muestra,
+  para quien prefiera esa pantalla más limpia.
 - **Alt+F7 — Buscar archivos**: búsqueda recursiva por patrón de nombre desde el panel
   activo hacia abajo.
 - **Ctrl+D — Marcadores**: carpetas favoritas, agregar/quitar/saltar.
@@ -157,7 +158,21 @@ con el logo de la aplicación, igual que RayoCopy.
 - **Doble clic/Enter abre archivos** (no solo carpetas): un archivo reconocido como imagen
   (jpg, png, bmp, gif, tif...) abre en el visor integrado (el mismo de F3); cualquier otro
   tipo (.pdf, .docx, .xlsx, .exe, lo que sea) se abre con la aplicación que Windows/macOS/
-  Linux tenga asociada — el mismo comportamiento estándar del Explorador/Finder.
+  Linux tenga asociada — el mismo comportamiento estándar del Explorador/Finder. Un
+  ejecutable cuyo propio manifiesto pida privilegios (típico de un instalador) hace que
+  Windows muestre su aviso de UAC normal, igual que al abrirlo desde el Explorador — la
+  app nunca decide elevar nada por su cuenta salvo que el usuario lo pida explícitamente.
+- **Clic derecho en un archivo** (Windows): "Abrir" primero (en negrita, la acción por
+  defecto, igual que el Explorador), y **"Ejecutar como administrador"** para ejecutables
+  (.exe/.bat/.cmd/.com/.msi) — ejecuta normal por defecto, como pediste; elevar es siempre
+  una acción explícita.
+- **Copiar/Cortar/Pegar por el portapapeles** (Ctrl+C/Ctrl+X/Ctrl+V): interoperable con el
+  Explorador/Finder — copiar algo aquí y pegarlo allá (o al revés) funciona, incluyendo
+  que "Cortar" mueva en vez de copiar al pegar (usa el formato de portapapeles estándar de
+  Windows para eso, el mismo que ya respeta el propio Explorador). Distinto de F5/F6, que
+  siempre mueven/copian entre los dos paneles de la app.
+- **Renombrar al instante** (Shift+F6, atajo de Total Commander): cambia el nombre del
+  elemento actual de inmediato, sin el flujo de patrones de Renombrado múltiple (Ctrl+M).
 - **Atrás / Adelante** (Alt+Izquierda / Alt+Derecha, o los botones de la barra de
   herramientas): historial de navegación por pestaña, igual que un navegador — cada
   pestaña recuerda su propio recorrido independientemente.
