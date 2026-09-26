@@ -24,6 +24,7 @@ signals:
     void themeChanged(const QString& themeId);
     void languageChanged(const QString& languageId);
     void showHiddenFilesChanged(bool show);
+    void compactPanelsChanged(bool compact);
 
 private:
     void save();
@@ -37,6 +38,7 @@ private:
     QComboBox* m_languageCombo;
     QSpinBox* m_compressionLevelSpin;
     QCheckBox* m_showHiddenCheck;
+    QCheckBox* m_compactPanelsCheck;
 };
 
 } // namespace rc::ui

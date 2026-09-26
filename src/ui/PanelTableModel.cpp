@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/PanelTableModel.h"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QLocale>
 
 namespace rc::ui {
@@ -13,6 +15,8 @@ bool PanelTableModel::reload(const QString& path, bool includeHidden) {
     beginResetModel();
     const bool ok = m_listing.reload(path, includeHidden);
     m_markedRows.clear();
+    if (ok)
+        addParentEntryIfApplicable();
     endResetModel();
     return ok;
 }
@@ -30,12 +34,29 @@ void PanelTableModel::reloadAsync(const QString& path, bool includeHidden, std::
                     beginResetModel();
                     m_listing.setEntries(resolvedPath, std::move(entries));
                     m_markedRows.clear();
+                    addParentEntryIfApplicable();
                     endResetModel();
                 }
                 if (onDone)
                     onDone(ok);
             });
     m_scanner->start();
+}
+
+void PanelTableModel::addParentEntryIfApplicable() {
+    if (m_listing.path().isEmpty() || QDir(m_listing.path()).isRoot())
+        return; // nowhere to go up to -- a drive root ("C:/", "/") never gets a ".." row
+
+    DirectoryEntry parent;
+    parent.name = QStringLiteral("..");
+    parent.isDir = true;
+    parent.isParentDir = true;
+
+    QVector<DirectoryEntry> withParent;
+    withParent.reserve(m_listing.entries().size() + 1);
+    withParent.push_back(std::move(parent));
+    withParent += m_listing.entries();
+    m_listing.setEntries(m_listing.path(), std::move(withParent));
 }
 
 bool PanelTableModel::isMarked(int row) const {
@@ -88,10 +109,33 @@ QVariant PanelTableModel::data(const QModelIndex& index, int role) const {
         switch (index.column()) {
         case NameColumn:
             return entry.isDir ? QStringLiteral("[%1]").arg(entry.name) : entry.name;
+        case ExtensionColumn:
+            // A directory (including "..") has no meaningful extension of its own; a
+            // dotfile like ".gitignore" has no *name* left once its "extension" is
+            // stripped, so QFileInfo::suffix() -- which agrees -- is left blank there too
+            // rather than showing a confusing lone-dot artifact.
+            return entry.isDir ? QString() : QFileInfo(entry.name).suffix();
         case SizeColumn:
             return entry.isDir ? QStringLiteral("<DIR>") : QLocale().formattedDataSize(entry.sizeBytes);
         case ModifiedColumn:
             return entry.modified.toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+        case AttributesColumn: {
+            if (entry.isParentDir)
+                return QString();
+            // Total-Commander-style compact flags: only the ones DirectoryEntry actually
+            // tracks, each shown only when set, so an ordinary file/folder just prints
+            // "" instead of a wall of dashes.
+            QString flags;
+            if (entry.isReadOnly)
+                flags += QLatin1Char('R');
+            if (entry.isHidden)
+                flags += QLatin1Char('H');
+            if (entry.isSystem)
+                flags += QLatin1Char('S');
+            if (entry.isSymlinkOrJunction)
+                flags += QLatin1Char('L');
+            return flags;
+        }
         default:
             return {};
         }
@@ -106,10 +150,14 @@ QVariant PanelTableModel::headerData(int section, Qt::Orientation orientation, i
     switch (section) {
     case NameColumn:
         return tr("Nombre");
+    case ExtensionColumn:
+        return tr("Ext.");
     case SizeColumn:
         return tr("Tamaño");
     case ModifiedColumn:
         return tr("Modificado");
+    case AttributesColumn:
+        return tr("Atrib.");
     default:
         return {};
     }

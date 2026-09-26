@@ -33,6 +33,8 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft), CommandId::ToggleTerminal },
         { QKeySequence(Qt::CTRL | Qt::Key_T), CommandId::NewTab },
         { QKeySequence(Qt::CTRL | Qt::Key_W), CommandId::CloseTab },
+        { QKeySequence(Qt::CTRL | Qt::Key_Tab), CommandId::NextTab },
+        { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), CommandId::PreviousTab },
 
         // Panel navigation (FR-003): arrows, Home/End, PageUp/PageDown, Enter/Backspace.
         { QKeySequence(Qt::Key_Up), CommandId::MoveSelectionUp },

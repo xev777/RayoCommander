@@ -70,6 +70,11 @@ enum class CommandId {
     /// Ctrl+T / Ctrl+W: "Pestañas por panel" -- open/close a tab on the requesting side.
     NewTab,
     CloseTab,
+
+    /// Ctrl+Tab / Ctrl+Shift+Tab: cycle to the next/previous tab on the requesting side,
+    /// wrapping around -- Total Commander's tab-switching shortcut.
+    NextTab,
+    PreviousTab,
 };
 
 } // namespace rc::core

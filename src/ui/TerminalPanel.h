@@ -49,6 +49,11 @@ private:
     void appendOutput(const QString& text);
     QString shellProgram() const;
     QStringList shellArguments() const;
+    /// Builds a `cd <path>` line quoted for whichever shell is currently selected, so a
+    /// directory name containing that shell's own special characters can't inject extra
+    /// commands into it -- see the .cpp for why this matters (PowerShell/bash both
+    /// interpolate command substitutions inside a naively double-quoted string).
+    QString quotedCdCommand(const QString& path) const;
 
     QComboBox* m_shellCombo;
     QPlainTextEdit* m_output;

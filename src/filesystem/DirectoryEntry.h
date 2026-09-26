@@ -17,6 +17,10 @@ struct DirectoryEntry {
     bool isHidden = false; // Windows hidden attribute, or a Unix dotfile
     bool isSystem = false; // Windows system attribute only; always false elsewhere
     bool isReadOnly = false;
+    /// True only for the synthetic ".." row PanelTableModel prepends to let the panel
+    /// double-click/Enter its way up a level, Norton-Commander style -- never set by
+    /// DirectoryScanner/DirectoryListing, which only ever produce real filesystem entries.
+    bool isParentDir = false;
 };
 
 } // namespace rc::filesystem

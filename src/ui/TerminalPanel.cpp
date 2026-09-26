@@ -160,7 +160,39 @@ void TerminalPanel::syncPath(const QString& path) {
     m_pendingCwd = path;
     if (!isShellRunning())
         return; // don't spawn a shell just to cd it -- only once something's actually running
-    sendCommand(QStringLiteral("cd \"%1\"").arg(path));
+    sendCommand(quotedCdCommand(path));
+}
+
+QString TerminalPanel::quotedCdCommand(const QString& path) const {
+#if defined(Q_OS_WIN)
+    if (m_shellCombo->currentData().toInt() == kShellCmd) {
+        // NTFS forbids '"' in a file/folder name, so a plain double-quoted argument can't
+        // be broken out of here (cmd.exe also has no "$(...)"-style command substitution
+        // to worry about inside one). cmd.exe's own %VAR%-expansion still applies to
+        // whatever text sits between the quotes, same as it would if you typed this line
+        // yourself -- a folder literally named e.g. "%TEMP%" would `cd` to the environment
+        // variable's value instead, but that's a navigation mix-up, not code execution.
+        return QStringLiteral("cd /d \"%1\"").arg(path);
+    }
+    // PowerShell and wsl.exe (which pipes this straight to the Linux shell running inside
+    // it, typically bash) BOTH interpolate "$(...)" command substitutions even inside a
+    // *double*-quoted string -- a folder named e.g. "$(calc.exe)" would otherwise run
+    // arbitrary code the instant the panel synced to it, no double quote required to
+    // "break out". A single-quoted string is never interpolated by either shell, so that's
+    // used instead; PowerShell escapes an embedded single quote by doubling it, exactly
+    // like the POSIX convention used below for bash/sh.
+    QString quoted = path;
+    quoted.replace(QLatin1Char('\''), QStringLiteral("''"));
+    return QStringLiteral("cd '%1'").arg(quoted);
+#else
+    // POSIX single-quote escaping: close the quote, emit an escaped literal quote, reopen
+    // it. Like PowerShell's single-quoted strings, bash/sh never interpolate "$(...)" (or
+    // "`...`") inside single quotes, which is what actually matters here -- double quotes
+    // would still let a maliciously-named directory run arbitrary commands.
+    QString quoted = path;
+    quoted.replace(QLatin1Char('\''), QStringLiteral("'\\''"));
+    return QStringLiteral("cd '%1'").arg(quoted);
+#endif
 }
 
 void TerminalPanel::sendCommand(const QString& command) {

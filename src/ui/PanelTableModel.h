@@ -18,7 +18,7 @@ namespace rc::ui {
 class PanelTableModel : public QAbstractTableModel {
     Q_OBJECT
 public:
-    enum Column { NameColumn = 0, SizeColumn, ModifiedColumn, ColumnCount };
+    enum Column { NameColumn = 0, ExtensionColumn, SizeColumn, ModifiedColumn, AttributesColumn, ColumnCount };
 
     explicit PanelTableModel(QObject* parent = nullptr);
 
@@ -48,6 +48,15 @@ public:
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
 private:
+    /// Prepends a synthetic ".." row (filesystem::DirectoryEntry::isParentDir) to
+    /// m_listing's entries when the just-loaded path has a parent directory to go up to
+    /// (i.e. isn't a filesystem root). Called after every successful reload/reloadAsync,
+    /// right before the model-reset signals so it's indistinguishable from a "real" row to
+    /// everything downstream (rendering, EnterDirectory navigation -- "current/.." resolves
+    /// correctly on its own) except the handful of call sites that explicitly check
+    /// isParentDir to refuse marking/copying/deleting it.
+    void addParentEntryIfApplicable();
+
     filesystem::DirectoryListing m_listing;
     QSet<int> m_markedRows;
     std::unique_ptr<filesystem::DirectoryScanner> m_scanner;

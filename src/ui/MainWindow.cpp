@@ -54,6 +54,7 @@
 #include <QStyleHints>
 #include <QTabBar>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <string>
@@ -74,6 +75,12 @@ using core::CommandId;
 using core::PanelSide;
 
 namespace {
+
+/// "Pestañas por panel" cap: keeps the tab bar from growing unboundedly (and each tab is
+/// a full PanelTableModel + async scanner + fs-watcher debounce, not a free-floating
+/// bookmark) -- 5 per side is generous for real workflows without letting the "+" button
+/// turn into an accidental resource leak.
+constexpr int kMaxTabsPerSide = 5;
 
 Theme themeById(const QString& id) {
     if (id == QLatin1String("dark"))
@@ -176,15 +183,29 @@ void MainWindow::buildUi() {
         t.tabBar->setTabsClosable(true);
         t.tabBar->setExpanding(false);
         t.tabBar->setMovable(true);
-        t.tabBar->setToolTip(tr("Ctrl+T abre una pestaña nueva en este panel; Ctrl+W cierra la actual."));
+        t.tabBar->setToolTip(tr("Ctrl+T abre una pestaña nueva en este panel; Ctrl+W cierra la actual; "
+                                  "Ctrl+Tab / Ctrl+Shift+Tab cambia entre pestañas."));
         t.stack = new QStackedWidget(t.container);
         connect(t.tabBar, &QTabBar::currentChanged, this, [this, side](int index) { onTabActivated(side, index); });
         connect(t.tabBar, &QTabBar::tabCloseRequested, this, [this, side](int index) { closeTab(side, index); });
 
+        t.newTabButton = new QToolButton(t.container);
+        t.newTabButton->setText(QStringLiteral("+"));
+        t.newTabButton->setAutoRaise(true);
+        t.newTabButton->setToolTip(
+            tr("Nueva pestaña (duplica la carpeta actual) -- máximo %1 por panel").arg(kMaxTabsPerSide));
+        connect(t.newTabButton, &QToolButton::clicked, this, [this, side]() { execute(CommandId::NewTab, side); });
+
+        auto* tabBarRow = new QHBoxLayout;
+        tabBarRow->setContentsMargins(0, 0, 0, 0);
+        tabBarRow->setSpacing(0);
+        tabBarRow->addWidget(t.tabBar, 1);
+        tabBarRow->addWidget(t.newTabButton);
+
         auto* tabsLayout = new QVBoxLayout(t.container);
         tabsLayout->setContentsMargins(0, 0, 0, 0);
         tabsLayout->setSpacing(0);
-        tabsLayout->addWidget(t.tabBar);
+        tabsLayout->addLayout(tabBarRow);
         tabsLayout->addWidget(t.stack, 1);
     }
 
@@ -274,6 +295,9 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
 
 void MainWindow::addTab(PanelSide side, const QString& path, QString label) {
     PanelTabs& t = panelTabs(side);
+    if (t.tabs.size() >= kMaxTabsPerSide)
+        return; // "+" is disabled at the cap too; this guards Ctrl+T/the command palette
+
     Panel p = buildPanel(t.stack);
     wirePanelSignals(p, side);
     t.stack->addWidget(p.frame);
@@ -288,6 +312,7 @@ void MainWindow::addTab(PanelSide side, const QString& path, QString label) {
     // truly wired up as active regardless of Qt's exact signal timing here.
     t.tabBar->setCurrentIndex(index);
     onTabActivated(side, index);
+    t.newTabButton->setEnabled(t.tabs.size() < kMaxTabsPerSide);
 
     // navigateTo() itself refreshes this tab's label once the scan completes (it now
     // resolves the owning tab by model pointer, not index, so this is safe even if more
@@ -307,6 +332,7 @@ void MainWindow::closeTab(PanelSide side, int index) {
     closing.frame->deleteLater(); // cascades: view/model/driveBar/delegate/watchDebounce are all its children
 
     onTabActivated(side, qMin(index, t.tabs.size() - 1));
+    t.newTabButton->setEnabled(t.tabs.size() < kMaxTabsPerSide);
 }
 
 void MainWindow::onTabActivated(PanelSide side, int index) {
@@ -414,6 +440,10 @@ void MainWindow::buildAppMenu() {
     commandsMenu->addAction(tr("Nueva pestaña\tCtrl+T"), this, [this]() { execute(CommandId::NewTab, m_activeSide); });
     commandsMenu->addAction(tr("Cerrar pestaña\tCtrl+W"), this,
                              [this]() { execute(CommandId::CloseTab, m_activeSide); });
+    commandsMenu->addAction(tr("Pestaña siguiente\tCtrl+Tab"), this,
+                             [this]() { execute(CommandId::NextTab, m_activeSide); });
+    commandsMenu->addAction(tr("Pestaña anterior\tCtrl+Shift+Tab"), this,
+                             [this]() { execute(CommandId::PreviousTab, m_activeSide); });
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
@@ -449,6 +479,12 @@ void MainWindow::applyTheme() {
             p.driveBar->setTheme(theme);
             p.view->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
             p.delegate->setTheme(theme);
+            p.delegate->setCompact(m_settings.compactPanels());
+            // Row heights are cached from the delegate's sizeHint() the first time each
+            // row is laid out; a plain viewport repaint won't re-query them, so a
+            // compact-mode toggle needs this explicit nudge to actually change row height
+            // on screen instead of just the text getting smaller inside the old rows.
+            p.view->resizeRowsToContents();
             p.view->viewport()->update();
         }
     }
@@ -542,8 +578,8 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::ToggleSelection: {
         Panel& p = panel(requestingSide);
         const int row = p.view->currentIndex().row();
-        if (row < 0)
-            break;
+        if (row < 0 || p.model->entryAt(row).isParentDir)
+            break; // ".." can't be marked for a copy/move/delete -- there's nothing to act on
         p.model->toggleMarked(row);
         // Classic NC/Insert behavior: marking a file also advances the cursor, so
         // repeatedly tapping Insert/Space marks a run of files without moving separately.
@@ -678,6 +714,16 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::CloseTab:
         closeTab(requestingSide, panelTabs(requestingSide).activeIndex);
         break;
+    case CommandId::NextTab:
+    case CommandId::PreviousTab: {
+        PanelTabs& t = panelTabs(requestingSide);
+        if (t.tabs.size() <= 1)
+            break;
+        const int delta = command == CommandId::NextTab ? 1 : -1;
+        const int next = (t.activeIndex + delta + t.tabs.size()) % t.tabs.size();
+        t.tabBar->setCurrentIndex(next); // triggers onTabActivated() via currentChanged
+        break;
+    }
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
     }
@@ -686,12 +732,12 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
 QVector<QString> MainWindow::selectedPaths(Panel& p) const {
     QVector<QString> paths;
     for (int row = 0; row < p.model->rowCount(); ++row) {
-        if (p.model->isMarked(row))
+        if (p.model->isMarked(row) && !p.model->entryAt(row).isParentDir)
             paths.push_back(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name));
     }
     if (paths.isEmpty()) {
         const int row = p.view->currentIndex().row();
-        if (row >= 0)
+        if (row >= 0 && !p.model->entryAt(row).isParentDir)
             paths.push_back(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name));
     }
     return paths;
@@ -984,6 +1030,7 @@ void MainWindow::openOptions() {
         navigateTo(PanelSide::Left, panel(PanelSide::Left).model->currentPath());
         navigateTo(PanelSide::Right, panel(PanelSide::Right).model->currentPath());
     });
+    connect(&dialog, &OptionsDialog::compactPanelsChanged, this, [this](bool) { applyTheme(); });
     dialog.exec();
 }
 
@@ -1274,6 +1321,8 @@ void MainWindow::updateStatusBar() {
     qint64 totalFileBytes = 0;
     for (int row = 0; row < total; ++row) {
         const auto& entry = p.model->entryAt(row);
+        if (entry.isParentDir)
+            continue; // ".." isn't a real entry of this directory -- don't count it
         if (entry.isDir)
             ++dirCount;
         else {
@@ -1434,37 +1483,32 @@ void MainWindow::openCommandPromptHere(bool elevated, QString startPath) {
     // relying on the launcher's "start in this directory" parameter -- is used for BOTH
     // paths here, not just the elevated one. The elevated ("runas") launch is well known
     // to ignore lpDirectory (the original "always sends me to C:\Windows\System32" bug
-    // report); the non-elevated QProcess::startDetached() path was reported separately as
-    // not opening a window at all with just a bare `cmd.exe` + workingDirectory. Driving
-    // both through the same explicit `/k cd /d "<dir>"` command line removes the
-    // dependency on either launcher's directory handling and keeps the two paths
-    // consistent. A folder name can't contain '"' on Windows (one of the characters NTFS
+    // report). A folder name can't contain '"' on Windows (one of the characters NTFS
     // rejects outright), so there's no need to escape it here.
     const QString nativeDir = QDir::toNativeSeparators(workingDir);
     const QString params = QStringLiteral("/k cd /d \"%1\"").arg(nativeDir);
-    if (elevated) {
-        const std::wstring dirW = nativeDir.toStdWString();
-        const std::wstring paramsW = params.toStdWString();
-        const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"runas", L"cmd.exe",
-                                                paramsW.c_str(), dirW.c_str(), SW_SHOWNORMAL);
-        // > 32 means success; anything else is an error code, most commonly
-        // ERROR_CANCELLED if the user simply dismissed the UAC prompt -- not worth a
-        // scary error dialog for that specific, deliberate case.
-        const auto code = reinterpret_cast<INT_PTR>(result);
-        if (code <= 32 && code != ERROR_CANCELLED) {
-            QMessageBox::warning(this, tr("Símbolo del sistema"),
-                                  tr("No se pudo abrir el símbolo del sistema como administrador."));
-        }
-    } else {
-        // Unlike the elevated branch (ShellExecuteW, checked above), a failure here was
-        // previously silent -- the reported symptom ("no window opens, nothing happens")
-        // is exactly what a false return with no error dialog looks like. Now surfaced.
-        if (!QProcess::startDetached(QStringLiteral("cmd.exe"), { QStringLiteral("/k"),
-                                                                    QStringLiteral("cd"), QStringLiteral("/d"),
-                                                                    nativeDir })) {
-            QMessageBox::warning(this, tr("Símbolo del sistema"),
-                                  tr("No se pudo abrir el símbolo del sistema."));
-        }
+    // Both branches go through ShellExecuteW rather than QProcess::startDetached(), which
+    // was the actual cause of the "no window opens" bug report for the non-elevated case:
+    // RayoCommander.exe is a GUI-subsystem app with no console of its own, so its
+    // stdin/stdout/stderr handles are invalid, and QProcess::startDetached()'s child
+    // inherits them -- cmd.exe then dies within about a second of trying to use them,
+    // before ever painting a window. ShellExecuteW always gives the child a fresh, valid
+    // console regardless of the caller's own handles (that's also why the elevated
+    // "runas" branch never had this problem), so using it for both verbs ("open" here,
+    // "runas" below) fixes the non-elevated case and removes the asymmetry between them.
+    const std::wstring dirW = nativeDir.toStdWString();
+    const std::wstring paramsW = params.toStdWString();
+    const wchar_t* verb = elevated ? L"runas" : L"open";
+    const HINSTANCE result =
+        ShellExecuteW(reinterpret_cast<HWND>(winId()), verb, L"cmd.exe", paramsW.c_str(), dirW.c_str(), SW_SHOWNORMAL);
+    // > 32 means success; anything else is an error code, most commonly ERROR_CANCELLED if
+    // the user simply dismissed the UAC prompt on the elevated path -- not worth a scary
+    // error dialog for that specific, deliberate case.
+    const auto code = reinterpret_cast<INT_PTR>(result);
+    if (code <= 32 && code != ERROR_CANCELLED) {
+        QMessageBox::warning(this, tr("Símbolo del sistema"),
+                              elevated ? tr("No se pudo abrir el símbolo del sistema como administrador.")
+                                       : tr("No se pudo abrir el símbolo del sistema."));
     }
 #elif defined(Q_OS_MACOS)
     QString shellLine = QStringLiteral("cd %1").arg(shellQuoteSingle(workingDir));
@@ -1518,6 +1562,8 @@ void MainWindow::openCommandPalette() {
         { CommandId::ToggleTerminal, tr("Terminal integrado"), {} },
         { CommandId::NewTab, tr("Nueva pestaña"), {} },
         { CommandId::CloseTab, tr("Cerrar pestaña"), {} },
+        { CommandId::NextTab, tr("Pestaña siguiente"), {} },
+        { CommandId::PreviousTab, tr("Pestaña anterior"), {} },
         { CommandId::OpenOptions, tr("Configuración..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
@@ -1647,6 +1693,10 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
     const bool isZip = isFile
         && QFileInfo(p.model->entryAt(row).name).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) == 0;
     const bool isDirEntry = hasSelection && p.model->entryAt(row).isDir;
+    // The ".." row is a real, isDir=true entry (so "Espacio en disco aquí"/"Símbolo del
+    // sistema aquí" below correctly target the parent folder), but it isn't a real file
+    // to copy/move/delete/compress/rename -- canOperateOnSelection gates just those.
+    const bool canOperateOnSelection = hasSelection && !p.model->entryAt(row).isParentDir;
 
     QMenu menu(this);
     auto addCmd = [&](const QString& text, CommandId cmd, bool enabled = true) {
@@ -1658,11 +1708,11 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
     addCmd(tr("Ver"), CommandId::OpenViewer, isFile);
     addCmd(tr("Editar"), CommandId::OpenEditor, isFile);
     menu.addSeparator();
-    addCmd(tr("Copiar"), CommandId::CopySelected, hasSelection);
-    addCmd(tr("Mover"), CommandId::MoveSelected, hasSelection);
-    addCmd(tr("Borrar"), CommandId::DeleteSelected, hasSelection);
+    addCmd(tr("Copiar"), CommandId::CopySelected, canOperateOnSelection);
+    addCmd(tr("Mover"), CommandId::MoveSelected, canOperateOnSelection);
+    addCmd(tr("Borrar"), CommandId::DeleteSelected, canOperateOnSelection);
     menu.addSeparator();
-    addCmd(tr("Comprimir a ZIP..."), CommandId::CompressToZip, hasSelection);
+    addCmd(tr("Comprimir a ZIP..."), CommandId::CompressToZip, canOperateOnSelection);
     addCmd(tr("Extraer aquí"), CommandId::ExtractHere, isZip);
     menu.addSeparator();
     addCmd(tr("Crear directorio..."), CommandId::CreateDirectory);

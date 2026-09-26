@@ -28,6 +28,7 @@ class QMenu;
 class QStackedWidget;
 class QTabBar;
 class QTimer;
+class QToolButton;
 
 namespace rc::ui {
 
@@ -71,6 +72,7 @@ public:
     struct PanelTabs {
         QWidget* container; // tabBar + stack, what actually goes in the side-by-side layout
         QTabBar* tabBar;
+        QToolButton* newTabButton; // "+" next to the tab bar; disabled at kMaxTabsPerSide
         QStackedWidget* stack;
         QVector<Panel> tabs;
         int activeIndex = 0;

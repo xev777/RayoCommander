@@ -127,7 +127,10 @@ void PanelTableView::updateMarksForRubberBand(const QRect& rect, bool addToExist
     }
 
     for (int row = 0; row < model->rowCount(); ++row) {
-        const bool shouldBeMarked = spanned.contains(row) || (addToExisting && m_marksBeforeDrag.contains(row));
+        // ".." can't be marked for an operation (see selectedPaths()) -- a rubber-band
+        // drag that merely passes over it shouldn't mark it either.
+        const bool shouldBeMarked = !model->entryAt(row).isParentDir
+            && (spanned.contains(row) || (addToExisting && m_marksBeforeDrag.contains(row)));
         if (model->isMarked(row) != shouldBeMarked)
             model->setMarked(row, shouldBeMarked);
     }

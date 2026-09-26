@@ -132,3 +132,39 @@ TEST_CASE("FileSearchEngine walks every root in startDirectories, for the 'todo 
     names.sort();
     REQUIRE(names == QStringList{ QStringLiteral("first.log"), QStringLiteral("second.log") });
 }
+
+TEST_CASE("FileSearchEngine does not follow a symlinked directory into an infinite loop", "[FileSearchEngine]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    QDir root(dir.path());
+    REQUIRE(root.mkdir("real"));
+    writeFile(root.filePath("real/target.txt"), "hello");
+
+    // A symlink back to the search root itself: if the walk ever followed it, "loop" would
+    // recurse into "real" -> back to the root -> "loop" -> "real" -> ... forever. See the
+    // matching DirectoryListing test for why link creation is verified rather than assumed
+    // to have produced a real reparse point (Windows privilege requirements).
+    const QString linkPath = root.filePath("loop");
+    if (!QFile::link(dir.path(), linkPath))
+        return;
+    if (!QFileInfo(linkPath).isSymLink())
+        return;
+
+    SearchOptions options;
+    options.startDirectories = { dir.path() };
+    options.namePattern = QStringLiteral("*.txt");
+
+    FileSearchEngine engine(options);
+    QVector<SearchResult> results;
+    bool cancelled = false;
+    const int total = runSearch(engine, results, cancelled);
+
+    // The 10s safety timeout in runSearch() would otherwise be the only thing stopping an
+    // infinite-recursion regression -- REQUIRE_FALSE(cancelled) below fails fast instead
+    // of just quietly timing out if that ever comes back.
+    REQUIRE_FALSE(cancelled);
+    REQUIRE(total == 1);
+    REQUIRE(QFileInfo(results.first().path).fileName() == QStringLiteral("target.txt"));
+}

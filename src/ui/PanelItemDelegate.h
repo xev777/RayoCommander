@@ -22,11 +22,23 @@ public:
 
     void setTheme(const Theme& theme) { m_theme = theme; }
 
+    /// "Modo compacto" (Options -> Configuración): shrinks the row font a couple of
+    /// points and tightens row padding so more entries fit on screen at once, at the
+    /// cost of readability -- independent of which color theme is active.
+    void setCompact(bool compact) { m_compact = compact; }
+
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
+    /// m_theme.monospaceFont, shrunk when m_compact is set. A couple of points rather
+    /// than a fixed absolute size so it still scales sensibly relative to whatever each
+    /// theme's own base font size is (Classic's bitmap font vs. a proportional system
+    /// UI font read very differently at the same point size).
+    QFont effectiveFont() const;
+
     Theme m_theme;
+    bool m_compact = false;
     mutable QFileIconProvider m_iconProvider;
 };
 

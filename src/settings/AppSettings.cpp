@@ -46,6 +46,14 @@ void AppSettings::setShowHiddenFiles(bool show) {
     m_settings.setValue(QStringLiteral("ui/showHiddenFiles"), show);
 }
 
+bool AppSettings::compactPanels() const {
+    return m_settings.value(QStringLiteral("ui/compactPanels"), false).toBool();
+}
+
+void AppSettings::setCompactPanels(bool compact) {
+    m_settings.setValue(QStringLiteral("ui/compactPanels"), compact);
+}
+
 QString AppSettings::languageId() const {
     return m_settings.value(QStringLiteral("ui/language"), QStringLiteral("es")).toString();
 }

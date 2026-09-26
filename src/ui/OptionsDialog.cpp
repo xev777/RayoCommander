@@ -77,6 +77,12 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
            "empiezan con \".\" en Linux/macOS). Los archivos de sistema protegidos siguen "
            "distinguiéndose por color aunque estén visibles."));
 
+    m_compactPanelsCheck = new QCheckBox(tr("Modo compacto (letra pequeña)"), this);
+    m_compactPanelsCheck->setChecked(m_settings.compactPanels());
+    m_compactPanelsCheck->setToolTip(
+        tr("Reduce el tamaño de letra y el alto de fila en los paneles para que quepa más "
+           "información en pantalla."));
+
     auto* form = new QFormLayout;
     form->addRow(tr("Hilos de copia (F5):"), m_threadCountSpin);
     form->addRow(tr("Si el archivo ya existe:"), m_overwriteCombo);
@@ -84,6 +90,7 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
     form->addRow(tr("Idioma:"), languageRow);
     form->addRow(tr("Nivel de compresión ZIP:"), m_compressionLevelSpin);
     form->addRow(QString(), m_showHiddenCheck);
+    form->addRow(QString(), m_compactPanelsCheck);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
@@ -147,6 +154,11 @@ void OptionsDialog::save() {
     if (m_showHiddenCheck->isChecked() != m_settings.showHiddenFiles()) {
         m_settings.setShowHiddenFiles(m_showHiddenCheck->isChecked());
         emit showHiddenFilesChanged(m_showHiddenCheck->isChecked());
+    }
+
+    if (m_compactPanelsCheck->isChecked() != m_settings.compactPanels()) {
+        m_settings.setCompactPanels(m_compactPanelsCheck->isChecked());
+        emit compactPanelsChanged(m_compactPanelsCheck->isChecked());
     }
 }
 

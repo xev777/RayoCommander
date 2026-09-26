@@ -86,6 +86,16 @@ TEST_CASE("Hidden files are hidden by default, like Explorer, and the setting ro
     REQUIRE(settings.showHiddenFiles());
 }
 
+TEST_CASE("Compact panel mode defaults to off and round-trips", "[AppSettings]") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    AppSettings settings(tempIniPath(dir));
+
+    REQUIRE_FALSE(settings.compactPanels());
+    settings.setCompactPanels(true);
+    REQUIRE(settings.compactPanels());
+}
+
 TEST_CASE("Directory history is newest-first, deduplicated, and capped", "[AppSettings]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

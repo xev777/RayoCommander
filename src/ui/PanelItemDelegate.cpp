@@ -46,9 +46,10 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     painter->save();
     painter->fillRect(option.rect, background);
     painter->setPen(foreground);
-    painter->setFont(m_theme.monospaceFont);
+    painter->setFont(effectiveFont());
 
-    QRect textRect = option.rect.adjusted(4, 0, -4, 0);
+    const int padding = m_compact ? 2 : 4;
+    QRect textRect = option.rect.adjusted(padding, 0, -padding, 0);
 
     if (m_theme.showIcons && model && index.column() == PanelTableModel::NameColumn) {
         const auto& entry = model->entryAt(index.row());
@@ -67,9 +68,21 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 }
 
 QSize PanelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    QFontMetrics metrics(m_theme.monospaceFont);
-    const int contentHeight = m_theme.showIcons ? std::max(metrics.height(), 16) : metrics.height();
-    return QSize(option.rect.width(), contentHeight + 6);
+    QFontMetrics metrics(effectiveFont());
+    const int iconSize = m_compact ? 14 : 16;
+    const int contentHeight = m_theme.showIcons ? std::max(metrics.height(), iconSize) : metrics.height();
+    return QSize(option.rect.width(), contentHeight + (m_compact ? 3 : 6));
+}
+
+QFont PanelItemDelegate::effectiveFont() const {
+    if (!m_compact)
+        return m_theme.monospaceFont;
+    QFont font = m_theme.monospaceFont;
+    // clamp rather than blindly subtract: a theme whose base size is already small (or a
+    // custom-loaded bitmap font that only renders cleanly at specific sizes) shouldn't be
+    // shrunk into illegibility or a fallback-font mismatch.
+    font.setPointSize(std::max(7, font.pointSize() - 2));
+    return font;
 }
 
 } // namespace rc::ui

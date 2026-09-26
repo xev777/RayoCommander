@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "filesystem/FileSearchEngine.h"
+#include "filesystem/PathUtils.h"
 
 #include <QDateTime>
-#include <QDirIterator>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QThread>
+
+#include <functional>
 
 namespace rc::filesystem {
 
@@ -81,40 +84,46 @@ void FileSearchEngine::run() {
         batch.clear();
     };
 
-    // "Todo el equipo" walks one drive after another (not in parallel -- see the comment
-    // on SearchOptions::startDirectories) but shares the same batch/cap/progress-throttle
-    // state across all of them, so the result cap and result streaming behave exactly the
-    // same as a single-folder search.
-    for (const QString& root : m_options.startDirectories) {
+    // Manual recursive walk rather than QDirIterator::Subdirectories: the latter follows
+    // symlinked/junction directories with no cycle detection, so a folder symlinked to one
+    // of its own ancestors (or two folders symlinked to each other) would recurse forever
+    // -- exactly the failure mode DirectoryScanner/DiskUsageScanner/CopyJob/ZipOperations
+    // all already guard against via isSymlinkOrJunction(). A symlinked *file* is still
+    // matched normally; only descending into a symlinked *directory* is skipped.
+    std::function<void(const QString&)> walk = [&](const QString& dirPath) {
         if (m_cancelled->load() || total >= kMaxResults)
-            break;
+            return;
 
-        QDirIterator it(root, filters, QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
-                         m_options.includeSubdirectories ? QDirIterator::Subdirectories
-                                                          : QDirIterator::IteratorFlag());
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        if (dirPath != lastReportedDir && now - lastProgressMs >= 150) {
+            lastProgressMs = now;
+            lastReportedDir = dirPath;
+            QMetaObject::invokeMethod(
+                this, [this, dirPath]() { emit scanning(dirPath); }, Qt::QueuedConnection);
+        }
 
-        while (it.hasNext() && total < kMaxResults) {
-            if (m_cancelled->load())
-                break;
-            const QString path = it.next();
-            const QFileInfo info = it.fileInfo();
+        const QDir dir(dirPath);
+        const auto infos =
+            dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort);
+        QStringList subdirs;
+        for (const QFileInfo& info : infos) {
+            if (m_cancelled->load() || total >= kMaxResults)
+                return;
 
-            const QString dir = info.absolutePath();
-            if (dir != lastReportedDir) {
-                const qint64 now = QDateTime::currentMSecsSinceEpoch();
-                if (now - lastProgressMs >= 150) {
-                    lastProgressMs = now;
-                    lastReportedDir = dir;
-                    QMetaObject::invokeMethod(
-                        this, [this, dir]() { emit scanning(dir); }, Qt::QueuedConnection);
-                }
+            const QString childPath = info.absoluteFilePath();
+            if (info.isDir()) {
+                if (m_options.includeSubdirectories && !isSymlinkOrJunction(childPath))
+                    subdirs << childPath;
+                continue;
             }
 
-            if (contentSearch && !fileContainsText(path, needleLower))
+            if (!QDir::match(filters, info.fileName()))
+                continue;
+            if (contentSearch && !fileContainsText(childPath, needleLower))
                 continue;
 
             SearchResult result;
-            result.path = path;
+            result.path = childPath;
             result.sizeBytes = info.size();
             result.modified = info.lastModified();
             batch.push_back(result);
@@ -123,6 +132,22 @@ void FileSearchEngine::run() {
             if (batch.size() >= kBatchSize)
                 flushBatch();
         }
+
+        for (const QString& subdir : subdirs) {
+            if (m_cancelled->load() || total >= kMaxResults)
+                return;
+            walk(subdir);
+        }
+    };
+
+    // "Todo el equipo" walks one drive after another (not in parallel -- see the comment
+    // on SearchOptions::startDirectories) but shares the same batch/cap/progress-throttle
+    // state across all of them, so the result cap and result streaming behave exactly the
+    // same as a single-folder search.
+    for (const QString& root : m_options.startDirectories) {
+        if (m_cancelled->load() || total >= kMaxResults)
+            break;
+        walk(root);
     }
     flushBatch();
 

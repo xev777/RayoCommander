@@ -56,6 +56,11 @@ public:
     bool showHiddenFiles() const;
     void setShowHiddenFiles(bool show);
 
+    /// "Modo compacto": shrinks panel row font/height to fit more entries on screen.
+    /// Defaults to false (normal size).
+    bool compactPanels() const;
+    void setCompactPanels(bool compact);
+
     /// "es" (Spanish, the tr() source text -- no translator needed) or "en" (the
     /// bundled compiled catalog) by default; can also be the absolute path of a
     /// user-loaded .qm file from languagePacks(), used as-is by TranslationManager.
