@@ -75,6 +75,14 @@ enum class CommandId {
     /// wrapping around -- Total Commander's tab-switching shortcut.
     NextTab,
     PreviousTab,
+
+    /// Alt+Left / Alt+Right: browser-style back/forward through this tab's own visited-
+    /// directory history.
+    NavigateBack,
+    NavigateForward,
+
+    /// Comandos -> "Abrir ruta de red...": prompts for a UNC path and navigates there.
+    OpenNetworkPath,
 };
 
 } // namespace rc::core

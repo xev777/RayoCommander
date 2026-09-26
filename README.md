@@ -98,7 +98,9 @@ con el logo de la aplicación, igual que RayoCopy.
 - **F4 — Editar**: editor integrado con números de línea, resaltado de sintaxis
   (C/C++, Python, JSON, XML/HTML, Markdown, INI, Shell — según la extensión), buscar
   (Ctrl+F), buscar y reemplazar (Ctrl+H), ir a la línea (Ctrl+G), ajuste de línea
-  opcional, y barra de estado (línea/columna, codificación).
+  opcional, y barra de estado (línea/columna, codificación). Al cerrar con cambios sin
+  guardar, pregunta explícitamente **Guardar / No guardar / Cancelar** — igual que
+  Notepad, VS Code o Word — en vez de solo ofrecer descartarlos.
 - **F9 — Menú de aplicación** (oculto hasta pulsar F9, igual que el original): Archivos,
   Comandos, Opciones, Ayuda.
 - **Alt+F7 — Buscar archivos**: búsqueda recursiva por patrón de nombre desde el panel
@@ -152,6 +154,17 @@ con el logo de la aplicación, igual que RayoCopy.
   nivel, igual que en el Norton Commander original. No cuenta como archivo/carpeta propia
   del directorio (no aparece en "N archivo(s), M carpeta(s)") y no se puede marcar,
   copiar, mover ni borrar.
+- **Doble clic/Enter abre archivos** (no solo carpetas): un archivo reconocido como imagen
+  (jpg, png, bmp, gif, tif...) abre en el visor integrado (el mismo de F3); cualquier otro
+  tipo (.pdf, .docx, .xlsx, .exe, lo que sea) se abre con la aplicación que Windows/macOS/
+  Linux tenga asociada — el mismo comportamiento estándar del Explorador/Finder.
+- **Atrás / Adelante** (Alt+Izquierda / Alt+Derecha, o los botones de la barra de
+  herramientas): historial de navegación por pestaña, igual que un navegador — cada
+  pestaña recuerda su propio recorrido independientemente.
+- **Barra de herramientas** con iconos y tooltips para las funciones más usadas del menú
+  (atrás/adelante/subir/refrescar, crear carpeta, borrar, buscar, marcadores, espacio en
+  disco, terminal integrado, paleta de comandos, configuración) — no reemplaza los menús
+  ni los atajos, es un acceso rápido adicional.
 - **Más información por archivo**: además de nombre/tamaño/fecha, cada panel muestra la
   **extensión** en su propia columna (más fácil de ordenar/distinguir que mirar el
   nombre completo) y los **atributos** en formato compacto tipo Total Commander (`R`
@@ -220,9 +233,12 @@ con el logo de la aplicación, igual que RayoCopy.
   navega el panel activo hasta ahí; "Abrir ubicación" hace lo mismo con el archivo
   seleccionado en el árbol; "Eliminar..." lo manda a la papelera (con la misma protección
   de archivos de sistema que F8) y recalcula los totales al instante, sin tener que volver
-  a analizar todo. La implementación (algoritmo de *squarified treemap* de Bruls/Huizing/
-  van Wijk, coloreado y trazado) es propia, no una copia de ninguna otra herramienta de
-  análisis de disco.
+  a analizar todo. **Clic derecho en el árbol** ofrece las mismas acciones ("Ir a esta
+  carpeta"/"Abrir ubicación", Propiedades, Eliminar) sin tener que usar los botones de
+  abajo. El encabezado muestra el **espacio libre de la unidad** analizada, igual que la
+  barra de unidades de los paneles. La implementación (algoritmo de *squarified treemap*
+  de Bruls/Huizing/van Wijk, coloreado y trazado) es propia, no una copia de ninguna otra
+  herramienta de análisis de disco.
 - **Búsqueda eficiente** (Alt+F7, ampliada): localiza archivos por patrón de nombre (con
   comodines, y varios patrones separados por `;`, p. ej. `*.txt;*.log`), corriendo en
   segundo plano (nunca bloquea la ventana, aunque la búsqueda tarde), y **puede buscar
@@ -251,7 +267,12 @@ con el logo de la aplicación, igual que RayoCopy.
   ejecutarlo como comando; un texto que no sea una ruta reconocible (p. ej. `dir` o
   `git status`) se sigue mandando a la terminal, sin cambiar el comportamiento anterior.
   Una unidad de red ya conectada aparece igual que cualquier otra en la barra de unidades
-  y en "Todo el equipo" de la búsqueda.
+  y en "Todo el equipo" de la búsqueda. **Comandos → "Abrir ruta de red..."** hace lo
+  mismo desde un diálogo, para quien no sepa que se puede escribir la ruta directamente en
+  la línea de comandos. Conectar/desconectar una unidad de red con letra propia (el
+  equivalente a "Conectar a unidad de red" del Explorador) se deja al propio sistema
+  operativo en vez de reimplementarlo aquí — una vez conectada por Windows, aparece sola
+  en RayoCommander sin nada que configurar de este lado.
 - **Ventanas de diálogo de tamaño fijo**: los diálogos simples (Buscar, Propiedades,
   Marcadores, Menú de usuario, Renombrado múltiple, NCD, Opciones, Ayuda...) tienen tamaño
   fijo y ningún campo/combo cambia de tamaño por contenido dinámico — cualquier texto

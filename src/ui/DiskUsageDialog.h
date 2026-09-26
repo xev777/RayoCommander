@@ -71,6 +71,7 @@ private:
     std::shared_ptr<filesystem::DiskUsageNode> m_root;
 
     QLabel* m_pathLabel = nullptr;
+    QLabel* m_freeSpaceLabel = nullptr;
     QLabel* m_statusLabel = nullptr;
     QProgressBar* m_progressBar = nullptr;
     QPushButton* m_chooseButton = nullptr;

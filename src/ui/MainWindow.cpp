@@ -28,7 +28,9 @@
 
 #include <QApplication>
 #include <QCryptographicHash>
+#include <QDesktopServices>
 #include <QDir>
+#include <QImageReader>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileSystemWatcher>
@@ -53,8 +55,11 @@
 #include <QStorageInfo>
 #include <QStyleHints>
 #include <QTabBar>
+#include <QStyle>
 #include <QTimer>
+#include <QToolBar>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <string>
@@ -81,6 +86,18 @@ namespace {
 /// bookmark) -- 5 per side is generous for real workflows without letting the "+" button
 /// turn into an accidental resource leak.
 constexpr int kMaxTabsPerSide = 5;
+
+// Matches ViewerDialog's own (private) looksLikeImage() check -- asking the actually-
+// loaded QImageReader plugins rather than a hardcoded extension list keeps this accurate
+// to whatever formats this particular build/platform can really decode.
+bool isKnownImageExtension(const QString& suffix) {
+    const QByteArray lower = suffix.toLower().toLatin1();
+    for (const QByteArray& format : QImageReader::supportedImageFormats()) {
+        if (format.toLower() == lower)
+            return true;
+    }
+    return false;
+}
 
 Theme themeById(const QString& id) {
     if (id == QLatin1String("dark"))
@@ -175,6 +192,7 @@ void MainWindow::buildUi() {
     setWindowTitle(tr("RayoCommander"));
     resize(1000, 620);
     buildAppMenu();
+    buildToolBar();
 
     for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
         PanelTabs& t = panelTabs(side);
@@ -419,6 +437,8 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::Search, m_activeSide); });
     commandsMenu->addAction(tr("Saltar a directorio (NCD)..."), this,
                              [this]() { execute(CommandId::JumpToDirectory, m_activeSide); });
+    commandsMenu->addAction(tr("Abrir ruta de red..."), this,
+                             [this]() { execute(CommandId::OpenNetworkPath, m_activeSide); });
     commandsMenu->addAction(tr("Marcadores...\tCtrl+D"), this,
                              [this]() { execute(CommandId::Bookmarks, m_activeSide); });
     commandsMenu->addAction(tr("Comparar directorios"), this,
@@ -444,6 +464,11 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::NextTab, m_activeSide); });
     commandsMenu->addAction(tr("Pestaña anterior\tCtrl+Shift+Tab"), this,
                              [this]() { execute(CommandId::PreviousTab, m_activeSide); });
+    commandsMenu->addSeparator();
+    commandsMenu->addAction(tr("Atrás\tAlt+Izquierda"), this,
+                             [this]() { execute(CommandId::NavigateBack, m_activeSide); });
+    commandsMenu->addAction(tr("Adelante\tAlt+Derecha"), this,
+                             [this]() { execute(CommandId::NavigateForward, m_activeSide); });
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
@@ -451,6 +476,49 @@ void MainWindow::buildAppMenu() {
     auto* helpMenu = menu->addMenu(tr("Ayuda"));
     helpMenu->addAction(tr("Ayuda\tF1"), this, [this]() { execute(CommandId::OpenHelp, m_activeSide); });
     helpMenu->addAction(tr("Acerca de..."), this, [this]() { openHelp(1); });
+}
+
+void MainWindow::buildToolBar() {
+    // Standard-pixmap icons (via the current widget style) rather than bundled image
+    // assets: always available with no extra files to ship, and automatically matches
+    // whatever icon language the user's OS/style already uses -- exactly the same
+    // reasoning DriveBar's capacity colors and the Dark/Light themes' QFileIconProvider
+    // icons already follow elsewhere in this app.
+    m_toolBar = addToolBar(tr("Barra de herramientas"));
+    m_toolBar->setObjectName(QStringLiteral("mainToolBar")); // QMainWindow state save/restore wants this set
+    m_toolBar->setMovable(false);
+    m_toolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    QToolBar* toolBar = m_toolBar;
+
+    auto* style = this->style();
+    auto addTool = [&](QStyle::StandardPixmap icon, const QString& tooltip, CommandId cmd) {
+        QAction* action = toolBar->addAction(style->standardIcon(icon), tooltip, this,
+                                              [this, cmd]() { execute(cmd, m_activeSide); });
+        action->setToolTip(tooltip);
+        return action;
+    };
+
+    addTool(QStyle::SP_ArrowBack, tr("Atrás (Alt+Izquierda)"), CommandId::NavigateBack);
+    addTool(QStyle::SP_ArrowForward, tr("Adelante (Alt+Derecha)"), CommandId::NavigateForward);
+    addTool(QStyle::SP_FileDialogToParent, tr("Subir un nivel (Retroceso)"), CommandId::ParentDirectory);
+    addTool(QStyle::SP_BrowserReload, tr("Refrescar panel (Ctrl+R)"), CommandId::RefreshPanel);
+    toolBar->addSeparator();
+    addTool(QStyle::SP_FileDialogNewFolder, tr("Crear directorio... (F7)"), CommandId::CreateDirectory);
+    addTool(QStyle::SP_TrashIcon, tr("Borrar (F8)"), CommandId::DeleteSelected);
+    toolBar->addSeparator();
+    addTool(QStyle::SP_FileDialogContentsView, tr("Buscar archivos... (Alt+F7)"), CommandId::Search);
+    addTool(QStyle::SP_DirLinkIcon, tr("Marcadores... (Ctrl+D)"), CommandId::Bookmarks);
+    addTool(QStyle::SP_DriveHDIcon, tr("Espacio en disco..."), CommandId::DiskUsageAnalyzer);
+    addTool(QStyle::SP_ComputerIcon, tr("Terminal integrado (Ctrl+`)"), CommandId::ToggleTerminal);
+    toolBar->addSeparator();
+    // The command palette has no CommandId of its own (openCommandPalette() is called
+    // directly, not routed through execute()), so it's wired by hand instead of through
+    // addTool()'s CommandId-based lambda.
+    QAction* paletteAction = toolBar->addAction(style->standardIcon(QStyle::SP_TitleBarMenuButton),
+                                                 tr("Paleta de comandos (Ctrl+Shift+P)"), this,
+                                                 &MainWindow::openCommandPalette);
+    paletteAction->setToolTip(tr("Paleta de comandos (Ctrl+Shift+P)"));
+    addTool(QStyle::SP_FileDialogDetailedView, tr("Configuración..."), CommandId::OpenOptions);
 }
 
 void MainWindow::applyTheme() {
@@ -497,6 +565,9 @@ void MainWindow::applyTheme() {
                                              "QMenuBar::item:selected { background-color: %3; }")
                                   .arg(theme.menuBackground.name(), theme.menuForeground.name(),
                                        theme.selectionBackground.name()));
+    m_toolBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 2px; }"
+                                             "QToolButton:hover { background-color: %2; }")
+                                  .arg(theme.menuBackground.name(), theme.selectionBackground.name()));
 }
 
 void MainWindow::retranslateUi() {
@@ -509,8 +580,16 @@ void MainWindow::retranslateUi() {
     }
 }
 
-void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<void(bool ok)> onDone) {
+void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<void(bool ok)> onDone,
+                             bool recordHistory) {
     Panel& p = panel(side);
+    // Only a real move to a different directory grows history -- a same-path refresh
+    // (RefreshPanel, the fs-watcher debounce) or an empty currentPath() (a brand new tab
+    // that hasn't loaded anything yet) shouldn't leave a no-op/garbage entry behind.
+    if (recordHistory && !p.model->currentPath().isEmpty() && path != p.model->currentPath()) {
+        p.backHistory.push_back(p.model->currentPath());
+        p.forwardHistory.clear();
+    }
     // Resolved to stable pointers up front and handed to reloadPanel() rather than letting
     // it re-derive panel(side) itself: PanelTabs::tabs is a QVector<Panel>, whose
     // references/pointers are NOT stable across addTab()/closeTab() (possible reallocation
@@ -518,6 +597,24 @@ void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<v
     // p.frame), so pinning those means an in-flight scan always lands on the right tab
     // regardless of what tab changes happen on this side meanwhile.
     reloadPanel(side, p.model, p.pathLabel, path, onDone);
+}
+
+void MainWindow::goBack(PanelSide side) {
+    Panel& p = panel(side);
+    if (p.backHistory.isEmpty())
+        return;
+    const QString target = p.backHistory.takeLast();
+    p.forwardHistory.push_back(p.model->currentPath());
+    navigateTo(side, target, nullptr, /*recordHistory=*/false);
+}
+
+void MainWindow::goForward(PanelSide side) {
+    Panel& p = panel(side);
+    if (p.forwardHistory.isEmpty())
+        return;
+    const QString target = p.forwardHistory.takeLast();
+    p.backHistory.push_back(p.model->currentPath());
+    navigateTo(side, target, nullptr, /*recordHistory=*/false);
 }
 
 void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pathLabel, const QString& path,
@@ -590,8 +687,28 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::EnterDirectory: {
         Panel& p = panel(requestingSide);
         const int row = p.view->currentIndex().row();
-        if (row >= 0 && p.model->entryAt(row).isDir)
-            navigateTo(requestingSide, QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name));
+        if (row < 0)
+            break;
+        const QString path = QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name);
+        if (p.model->entryAt(row).isDir) {
+            navigateTo(requestingSide, path);
+        } else if (isKnownImageExtension(QFileInfo(path).suffix())) {
+            // A recognized image format opens in the built-in viewer (same one F3 uses)
+            // instead of shelling out to whatever the OS has associated with it -- keeps
+            // "double-click a photo to look at it" inside the app, like the text/hex
+            // viewer already does for everything else F3 handles.
+            ViewerDialog(path, this).exec();
+        } else {
+            // Anything else: open it with whatever the OS has associated with its type --
+            // the exact "double-click a .pdf/.docx/.exe and it just opens" behavior every
+            // native file manager (Explorer, Finder, Nautilus) provides, via Qt's
+            // cross-platform equivalent of ShellExecute's default verb.
+            if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
+                QMessageBox::warning(this, tr("Abrir"),
+                                      tr("No se pudo abrir \"%1\": no hay una aplicación asociada, o falló al iniciarse.")
+                                          .arg(QFileInfo(path).fileName()));
+            }
+        }
         break;
     }
     case CommandId::ParentDirectory: {
@@ -724,6 +841,15 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         t.tabBar->setCurrentIndex(next); // triggers onTabActivated() via currentChanged
         break;
     }
+    case CommandId::NavigateBack:
+        goBack(requestingSide);
+        break;
+    case CommandId::NavigateForward:
+        goForward(requestingSide);
+        break;
+    case CommandId::OpenNetworkPath:
+        openNetworkPath();
+        break;
     default:
         break; // MoveSelection* are handled natively by PanelTableView/QTableView.
     }
@@ -895,6 +1021,23 @@ void MainWindow::openJumpToDirectory() {
     NcdDialog dialog(m_settings.directoryHistory(m_activeSide), this);
     if (dialog.exec() == QDialog::Accepted)
         navigateTo(m_activeSide, dialog.chosenPath());
+}
+
+void MainWindow::openNetworkPath() {
+    bool ok = false;
+    const QString path = QInputDialog::getText(
+        this, tr("Abrir ruta de red"), tr("Ruta UNC (\\\\servidor\\recurso):"), QLineEdit::Normal, QString(), &ok);
+    if (!ok || path.trimmed().isEmpty())
+        return;
+    // Reuses the exact same UNC handling the command line already offers (accepting it
+    // typed directly, or as "cd \\servidor\recurso") -- this menu entry only exists to
+    // make that capability discoverable without having to already know it's there.
+    if (!tryNavigateFromInput(m_activeSide, path)) {
+        QMessageBox::warning(this, tr("Abrir ruta de red"),
+                              tr("No se pudo acceder a \"%1\". Verifica que el servidor y el recurso "
+                                 "compartido existan y que tengas permiso para acceder.")
+                                  .arg(path));
+    }
 }
 
 void MainWindow::compareDirectories() {
@@ -1449,10 +1592,20 @@ void MainWindow::runShellCommand(const QString& command) {
     const QString workingDir = panel(m_activeSide).model->currentPath();
 
 #if defined(Q_OS_WIN)
+    // ShellExecuteW rather than QProcess::startDetached() -- see openCommandPromptHere()
+    // for why: RayoCommander.exe has no console of its own (it's a GUI-subsystem app), so
+    // a child cmd.exe spawned via QProcess inherits its invalid standard handles and dies
+    // within about a second of trying to use them, before ever showing a window. This was
+    // the exact cause of the bottom command line silently doing nothing.
     // /k keeps the console open afterwards so the command's output is actually visible,
     // matching the "run a command, see the result" expectation from the original
     // command-line strip -- just delegated to a real terminal instead of an in-app one.
-    QProcess::startDetached(QStringLiteral("cmd.exe"), { QStringLiteral("/k"), command }, workingDir);
+    const std::wstring dirW = QDir::toNativeSeparators(workingDir).toStdWString();
+    const std::wstring paramsW = QStringLiteral("/k %1").arg(command).toStdWString();
+    const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"open", L"cmd.exe", paramsW.c_str(),
+                                            dirW.c_str(), SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(result) <= 32)
+        QMessageBox::warning(this, tr("Ejecutar comando"), tr("No se pudo ejecutar el comando."));
 #elif defined(Q_OS_MACOS)
     const QString shellLine =
         QStringLiteral("cd %1 && %2").arg(shellQuoteSingle(workingDir), command);
@@ -1554,6 +1707,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::Undo, tr("Deshacer"), {} },
         { CommandId::Search, tr("Buscar archivos..."), {} },
         { CommandId::JumpToDirectory, tr("Saltar a directorio (NCD)..."), {} },
+        { CommandId::OpenNetworkPath, tr("Abrir ruta de red..."), {} },
         { CommandId::Bookmarks, tr("Marcadores..."), {} },
         { CommandId::CompareDirectories, tr("Comparar directorios"), {} },
         { CommandId::UserMenu, tr("Menú de usuario..."), {} },
@@ -1564,6 +1718,8 @@ void MainWindow::openCommandPalette() {
         { CommandId::CloseTab, tr("Cerrar pestaña"), {} },
         { CommandId::NextTab, tr("Pestaña siguiente"), {} },
         { CommandId::PreviousTab, tr("Pestaña anterior"), {} },
+        { CommandId::NavigateBack, tr("Atrás"), {} },
+        { CommandId::NavigateForward, tr("Adelante"), {} },
         { CommandId::OpenOptions, tr("Configuración..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },

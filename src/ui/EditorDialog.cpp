@@ -125,16 +125,27 @@ void EditorDialog::save() {
     updateStatusBar();
 }
 
-bool EditorDialog::confirmDiscardIfDirty() {
+bool EditorDialog::confirmCloseWithUnsavedChanges() {
     if (!m_editor->document()->isModified())
         return true;
-    const auto answer = QMessageBox::question(this, tr("Editar"), tr("Hay cambios sin guardar. ¿Descartarlos?"),
-                                                QMessageBox::Discard | QMessageBox::Cancel);
-    return answer == QMessageBox::Discard;
+    // Three-way like every real editor (Notepad, VS Code, Word) offers on close with
+    // unsaved changes -- "Descartar cambios" (as it was before) only gives a way to throw
+    // work away or cancel, with no direct "save and close" path.
+    const auto answer =
+        QMessageBox::question(this, tr("Editar"), tr("Hay cambios sin guardar en \"%1\". ¿Guardarlos?")
+                                                        .arg(QFileInfo(m_path).fileName()),
+                               QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (answer == QMessageBox::Cancel)
+        return false;
+    if (answer == QMessageBox::Save)
+        save();
+    // If Save just failed (save() already warned about that), isModified() is still true --
+    // don't silently close over a save that didn't actually happen.
+    return !m_editor->document()->isModified();
 }
 
 void EditorDialog::closeEvent(QCloseEvent* event) {
-    if (confirmDiscardIfDirty())
+    if (confirmCloseWithUnsavedChanges())
         event->accept();
     else
         event->ignore();

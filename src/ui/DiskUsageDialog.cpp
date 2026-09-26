@@ -23,6 +23,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSplitter>
+#include <QStorageInfo>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -52,6 +53,8 @@ DiskUsageDialog::DiskUsageDialog(QString startDirectory, QWidget* parent)
 
     m_pathLabel = new QLabel(this);
     m_pathLabel->setStyleSheet(QStringLiteral("font-weight: bold;"));
+    m_freeSpaceLabel = new QLabel(this);
+    m_freeSpaceLabel->setToolTip(tr("Espacio libre en la unidad de la carpeta analizada"));
     m_chooseButton = new QPushButton(tr("Elegir carpeta..."), this);
     m_rescanButton = new QPushButton(tr("Volver a analizar"), this);
     m_cancelScanButton = new QPushButton(tr("Cancelar análisis"), this);
@@ -62,6 +65,7 @@ DiskUsageDialog::DiskUsageDialog(QString startDirectory, QWidget* parent)
 
     auto* topRow = new QHBoxLayout;
     topRow->addWidget(m_pathLabel, 1);
+    topRow->addWidget(m_freeSpaceLabel);
     topRow->addWidget(m_chooseButton);
     topRow->addWidget(m_rescanButton);
     topRow->addWidget(m_cancelScanButton);
@@ -89,6 +93,29 @@ DiskUsageDialog::DiskUsageDialog(QString startDirectory, QWidget* parent)
         } else {
             navigateToFile(node->absolutePath);
         }
+    });
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        // Right-clicking a row selects it first, same as the panels do -- so the menu's
+        // actions act on the row actually clicked, not wherever the cursor happened to be.
+        if (QTreeWidgetItem* item = m_tree->itemAt(pos))
+            m_tree->setCurrentItem(item);
+        const auto node = selectedTreeNode();
+        if (!node)
+            return;
+        QMenu menu(this);
+        if (node->isDir)
+            menu.addAction(tr("Ir a esta carpeta"), this, [this, node]() { navigateToDirectory(node->absolutePath); });
+        else
+            menu.addAction(tr("Abrir ubicación"), this, [this, node]() { navigateToFile(node->absolutePath); });
+        menu.addSeparator();
+        menu.addAction(tr("Propiedades..."), this, [this, node]() {
+            PropertiesDialog dialog(node->absolutePath, this);
+            dialog.exec();
+        });
+        if (node != m_root)
+            menu.addAction(tr("Eliminar..."), this, [this, node]() { deleteNode(node); });
+        menu.exec(m_tree->viewport()->mapToGlobal(pos));
     });
 
     m_legend = new QListWidget(this);
@@ -162,6 +189,12 @@ void DiskUsageDialog::startScan(const QString& path) {
     m_treemap->setRoot(nullptr);
 
     m_pathLabel->setText(path);
+    const QStorageInfo storage(path);
+    m_freeSpaceLabel->setText(storage.isValid() && storage.isReady()
+                                   ? tr("Libre: %1 de %2")
+                                         .arg(QLocale().formattedDataSize(storage.bytesAvailable()),
+                                              QLocale().formattedDataSize(storage.bytesTotal()))
+                                   : QString());
     m_statusLabel->setText(tr("Analizando..."));
     m_progressBar->setRange(0, 0); // indeterminate: total size isn't known ahead of time
     m_progressBar->setVisible(true);

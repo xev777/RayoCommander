@@ -26,7 +26,10 @@ public:
 private:
     void save();
     void closeEvent(QCloseEvent* event) override;
-    bool confirmDiscardIfDirty();
+    /// True if it's OK to proceed with closing: either there was nothing unsaved, the user
+    /// chose "Guardar" (and it actually succeeded), or they chose "No guardar". False only
+    /// for "Cancelar", or a failed save the user didn't dismiss as "close anyway".
+    bool confirmCloseWithUnsavedChanges();
     void updateStatusBar();
 
     void showFindBar(bool withReplace);

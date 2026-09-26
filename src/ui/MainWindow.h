@@ -28,6 +28,7 @@ class QMenu;
 class QStackedWidget;
 class QTabBar;
 class QTimer;
+class QToolBar;
 class QToolButton;
 
 namespace rc::ui {
@@ -61,6 +62,12 @@ public:
         // landing during a large external copy into this folder) into a single refresh
         // instead of re-scanning the directory on every single notification.
         QTimer* watchDebounce;
+        // Browser-style navigation history for this specific tab: navigateTo() pushes the
+        // path being left onto backHistory (and clears forwardHistory) unless it's a
+        // back/forward navigation itself or a same-path refresh -- see navigateTo()'s
+        // `recordHistory` parameter.
+        QStringList backHistory;
+        QStringList forwardHistory;
     };
 
     /// "Pestañas por panel": each side of the dual-pane now holds one or more independent
@@ -81,6 +88,7 @@ public:
 private:
     void buildUi();
     void buildAppMenu();
+    void buildToolBar();
     void applyTheme();
     void retranslateUi();
     /// Navigates `side` to `path` without blocking the UI thread even for very large
@@ -88,7 +96,17 @@ private:
     /// the panel has actually been updated -- needed by callers that immediately look up a
     /// row in the just-navigated panel (e.g. to select a search/disk-usage result), since
     /// that row doesn't exist yet the instant navigateTo() returns.
-    void navigateTo(core::PanelSide side, const QString& path, std::function<void(bool ok)> onDone = nullptr);
+    /// `recordHistory`: pushes the path being left onto this tab's back-history stack (and
+    /// clears its forward-history) unless false -- used by goBack()/goForward() themselves
+    /// so navigating *through* history doesn't also grow it, and by anything that's a
+    /// same-directory refresh rather than a real navigation.
+    void navigateTo(core::PanelSide side, const QString& path, std::function<void(bool ok)> onDone = nullptr,
+                     bool recordHistory = true);
+    /// Alt+Left / Alt+Right: browser-style back/forward through this tab's own visited-
+    /// directory history (see Panel::backHistory/forwardHistory). No-op if there's nowhere
+    /// to go.
+    void goBack(core::PanelSide side);
+    void goForward(core::PanelSide side);
     /// The actual guts of navigateTo(), taking the target tab's model/label directly
     /// instead of resolving `panel(side)` itself -- lets callers reload a SPECIFIC tab
     /// (e.g. a background tab whose watched directory changed) rather than always "whatever
@@ -148,6 +166,11 @@ private:
     void compressSelected();
     void extractSelectedZip();
     void openDiskUsageAnalyzer(QString startPath = QString());
+    /// Comandos -> "Abrir ruta de red...": prompts for a UNC path (\\servidor\recurso) and
+    /// navigates the active panel there. tryNavigateFromInput() already handles typing a
+    /// UNC path directly into the command line -- this is the same capability surfaced as
+    /// a discoverable menu entry, for anyone who wouldn't think to type it there.
+    void openNetworkPath();
     void openCommandPromptHere(bool elevated, QString startPath = QString());
     void openCommandPalette();
     void handleCommandLineInput(const QString& input);
@@ -173,6 +196,7 @@ private:
     FunctionKeyBar* m_functionKeyBar = nullptr;
     CommandLineWidget* m_commandLine = nullptr;
     TerminalPanel* m_terminalPanel = nullptr;
+    QToolBar* m_toolBar = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
     QPointer<operations::CopyJob> m_activeJob;
     TransferQueueDialog* m_transferQueue = nullptr; // lazily created on the first F5/F6
