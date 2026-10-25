@@ -34,6 +34,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <filesystem>
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -1401,6 +1402,43 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
         options.overwrite = static_cast<operations::OverwritePolicy>(configuredPolicy);
     }
     options.moveAfterCopy = move;
+
+    // Fast path for Mover: within one volume a move is just a rename -- instant whatever the size
+    // (a 50 GB folder included) -- so there is nothing to copy, queue or delete. Only items whose
+    // destination doesn't exist yet qualify (conflicts were already resolved above); anything
+    // that can't be renamed (another volume, rename refused) falls through to the copy+delete job.
+    if (move) {
+        const QString destRoot = QStorageInfo(destinationDir).rootPath();
+        QVector<QString> remaining;
+        QVector<QPair<QString, QString>> renamed;
+        for (const QString& p : paths) {
+            const QString dst = QDir(destinationDir).filePath(QFileInfo(p).fileName());
+            if (!QFileInfo::exists(dst) && QStorageInfo(p).rootPath() == destRoot) {
+                QDir().mkpath(destinationDir);
+                std::error_code ec;
+                std::filesystem::rename(std::filesystem::path(p.toStdWString()), std::filesystem::path(dst.toStdWString()), ec);
+                if (!ec) {
+                    renamed.push_back({ p, dst });
+                    continue;
+                }
+            }
+            remaining.push_back(p);
+        }
+        if (!renamed.isEmpty()) {
+            operations::UndoAction undo;
+            undo.kind = operations::UndoActionKind::Move;
+            undo.pairs = renamed;
+            undo.description = tr("Mover %1 elemento(s)").arg(renamed.size());
+            m_undoManager.push(std::move(undo));
+            updateUndoAction();
+            statusBar()->showMessage(tr("%1 elemento(s) movido(s) al instante (mismo disco).").arg(renamed.size()), 5000);
+            for (PanelSide side : { PanelSide::Left, PanelSide::Right })
+                navigateTo(side, panel(side).model->currentPath());
+        }
+        if (remaining.isEmpty())
+            return;
+        paths = remaining;
+    }
 
     auto* job = new operations::CopyJob(paths, destinationDir, options);
     m_activeJob = job;
