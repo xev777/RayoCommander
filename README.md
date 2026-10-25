@@ -427,13 +427,17 @@ fecha) y **Completa** (además extensión y atributos). Aplica a todas las pesta
 lado. No es el flujo multi-columna de nombres de la vista "Breve" de Total Commander: es
 una sola columna más limpia.
 
-## Navegar dentro de un ZIP
+## Navegar dentro de un archivo comprimido
+
+(ZIP, y también 7z, tar, tar.gz/tgz, tar.bz2, tar.xz y rar — lectura.)
 
 Enter / doble clic sobre un `.zip` lo abre como una carpeta más: se extrae a una carpeta
 temporal propia (con la protección Zip-Slip de siempre), el encabezado del panel muestra
 `[ZIP] archivo.zip > ruta`, y `..` en su raíz vuelve a la carpeta que contiene el archivo.
 F5/F6 desde ahí sacan archivos del ZIP. Es una **copia de solo lectura**: los cambios hechos
-dentro no se guardan en el `.zip`. Las copias temporales se borran al cerrar la aplicación.
+dentro no se guardan en el archivo. Los formatos que no son ZIP se extraen con el `tar` (bsdtar)
+que trae Windows 10/11 — sin dependencias nuevas; rechaza rutas absolutas y `..`, y tras extraer
+se eliminan los enlaces simbólicos/junctions que el archivo traiga. Las copias temporales se borran al cerrar la aplicación.
 
 ## Instalador de Windows
 
@@ -443,7 +447,7 @@ autocontenido — no requiere Qt ni el runtime de Visual C++ instalados aparte. 
 
 ## Pendiente (fases posteriores)
 
-Formatos de archivo comprimido además de ZIP (7z, tar.gz); instaladores
+Instaladores
 nativos para Linux/macOS; verificación real en Linux/macOS (el CI de GitHub Actions ya
 compila y corre las pruebas en los 3 sistemas en cada push, pero conviene probarlo a mano
 también).

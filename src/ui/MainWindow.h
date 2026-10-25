@@ -97,12 +97,13 @@ private:
     /// from the active panel's cursor row.
     void updateQuickView();
     void syncDirectories();
-    /// Enter on a .zip: extracts it into a private temp folder (extractZip() already
+    /// Enter on a .zip (or .7z/.tar.gz/.tgz/.tar/.tar.bz2/.tar.xz/.rar via the OS bsdtar):
+    /// extracts it into a private temp folder (extractZip() already
     /// refuses Zip-Slip entries) and navigates the panel there, so it browses like any
     /// folder; ".." at its top returns to the folder that holds the archive. It is a
     /// read-only *copy* -- edits inside are not written back to the .zip -- and the temp
     /// folders are removed when the app exits.
-    void openZipAsFolder(core::PanelSide side, const QString& zipPath);
+    void openArchiveAsFolder(core::PanelSide side, const QString& zipPath);
     /// Path text shown in the panel header: a path inside an opened zip is displayed as
     /// "archive.zip > inner/path" rather than the temp location.
     QString displayPathFor(const QString& path) const;

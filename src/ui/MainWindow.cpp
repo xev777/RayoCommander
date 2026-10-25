@@ -15,6 +15,7 @@
 #include "ui/OptionsDialog.h"
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
+#include "filesystem/PathUtils.h"
 #include "ui/QuickViewWidget.h"
 #include "ui/SyncDirsDialog.h"
 #include "ui/PanelTableView.h"
@@ -30,6 +31,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
@@ -90,6 +92,49 @@ namespace {
 /// bookmark) -- 5 per side is generous for real workflows without letting the "+" button
 /// turn into an accidental resource leak.
 constexpr int kMaxTabsPerSide = 5;
+
+/// Archive kinds the panel can open "as a folder". Zip uses our own extractor; the rest
+/// are handed to the OS's bsdtar (libarchive: 7z, tar+gzip/bzip2/xz, rar -- read-only).
+enum class ArchiveKind { None, Zip, Tar };
+
+ArchiveKind archiveKindOf(const QString& fileName) {
+    const QString n = fileName.toLower();
+    if (n.endsWith(QStringLiteral(".zip")))
+        return ArchiveKind::Zip;
+    for (const char* ext : { ".7z", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".rar" }) {
+        if (n.endsWith(QLatin1String(ext)))
+            return ArchiveKind::Tar;
+    }
+    return ArchiveKind::None;
+}
+
+/// Windows: always the real System32/tar.exe (bsdtar) -- a GNU tar earlier on PATH (Git
+/// Bash, MSYS) can't read 7z/rar. Elsewhere: whatever "tar" the system provides.
+QString systemTarPath() {
+#ifdef Q_OS_WIN
+    const QString sys = QDir(qEnvironmentVariable("SystemRoot", QStringLiteral("C:/Windows"))).filePath(QStringLiteral("System32/tar.exe"));
+    return QFileInfo::exists(sys) ? sys : QString();
+#else
+    return QStandardPaths::findExecutable(QStringLiteral("tar"));
+#endif
+}
+
+/// An archive can contain symlinks/junctions pointing anywhere (e.g. at C:/Users).
+/// Browsing/deleting through one of those from the temp copy would act on the real
+/// target, so strip every link after extraction -- the same "never follow links" rule the
+/// rest of the app applies.
+void removeLinks(const QString& dir) {
+    const auto infos = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    for (const QFileInfo& info : infos) {
+        const QString path = info.absoluteFilePath();
+        if (filesystem::isSymlinkOrJunction(path)) {
+            if (!QFile::remove(path))
+                QDir().rmdir(path);
+        } else if (info.isDir()) {
+            removeLinks(path);
+        }
+    }
+}
 
 // Matches ViewerDialog's own (private) looksLikeImage() check -- asking the actually-
 // loaded QImageReader plugins rather than a hardcoded extension list keeps this accurate
@@ -631,13 +676,13 @@ QString MainWindow::displayPathFor(const QString& path) const {
             const QString inner = path.mid(root.size());
             return QStringLiteral("[ZIP] %1%2  (%3)")
                 .arg(QDir::toNativeSeparators(it.value()), QDir::toNativeSeparators(inner),
-                     tr("solo lectura: los cambios no se guardan en el .zip"));
+                     tr("solo lectura: los cambios no se guardan en el archivo"));
         }
     }
     return path;
 }
 
-void MainWindow::openZipAsFolder(PanelSide side, const QString& zipPath) {
+void MainWindow::openArchiveAsFolder(PanelSide side, const QString& zipPath) {
     if (m_zipTempBase.isEmpty())
         m_zipTempBase = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
                             .filePath(QStringLiteral("RayoCommander_zip_%1").arg(QCoreApplication::applicationPid()));
@@ -651,15 +696,49 @@ void MainWindow::openZipAsFolder(PanelSide side, const QString& zipPath) {
         progress.setWindowModality(Qt::WindowModal);
         progress.setMinimumDuration(400);
         QString error;
-        const bool ok = extractZip(zipPath, content, &error, [&progress](int current, int total) {
-            progress.setMaximum(total);
-            progress.setValue(current);
-            return !progress.wasCanceled();
-        });
+        bool ok = false;
+        if (archiveKindOf(zipPath) == ArchiveKind::Zip) {
+            ok = extractZip(zipPath, content, &error, [&progress](int current, int total) {
+                progress.setMaximum(total);
+                progress.setValue(current);
+                return !progress.wasCanceled();
+            });
+        } else {
+            const QString tar = systemTarPath();
+            if (tar.isEmpty()) {
+                error = tr("No se encontró la herramienta \"tar\" del sistema, necesaria para este formato.");
+            } else {
+                // No -P: bsdtar's default refuses absolute paths and ".." entries.
+                QProcess proc;
+                proc.setProgram(tar);
+                proc.setArguments({ QStringLiteral("-xf"), QDir::toNativeSeparators(zipPath), QStringLiteral("-C"),
+                                    QDir::toNativeSeparators(content) });
+                proc.setProcessChannelMode(QProcess::MergedChannels);
+                proc.start();
+                progress.setRange(0, 0); // busy indicator: tar reports no progress
+                while (!proc.waitForFinished(100)) {
+                    QCoreApplication::processEvents();
+                    if (progress.wasCanceled()) {
+                        proc.kill();
+                        proc.waitForFinished(2000);
+                        break;
+                    }
+                }
+                if (progress.wasCanceled()) {
+                    ok = false;
+                } else if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
+                    error = tr("No se pudo abrir el archivo:\n%1")
+                                .arg(QString::fromLocal8Bit(proc.readAll()).left(600));
+                } else {
+                    removeLinks(content);
+                    ok = true;
+                }
+            }
+        }
         if (!ok) {
             QDir(mountParent).removeRecursively();
             if (!error.isEmpty())
-                QMessageBox::warning(this, tr("Abrir ZIP"), error);
+                QMessageBox::warning(this, tr("Abrir archivo comprimido"), error);
             return;
         }
         m_zipMounts.insert(mountParent, zipPath);
@@ -791,8 +870,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         const QString path = QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name);
         if (p.model->entryAt(row).isDir) {
             navigateTo(requestingSide, path);
-        } else if (QFileInfo(path).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) == 0) {
-            openZipAsFolder(requestingSide, path);
+        } else if (archiveKindOf(p.model->entryAt(row).name) == ArchiveKind::Zip
+                   || (archiveKindOf(p.model->entryAt(row).name) == ArchiveKind::Tar && !systemTarPath().isEmpty())) {
+            openArchiveAsFolder(requestingSide, path);
         } else if (isKnownImageExtension(QFileInfo(path).suffix())) {
             // A recognized image format opens in the built-in viewer (same one F3 uses)
             // instead of shelling out to whatever the OS has associated with it -- keeps
