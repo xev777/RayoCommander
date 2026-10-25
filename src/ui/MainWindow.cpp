@@ -171,6 +171,10 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
 
     p.pathLabel = new QLabel(p.frame);
     p.pathLabel->setToolTip(QObject::tr("Ruta actual de este panel"));
+    // Ignored: a long path (e.g. "[ZIP] ... (solo lectura...)") must be clipped by the panel,
+    // not widen the whole window through the label's own size hint.
+    p.pathLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    p.pathLabel->setMinimumWidth(0);
     p.activeLight = new QLabel(p.frame);
     p.activeLight->setFixedSize(12, 12);
     p.activeLight->setToolTip(
@@ -187,6 +191,10 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     // automatically once this is on). The other columns stay QHeaderView's default
     // Interactive resize mode -- draggable, and Qt's own built-in double-click-the-
     // divider-to-fit-content gesture already works on them for free.
+    // QHeaderView's default sort-indicator order is *Descending*, and setSortingEnabled(true)
+    // immediately sorts by whatever the indicator says -- so without this the very first
+    // listing came out Z..A.
+    p.view->horizontalHeader()->setSortIndicator(PanelTableModel::NameColumn, Qt::AscendingOrder);
     p.view->setSortingEnabled(true);
 
     p.watchDebounce = new QTimer(p.frame);
@@ -437,7 +445,11 @@ void MainWindow::updateTabLabel(PanelSide side, PanelTableModel* model) {
         if (t.tabs[index].model != model)
             continue;
         const QString path = model->currentPath();
-        const QString name = QFileInfo(path).fileName();
+        QString name = QFileInfo(path).fileName();
+        // Inside an opened archive the temp folder's own name ("content") means nothing --
+        // label the tab with the archive instead.
+        if (const QString archive = archivePathFor(path); !archive.isEmpty())
+            name = QFileInfo(archive).fileName();
         // A drive root ("C:/", "/") has no file name of its own -- fall back to the full
         // path rather than showing an empty tab label.
         t.tabBar->setTabText(index, name.isEmpty() ? path : name);
@@ -530,7 +542,7 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::ViewMedium, m_activeSide); });
     commandsMenu->addAction(tr("Vista completa	Ctrl+F3"), this,
                              [this]() { execute(CommandId::ViewFull, m_activeSide); });
-    commandsMenu->addAction(tr("Sincronizar directorios..."), this,
+    commandsMenu->addAction(tr("Sincronizar directorios...	Ctrl+Shift+S"), this,
                              [this]() { execute(CommandId::SyncDirectories, m_activeSide); });
     commandsMenu->addAction(tr("Menú de usuario...\tF2"), this,
                              [this]() { execute(CommandId::UserMenu, m_activeSide); });
@@ -641,7 +653,11 @@ void MainWindow::applyTheme() {
             // row is laid out; a plain viewport repaint won't re-query them, so a
             // compact-mode toggle needs this explicit nudge to actually change row height
             // on screen instead of just the text getting smaller inside the old rows.
-            p.view->resizeRowsToContents();
+            // Fixed height from the delegate, not per-row resize-to-contents: rows added by a
+            // later reload/sort otherwise kept Qt's 30 px default and the list came out uneven.
+            p.view->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+            p.view->verticalHeader()->setDefaultSectionSize(
+                p.delegate->sizeHint(QStyleOptionViewItem(), QModelIndex()).height());
             p.view->viewport()->update();
         }
     }
@@ -669,6 +685,15 @@ void MainWindow::retranslateUi() {
     }
 }
 
+QString MainWindow::archivePathFor(const QString& path) const {
+    for (auto it = m_zipMounts.constBegin(); it != m_zipMounts.constEnd(); ++it) {
+        const QString root = it.key() + QStringLiteral("/content");
+        if (path == root || path.startsWith(root + QLatin1Char('/')))
+            return it.value();
+    }
+    return {};
+}
+
 QString MainWindow::displayPathFor(const QString& path) const {
     for (auto it = m_zipMounts.constBegin(); it != m_zipMounts.constEnd(); ++it) {
         const QString root = it.key() + QStringLiteral("/content");
@@ -683,9 +708,17 @@ QString MainWindow::displayPathFor(const QString& path) const {
 }
 
 void MainWindow::openArchiveAsFolder(PanelSide side, const QString& zipPath) {
-    if (m_zipTempBase.isEmpty())
-        m_zipTempBase = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
-                            .filePath(QStringLiteral("RayoCommander_zip_%1").arg(QCoreApplication::applicationPid()));
+    if (m_zipTempBase.isEmpty()) {
+        const QDir temp(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+        m_zipTempBase = temp.filePath(QStringLiteral("RayoCommander_zip_%1").arg(QCoreApplication::applicationPid()));
+        // A crash or forced kill skips the destructor's cleanup; sweep copies left by a
+        // previous run (untouched for over a day, so never another live instance's).
+        const auto stale = temp.entryInfoList({ QStringLiteral("RayoCommander_zip_*") }, QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QFileInfo& info : stale) {
+            if (info.lastModified().daysTo(QDateTime::currentDateTime()) >= 1)
+                QDir(info.absoluteFilePath()).removeRecursively();
+        }
+    }
     const QString mountParent = QDir(m_zipTempBase).filePath(
         QString::fromLatin1(QCryptographicHash::hash(zipPath.toUtf8(), QCryptographicHash::Sha1).toHex().left(12)));
     const QString content = mountParent + QStringLiteral("/content");

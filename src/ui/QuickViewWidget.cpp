@@ -22,6 +22,10 @@ QuickViewWidget::QuickViewWidget(QWidget* parent) : QStackedWidget(parent) {
     m_text->setLineWrapMode(QPlainTextEdit::NoWrap);
     m_image = new QLabel(this);
     m_image->setAlignment(Qt::AlignCenter);
+    // A QLabel's size hint follows its pixmap, which would push the whole window wider
+    // every time a larger image is previewed -- let the layout, not the pixmap, decide.
+    m_image->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    m_image->setMinimumSize(1, 1);
     addWidget(m_text);
     addWidget(m_image);
 }
@@ -54,8 +58,11 @@ void QuickViewWidget::showPath(const QString& path) {
         if (reader.canRead()) {
             const QImage image = reader.read();
             if (!image.isNull()) {
-                m_image->setPixmap(QPixmap::fromImage(image).scaled(size() - QSize(8, 8), Qt::KeepAspectRatio,
-                                                                      Qt::SmoothTransformation));
+                const QSize room = size() - QSize(8, 8);
+                // Shrink to fit, but never enlarge: a small image stays crisp at its real size.
+                m_image->setPixmap(image.width() > room.width() || image.height() > room.height()
+                                       ? QPixmap::fromImage(image).scaled(room, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                                       : QPixmap::fromImage(image));
                 setCurrentWidget(m_image);
                 return;
             }

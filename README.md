@@ -414,7 +414,7 @@ Se actualiza al mover el cursor; Ctrl+Q de nuevo restaura los dos paneles.
 
 ## Sincronizar directorios
 
-Menú Comandos → *Sincronizar directorios...*: compara recursivamente las carpetas de ambos
+Menú Comandos → *Sincronizar directorios...* (Ctrl+Shift+S): compara recursivamente las carpetas de ambos
 paneles (en segundo plano, sin seguir enlaces simbólicos), lista las diferencias (solo en un
 lado / más nuevo) con filtros, y copia en la dirección de la flecha (→ / ←) con "gana el más
 nuevo". **Nunca borra nada**: lo que solo existe de un lado se copia al otro. Los conflictos

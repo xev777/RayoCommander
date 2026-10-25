@@ -107,6 +107,8 @@ private:
     /// Path text shown in the panel header: a path inside an opened zip is displayed as
     /// "archive.zip > inner/path" rather than the temp location.
     QString displayPathFor(const QString& path) const;
+    /// The archive file `path` lives inside (an opened-zip temp mount), or empty.
+    QString archivePathFor(const QString& path) const;
     /// Ctrl+F1/F2/F3: which columns `side`'s panels show (see AppSettings::viewMode()).
     /// Applies to every tab on that side, now and for tabs opened later.
     void setViewMode(core::PanelSide side, int mode);
