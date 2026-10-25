@@ -8,7 +8,7 @@
 
 namespace rc::operations {
 
-enum class UndoActionKind { Copy, Move, Rename, CreateDirectory };
+enum class UndoActionKind { Copy, Move, Rename, CreateDirectory, Delete };
 
 /// One reversible action. What `pairs` means depends on `kind`:
 ///  - Copy:            (source, destination created) -- undo sends the destination to the

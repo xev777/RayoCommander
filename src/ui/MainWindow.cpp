@@ -16,6 +16,7 @@
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 #include "filesystem/PathUtils.h"
+#include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
 #include "ui/ConflictDialog.h"
 #include "ui/QuickViewWidget.h"
@@ -1668,9 +1669,19 @@ void MainWindow::deleteSelected() {
         return;
 
     QStringList failed;
+    operations::UndoAction undo;
+    undo.kind = operations::UndoActionKind::Delete;
     for (const QString& path : paths) {
-        if (!QFile::moveToTrash(path))
+        QString pathInTrash; // filled on Linux/macOS; on Windows the Recycle Bin is searched by name instead
+        if (QFile::moveToTrash(path, &pathInTrash))
+            undo.pairs.push_back({ path, pathInTrash });
+        else
             failed << QFileInfo(path).fileName();
+    }
+    if (!undo.pairs.isEmpty()) {
+        undo.description = tr("Borrar %1 elemento(s)").arg(undo.pairs.size());
+        m_undoManager.push(std::move(undo));
+        updateUndoAction();
     }
     if (!failed.isEmpty()) {
         QMessageBox::warning(this, tr("Borrar"),
@@ -2589,6 +2600,17 @@ void MainWindow::undoLastAction() {
             Q_UNUSED(source);
             if (QFile::exists(dest) && !QFile::moveToTrash(dest))
                 failed << QFileInfo(dest).fileName();
+        }
+        break;
+    }
+    case operations::UndoActionKind::Delete: {
+        for (const auto& [originalPath, pathInTrash] : action->pairs) {
+            if (QFileInfo::exists(originalPath)) {
+                failed << QFileInfo(originalPath).fileName(); // something with that name is back already
+                continue;
+            }
+            if (!filesystem::restoreFromTrash(originalPath, pathInTrash))
+                failed << tr("\"%1\" (no está en la papelera)").arg(QFileInfo(originalPath).fileName());
         }
         break;
     }
