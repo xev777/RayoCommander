@@ -7,7 +7,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMetaObject>
+#include <QLocale>
 #include <QRunnable>
+#include <QStorageInfo>
 #include <QStack>
 #include <QThread>
 
@@ -278,6 +280,39 @@ void CopyJob::start() {
     if (m_files.isEmpty()) {
         finalize();
         return;
+    }
+
+    // Refuse up front -- before a single byte is written -- when the destination clearly can't hold
+    // the result, instead of failing halfway through and leaving a partial copy behind. Only bytes
+    // that would really be added count: a file skipped by the policy costs nothing, an overwritten
+    // one costs only its growth.
+    {
+        qint64 needed = 0;
+        for (const FileEntry& file : m_files) {
+            const QFileInfo existing(file.destPath);
+            if (!existing.exists()) {
+                needed += file.sizeBytes;
+            } else if (m_options.overwrite == OverwritePolicy::Rename) {
+                needed += file.sizeBytes;
+            } else if (m_options.overwrite != OverwritePolicy::Skip) {
+                needed += qMax<qint64>(0, file.sizeBytes - existing.size());
+            }
+        }
+        QDir().mkpath(m_destinationDir);
+        const qint64 available = m_options.availableBytesOverride ? *m_options.availableBytesOverride
+                                                                  : QStorageInfo(m_destinationDir).bytesAvailable();
+        if (needed > 0 && available >= 0 && needed > available) {
+            const QString message =
+                QStringLiteral("Espacio insuficiente en el destino: se necesitan %1 y hay %2 libres. No se copió nada.")
+                    .arg(QLocale().formattedDataSize(needed), QLocale().formattedDataSize(available));
+            {
+                QMutexLocker locker(&m_errorsMutex);
+                m_errors.push_back({ m_destinationDir, message });
+            }
+            emit fileFailed({ m_destinationDir, message });
+            finalize();
+            return;
+        }
     }
 
     for (const FileEntry& file : m_files) {

@@ -139,6 +139,12 @@ void TransferRowWidget::onFinished(const CopyResult& result) {
                                 .arg(formatBytes(result.bytesCopied))
                                 .arg(result.errors.isEmpty() ? QString()
                                                               : tr(" — %1 error(es)").arg(result.errors.size())));
+    if (!result.errors.isEmpty()) {
+        // Surface the (first) reason right in the row -- e.g. "Espacio insuficiente..." -- rather than
+        // only in a tooltip nobody hovers.
+        m_statusLabel->setText(m_statusLabel->text() + QStringLiteral("\n") + result.errors.first().message);
+        m_statusLabel->setWordWrap(true);
+    }
     // A Skip-policy conflict counts as "completed" but writes nothing (and a move leaves the
     // source in place) -- say so, otherwise "Completado 1/1" looks like the file was moved.
     const qint64 skipped = result.filesCopied - result.completedPairs.size();

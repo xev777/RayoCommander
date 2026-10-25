@@ -3,6 +3,7 @@
 
 #include <QThread>
 #include <algorithm>
+#include <optional>
 
 namespace rc::operations {
 
@@ -31,6 +32,10 @@ struct CopyOptions {
     /// skipped/failed file), and CopyJob cleans up now-empty source directory trees once
     /// the whole job finishes with zero failures.
     bool moveAfterCopy = false;
+
+    /// Test hook: pretend the destination volume has this many bytes free (normally queried with
+    /// QStorageInfo). Lets the "not enough space" guard be exercised without filling a real disk.
+    std::optional<qint64> availableBytesOverride;
 };
 
 } // namespace rc::operations

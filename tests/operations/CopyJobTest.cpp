@@ -343,3 +343,27 @@ TEST_CASE("OverwriteIfNewer replaces only when the source is newer", "[CopyJob]"
     REQUIRE(readAll(dest.filePath("newer.txt")) == "NEW");
     REQUIRE(readAll(dest.filePath("older.txt")) == "keep-me");
 }
+
+TEST_CASE("Not enough free space aborts before copying anything", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+    QDir dest(destDir.path());
+    { QFile f(source.filePath("big.bin")); REQUIRE(f.open(QIODevice::WriteOnly)); f.write(QByteArray(5000, 'x')); }
+
+    CopyOptions options;
+    options.availableBytesOverride = 1000; // pretend the destination is nearly full
+    CopyJob job({ source.filePath("big.bin") }, destDir.path(), options);
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE(result.errors.size() == 1);
+    REQUIRE(result.errors.first().message.contains("Espacio insuficiente"));
+    REQUIRE_FALSE(QFileInfo::exists(dest.filePath("big.bin")));
+    REQUIRE(result.filesCopied == 0);
+}
