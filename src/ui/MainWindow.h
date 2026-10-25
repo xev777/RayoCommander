@@ -102,6 +102,9 @@ private:
     /// The row of one-click folder buttons under the toolbar (see AppSettings::bookmarks()).
     void rebuildBookmarksBar();
     void remoteCopy();
+    /// Ctrl+Shift+C / context menu: puts the selected items' full paths (or just names) on the
+    /// clipboard as text, one per line.
+    void copySelectedText(bool fullPath);
     /// Enter on a .zip (or .7z/.tar.gz/.tgz/.tar/.tar.bz2/.tar.xz/.rar via the OS bsdtar):
     /// extracts it into a private temp folder (extractZip() already
     /// refuses Zip-Slip entries) and navigates the panel there, so it browses like any

@@ -93,6 +93,8 @@ enum class CommandId {
     QuickView,
     SyncDirectories,
     RemoteCopy,
+    CopyPath,
+    CopyName,
     ViewFull,
     ViewMedium,
     ViewBrief,

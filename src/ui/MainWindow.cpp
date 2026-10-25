@@ -1129,6 +1129,12 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::ViewBrief:
         setViewMode(m_activeSide, 2);
         break;
+    case CommandId::CopyPath:
+        copySelectedText(true);
+        break;
+    case CommandId::CopyName:
+        copySelectedText(false);
+        break;
     case CommandId::RemoteCopy:
         remoteCopy();
         break;
@@ -1592,6 +1598,20 @@ void MainWindow::setViewMode(PanelSide side, int mode) {
     m_settings.setViewMode(side, mode);
     for (Panel& p : panelTabs(side).tabs)
         applyViewMode(p, side);
+}
+
+void MainWindow::copySelectedText(bool fullPath) {
+    Panel& p = panel(m_activeSide);
+    const QVector<QString> paths = selectedPaths(p);
+    if (paths.isEmpty())
+        return;
+    QStringList lines;
+    for (const QString& path : paths)
+        lines << (fullPath ? QDir::toNativeSeparators(path) : QFileInfo(path).fileName());
+    QGuiApplication::clipboard()->setText(lines.join(QLatin1Char('\n')));
+    statusBar()->showMessage(fullPath ? tr("Ruta copiada al portapapeles (%1 elemento(s))").arg(lines.size())
+                                      : tr("Nombre copiado al portapapeles (%1 elemento(s))").arg(lines.size()),
+                             4000);
 }
 
 void MainWindow::remoteCopy() {
@@ -2350,6 +2370,8 @@ void MainWindow::openCommandPalette() {
         { CommandId::CompareDirectories, tr("Comparar directorios"), {} },
         { CommandId::SyncDirectories, tr("Sincronizar directorios"), {} },
         { CommandId::RemoteCopy, tr("Copiar desde/hacia servidor FTP/SFTP"), {} },
+        { CommandId::CopyPath, tr("Copiar ruta completa (Ctrl+Shift+C)"), {} },
+        { CommandId::CopyName, tr("Copiar nombre"), {} },
         { CommandId::ViewFull, tr("Vista completa del panel (Ctrl+F3)"), {} },
         { CommandId::ViewMedium, tr("Vista media del panel: nombre, tamaño, fecha (Ctrl+F2)"), {} },
         { CommandId::ViewBrief, tr("Vista breve del panel: solo nombres (Ctrl+F1)"), {} },
@@ -2541,6 +2563,8 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
     addCmd(tr("Copiar al portapapeles"), CommandId::ClipboardCopy, canOperateOnSelection);
     addCmd(tr("Cortar al portapapeles"), CommandId::ClipboardCut, canOperateOnSelection);
     addCmd(tr("Pegar"), CommandId::ClipboardPaste); // pastes into the current folder regardless of selection
+    addCmd(tr("Copiar ruta completa\tCtrl+Shift+C"), CommandId::CopyPath, canOperateOnSelection);
+    addCmd(tr("Copiar nombre"), CommandId::CopyName, canOperateOnSelection);
     menu.addSeparator();
     addCmd(tr("Comprimir a ZIP..."), CommandId::CompressToZip, canOperateOnSelection);
     addCmd(tr("Extraer aquí"), CommandId::ExtractHere, isZip);
