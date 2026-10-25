@@ -41,6 +41,7 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::CTRL | Qt::Key_C), CommandId::ClipboardCopy },
         { QKeySequence(Qt::CTRL | Qt::Key_X), CommandId::ClipboardCut },
         { QKeySequence(Qt::CTRL | Qt::Key_V), CommandId::ClipboardPaste },
+        { QKeySequence(Qt::CTRL | Qt::Key_Q), CommandId::QuickView },
         { QKeySequence(Qt::SHIFT | Qt::Key_F6), CommandId::QuickRename },
 
         // Panel navigation (FR-003): arrows, Home/End, PageUp/PageDown, Enter/Backspace.

@@ -90,6 +90,7 @@ enum class CommandId {
     ClipboardCopy,
     ClipboardCut,
     ClipboardPaste,
+    QuickView,
 
     /// Shift+F6 (Total Commander's binding): rename the current row in place, immediately
     /// -- see MultiRename (Ctrl+M) for renaming many files at once by pattern instead.

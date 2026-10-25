@@ -406,6 +406,12 @@ Estilo Total Commander: ejecutables (rojo), comprimidos (naranja), imágenes (ma
 audio/video (celeste) y código (verde) se colorean por extensión; el brillo se adapta al
 fondo del tema.
 
+## Vista rápida (Ctrl+Q)
+
+Como en Total Commander: reemplaza el panel inactivo por una previsualización del archivo
+bajo el cursor del panel activo (imagen, texto hasta 64 KB, resumen para carpetas/binarios).
+Se actualiza al mover el cursor; Ctrl+Q de nuevo restaura los dos paneles.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

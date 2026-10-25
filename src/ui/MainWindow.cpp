@@ -15,6 +15,7 @@
 #include "ui/OptionsDialog.h"
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
+#include "ui/QuickViewWidget.h"
 #include "ui/PanelTableView.h"
 #include "ui/PropertiesDialog.h"
 #include "ui/SearchDialog.h"
@@ -248,8 +249,14 @@ void MainWindow::buildUi() {
     });
 
     auto* panelsLayout = new QHBoxLayout;
+    m_quickView = new QuickViewWidget(this);
+    m_quickView->hide();
     panelsLayout->addWidget(m_left.container);
+    panelsLayout->addWidget(m_quickView);
     panelsLayout->addWidget(m_right.container);
+    panelsLayout->setStretch(0, 1);
+    panelsLayout->setStretch(1, 1);
+    panelsLayout->setStretch(2, 1);
 
     m_commandLine = new CommandLineWidget(this);
     m_commandLine->setToolTip(
@@ -296,6 +303,10 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
         m_commandLine->setPrompt(panel(side).model->currentPath());
         m_terminalPanel->syncPath(panel(side).model->currentPath());
         updateStatusBar();
+    });
+    connect(p.view->selectionModel(), &QItemSelectionModel::currentRowChanged, this, [this, side]() {
+        if (side == m_activeSide && m_quickViewOn)
+            updateQuickView();
     });
     connect(p.view, &QTableView::doubleClicked, this,
             [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
@@ -834,6 +845,10 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::Undo:
         undoLastAction();
+        break;
+    case CommandId::QuickView:
+        m_quickViewOn = !m_quickViewOn;
+        updateQuickView();
         break;
     case CommandId::ToggleTerminal:
         m_terminalPanel->setVisible(!m_terminalPanel->isVisible());
@@ -1608,7 +1623,23 @@ void MainWindow::openHelp(int tabIndex) {
     dialog.exec();
 }
 
+void MainWindow::updateQuickView() {
+    PanelTabs& inactive = panelTabs(core::otherPanel(m_activeSide));
+    panelTabs(m_activeSide).container->setVisible(true);
+    inactive.container->setVisible(!m_quickViewOn);
+    m_quickView->setVisible(m_quickViewOn);
+    if (!m_quickViewOn)
+        return;
+    Panel& p = panel(m_activeSide);
+    const int row = p.view->currentIndex().row();
+    if (row < 0 || row >= p.model->rowCount() || p.model->entryAt(row).isParentDir)
+        m_quickView->showPath(QString());
+    else
+        m_quickView->showPath(QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name));
+}
+
 void MainWindow::updateStatusBar() {
+    updateQuickView();
     Panel& p = panel(m_activeSide);
     const int total = p.model->rowCount();
     const int marked = p.model->markedCount();
@@ -1881,6 +1912,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::ClipboardCopy, tr("Copiar al portapapeles"), {} },
         { CommandId::ClipboardCut, tr("Cortar al portapapeles"), {} },
         { CommandId::ClipboardPaste, tr("Pegar"), {} },
+        { CommandId::QuickView, tr("Vista rápida (Ctrl+Q)"), {} },
         { CommandId::QuickRename, tr("Renombrar"), {} },
         { CommandId::CreateDirectory, tr("Crear directorio"), {} },
         { CommandId::DeleteSelected, tr("Borrar"), {} },

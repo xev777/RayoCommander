@@ -30,6 +30,7 @@ class QStackedWidget;
 class QTabBar;
 class QTimer;
 class QToolBar;
+namespace rc::ui { class QuickViewWidget; }
 class QToolButton;
 
 namespace rc::ui {
@@ -90,6 +91,9 @@ private:
     void buildUi();
     void buildAppMenu();
     void buildToolBar();
+    /// Ctrl+Q: shows/hides the preview in place of the inactive side, and refreshes it
+    /// from the active panel's cursor row.
+    void updateQuickView();
     void applyTheme();
     void retranslateUi();
     /// Navigates `side` to `path` without blocking the UI thread even for very large
@@ -228,6 +232,8 @@ private:
     FunctionKeyBar* m_functionKeyBar = nullptr;
     CommandLineWidget* m_commandLine = nullptr;
     TerminalPanel* m_terminalPanel = nullptr;
+    QuickViewWidget* m_quickView = nullptr;
+    bool m_quickViewOn = false;
     QToolBar* m_toolBar = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
     QPointer<operations::CopyJob> m_activeJob;

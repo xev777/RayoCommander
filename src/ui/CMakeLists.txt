@@ -26,6 +26,7 @@ set(RC_UI_SOURCES
     CodeEditor.cpp
     SyntaxHighlighter.cpp
     CommandPaletteDialog.cpp
+    QuickViewWidget.cpp
     TerminalPanel.cpp
     theme/Theme.h
     theme/ThemeManager.cpp
