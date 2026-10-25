@@ -624,8 +624,63 @@ void MainWindow::retranslateUi() {
     }
 }
 
+QString MainWindow::displayPathFor(const QString& path) const {
+    for (auto it = m_zipMounts.constBegin(); it != m_zipMounts.constEnd(); ++it) {
+        const QString root = it.key() + QStringLiteral("/content");
+        if (path == root || path.startsWith(root + QLatin1Char('/'))) {
+            const QString inner = path.mid(root.size());
+            return QStringLiteral("[ZIP] %1%2  (%3)")
+                .arg(QDir::toNativeSeparators(it.value()), QDir::toNativeSeparators(inner),
+                     tr("solo lectura: los cambios no se guardan en el .zip"));
+        }
+    }
+    return path;
+}
+
+void MainWindow::openZipAsFolder(PanelSide side, const QString& zipPath) {
+    if (m_zipTempBase.isEmpty())
+        m_zipTempBase = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+                            .filePath(QStringLiteral("RayoCommander_zip_%1").arg(QCoreApplication::applicationPid()));
+    const QString mountParent = QDir(m_zipTempBase).filePath(
+        QString::fromLatin1(QCryptographicHash::hash(zipPath.toUtf8(), QCryptographicHash::Sha1).toHex().left(12)));
+    const QString content = mountParent + QStringLiteral("/content");
+
+    if (!m_zipMounts.contains(mountParent)) {
+        QDir().mkpath(content);
+        QProgressDialog progress(tr("Abriendo %1...").arg(QFileInfo(zipPath).fileName()), tr("Cancelar"), 0, 100, this);
+        progress.setWindowModality(Qt::WindowModal);
+        progress.setMinimumDuration(400);
+        QString error;
+        const bool ok = extractZip(zipPath, content, &error, [&progress](int current, int total) {
+            progress.setMaximum(total);
+            progress.setValue(current);
+            return !progress.wasCanceled();
+        });
+        if (!ok) {
+            QDir(mountParent).removeRecursively();
+            if (!error.isEmpty())
+                QMessageBox::warning(this, tr("Abrir ZIP"), error);
+            return;
+        }
+        m_zipMounts.insert(mountParent, zipPath);
+    }
+    navigateTo(side, content);
+}
+
+MainWindow::~MainWindow() {
+    // Only this process's own opened-zip copies -- the folder name carries our PID.
+    if (!m_zipTempBase.isEmpty())
+        QDir(m_zipTempBase).removeRecursively();
+}
+
 void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<void(bool ok)> onDone,
                              bool recordHistory) {
+    // ".." from an opened zip's top level lands on its temp parent: send the user back to
+    // the folder that actually holds the archive instead.
+    if (const auto mount = m_zipMounts.constFind(QDir::cleanPath(path)); mount != m_zipMounts.constEnd()) {
+        navigateTo(side, QFileInfo(mount.value()).absolutePath(), std::move(onDone), recordHistory);
+        return;
+    }
     Panel& p = panel(side);
     // Only a real move to a different directory grows history -- a same-path refresh
     // (RefreshPanel, the fs-watcher debounce) or an empty currentPath() (a brand new tab
@@ -668,10 +723,10 @@ void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pat
     // it's ever seen, but for a folder large enough that the scan takes a visible moment,
     // this is what tells the user their click/Enter actually registered instead of the
     // panel just sitting there looking unresponsive.
-    pathLabel->setText(tr("%1 (cargando…)").arg(path));
+    pathLabel->setText(tr("%1 (cargando…)").arg(displayPathFor(path)));
     model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone](bool ok) {
         if (ok) {
-            pathLabel->setText(model->currentPath());
+            pathLabel->setText(displayPathFor(model->currentPath()));
             // Chrome shared by the whole side (command line, terminal) only reflects
             // whichever tab is currently active -- skip it if the user has since switched
             // away from the tab that just finished navigating (or this reload was for a
@@ -736,6 +791,8 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         const QString path = QDir(p.model->currentPath()).filePath(p.model->entryAt(row).name);
         if (p.model->entryAt(row).isDir) {
             navigateTo(requestingSide, path);
+        } else if (QFileInfo(path).suffix().compare(QStringLiteral("zip"), Qt::CaseInsensitive) == 0) {
+            openZipAsFolder(requestingSide, path);
         } else if (isKnownImageExtension(QFileInfo(path).suffix())) {
             // A recognized image format opens in the built-in viewer (same one F3 uses)
             // instead of shelling out to whatever the OS has associated with it -- keeps

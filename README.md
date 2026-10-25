@@ -427,6 +427,14 @@ fecha) y **Completa** (además extensión y atributos). Aplica a todas las pesta
 lado. No es el flujo multi-columna de nombres de la vista "Breve" de Total Commander: es
 una sola columna más limpia.
 
+## Navegar dentro de un ZIP
+
+Enter / doble clic sobre un `.zip` lo abre como una carpeta más: se extrae a una carpeta
+temporal propia (con la protección Zip-Slip de siempre), el encabezado del panel muestra
+`[ZIP] archivo.zip > ruta`, y `..` en su raíz vuelve a la carpeta que contiene el archivo.
+F5/F6 desde ahí sacan archivos del ZIP. Es una **copia de solo lectura**: los cambios hechos
+dentro no se guardan en el `.zip`. Las copias temporales se borran al cerrar la aplicación.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),
@@ -435,8 +443,7 @@ autocontenido — no requiere Qt ni el runtime de Visual C++ instalados aparte. 
 
 ## Pendiente (fases posteriores)
 
-Navegar *dentro* de un ZIP como si fuera una carpeta más (distinto de comprimir/extraer,
-que ya existe); formatos de archivo comprimido además de ZIP (7z, tar.gz); instaladores
+Formatos de archivo comprimido además de ZIP (7z, tar.gz); instaladores
 nativos para Linux/macOS; verificación real en Linux/macOS (el CI de GitHub Actions ya
 compila y corre las pruebas en los 3 sistemas en cada push, pero conviene probarlo a mano
 también).
