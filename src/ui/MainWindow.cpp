@@ -16,6 +16,7 @@
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 #include "ui/QuickViewWidget.h"
+#include "ui/SyncDirsDialog.h"
 #include "ui/PanelTableView.h"
 #include "ui/PropertiesDialog.h"
 #include "ui/SearchDialog.h"
@@ -477,6 +478,8 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::Bookmarks, m_activeSide); });
     commandsMenu->addAction(tr("Comparar directorios"), this,
                              [this]() { execute(CommandId::CompareDirectories, m_activeSide); });
+    commandsMenu->addAction(tr("Sincronizar directorios..."), this,
+                             [this]() { execute(CommandId::SyncDirectories, m_activeSide); });
     commandsMenu->addAction(tr("Menú de usuario...\tF2"), this,
                              [this]() { execute(CommandId::UserMenu, m_activeSide); });
     commandsMenu->addSeparator();
@@ -796,6 +799,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::JumpToDirectory:
         openJumpToDirectory();
         break;
+    case CommandId::SyncDirectories:
+        syncDirectories();
+        break;
     case CommandId::CompareDirectories:
         compareDirectories();
         break;
@@ -931,7 +937,8 @@ void MainWindow::startCopyOrMove(bool move) {
 
 void MainWindow::startTransfer(const QVector<QString>& paths, const QString& destinationDir, bool move,
                                 core::PanelSide destinationSide, std::optional<core::PanelSide> sourceSide,
-                                const QString& description) {
+                                const QString& description,
+                                std::optional<operations::OverwritePolicy> overwriteOverride) {
     if (paths.isEmpty())
         return;
 
@@ -940,6 +947,8 @@ void MainWindow::startTransfer(const QVector<QString>& paths, const QString& des
         options.maxDegreeOfParallelism = configured;
     // 0 ("Automático") keeps CopyOptions' own default heuristic.
     options.overwrite = static_cast<operations::OverwritePolicy>(m_settings.copyOverwritePolicy());
+    if (overwriteOverride)
+        options.overwrite = *overwriteOverride; // e.g. Synchronize: "newer wins" must replace, whatever the user's default is
     options.moveAfterCopy = move;
 
     auto* job = new operations::CopyJob(paths, destinationDir, options);
@@ -1206,6 +1215,23 @@ void MainWindow::openNetworkPath() {
                               tr("No se pudo acceder a \"%1\". Verifica que el servidor y el recurso "
                                  "compartido existan y que tengas permiso para acceder.")
                                   .arg(path));
+    }
+}
+
+void MainWindow::syncDirectories() {
+    const QString leftPath = panel(PanelSide::Left).model->currentPath();
+    const QString rightPath = panel(PanelSide::Right).model->currentPath();
+    if (leftPath.isEmpty() || rightPath.isEmpty() || QDir(leftPath) == QDir(rightPath))
+        return;
+
+    SyncDirsDialog dialog(leftPath, rightPath, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    for (const auto& t : dialog.transfers()) {
+        const PanelSide dest = t.toRight ? PanelSide::Right : PanelSide::Left;
+        startTransfer(QVector<QString>(t.sources.begin(), t.sources.end()), t.destinationDir, false, dest,
+                      core::otherPanel(dest), tr("Sincronizar (%1 archivo(s))").arg(t.sources.size()),
+                      operations::OverwritePolicy::Overwrite);
     }
 }
 
@@ -1930,6 +1956,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::OpenNetworkPath, tr("Abrir ruta de red..."), {} },
         { CommandId::Bookmarks, tr("Marcadores..."), {} },
         { CommandId::CompareDirectories, tr("Comparar directorios"), {} },
+        { CommandId::SyncDirectories, tr("Sincronizar directorios"), {} },
         { CommandId::UserMenu, tr("Menú de usuario..."), {} },
         { CommandId::DiskUsageAnalyzer, tr("Espacio en disco..."), {} },
         { CommandId::OpenCommandPromptHere, tr("Símbolo del sistema aquí"), {} },

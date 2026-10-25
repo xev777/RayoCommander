@@ -4,6 +4,7 @@
 #include "core/CommandId.h"
 #include "core/PanelSide.h"
 #include "i18n/TranslationManager.h"
+#include "operations/CopyOptions.h"
 #include "operations/UndoManager.h"
 #include "settings/AppSettings.h"
 #include "ui/theme/ThemeManager.h"
@@ -94,6 +95,7 @@ private:
     /// Ctrl+Q: shows/hides the preview in place of the inactive side, and refreshes it
     /// from the active panel's cursor row.
     void updateQuickView();
+    void syncDirectories();
     void applyTheme();
     void retranslateUi();
     /// Navigates `side` to `path` without blocking the UI thread even for very large
@@ -157,7 +159,8 @@ private:
     /// refresh/undo that fires once it finishes.
     void startTransfer(const QVector<QString>& paths, const QString& destinationDir, bool move,
                         core::PanelSide destinationSide, std::optional<core::PanelSide> sourceSide,
-                        const QString& description);
+                        const QString& description,
+                        std::optional<operations::OverwritePolicy> overwriteOverride = std::nullopt);
     /// Ctrl+C / Ctrl+X: puts the active panel's selected paths on the OS clipboard as a
     /// standard `text/uri-list`, interoperable with Explorer/Finder -- copy or paste
     /// *into* RayoCommander from there works the same way. Cut additionally sets the
