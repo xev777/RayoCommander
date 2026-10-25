@@ -17,6 +17,7 @@
 #include "ui/PanelTableModel.h"
 #include "filesystem/PathUtils.h"
 #include "ui/QuickViewWidget.h"
+#include "ui/RemoteCopyDialog.h"
 #include "ui/SyncDirsDialog.h"
 #include "ui/PanelTableView.h"
 #include "ui/PropertiesDialog.h"
@@ -542,6 +543,8 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::ViewMedium, m_activeSide); });
     commandsMenu->addAction(tr("Vista completa	Ctrl+F3"), this,
                              [this]() { execute(CommandId::ViewFull, m_activeSide); });
+    commandsMenu->addAction(tr("Copiar desde/hacia servidor FTP/SFTP...	Ctrl+Shift+F"), this,
+                             [this]() { execute(CommandId::RemoteCopy, m_activeSide); });
     commandsMenu->addAction(tr("Sincronizar directorios...	Ctrl+Shift+S"), this,
                              [this]() { execute(CommandId::SyncDirectories, m_activeSide); });
     commandsMenu->addAction(tr("Menú de usuario...\tF2"), this,
@@ -985,6 +988,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::ViewBrief:
         setViewMode(m_activeSide, 2);
         break;
+    case CommandId::RemoteCopy:
+        remoteCopy();
+        break;
     case CommandId::SyncDirectories:
         syncDirectories();
         break;
@@ -1416,6 +1422,14 @@ void MainWindow::setViewMode(PanelSide side, int mode) {
     m_settings.setViewMode(side, mode);
     for (Panel& p : panelTabs(side).tabs)
         applyViewMode(p, side);
+}
+
+void MainWindow::remoteCopy() {
+    Panel& p = panel(m_activeSide);
+    const QVector<QString> selected = selectedPaths(p);
+    RemoteCopyDialog dialog(p.model->currentPath(), QStringList(selected.begin(), selected.end()), this);
+    dialog.exec();
+    navigateTo(m_activeSide, p.model->currentPath()); // pick up anything just downloaded
 }
 
 void MainWindow::syncDirectories() {
@@ -2157,6 +2171,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::Bookmarks, tr("Marcadores..."), {} },
         { CommandId::CompareDirectories, tr("Comparar directorios"), {} },
         { CommandId::SyncDirectories, tr("Sincronizar directorios"), {} },
+        { CommandId::RemoteCopy, tr("Copiar desde/hacia servidor FTP/SFTP"), {} },
         { CommandId::ViewFull, tr("Vista completa del panel (Ctrl+F3)"), {} },
         { CommandId::ViewMedium, tr("Vista media del panel: nombre, tamaño, fecha (Ctrl+F2)"), {} },
         { CommandId::ViewBrief, tr("Vista breve del panel: solo nombres (Ctrl+F1)"), {} },

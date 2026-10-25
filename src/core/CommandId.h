@@ -92,6 +92,7 @@ enum class CommandId {
     ClipboardPaste,
     QuickView,
     SyncDirectories,
+    RemoteCopy,
     ViewFull,
     ViewMedium,
     ViewBrief,

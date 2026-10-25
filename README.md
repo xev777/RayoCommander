@@ -439,6 +439,18 @@ dentro no se guardan en el archivo. Los formatos que no son ZIP se extraen con e
 que trae Windows 10/11 — sin dependencias nuevas; rechaza rutas absolutas y `..`, y tras extraer
 se eliminan los enlaces simbólicos/junctions que el archivo traiga. Las copias temporales se borran al cerrar la aplicación.
 
+## Copiar desde/hacia un servidor (Ctrl+Shift+F)
+
+Menú Comandos → *Copiar desde/hacia servidor FTP/SFTP...*: copia **archivos** entre la carpeta
+del panel activo y un servidor (no es un panel remoto). **FTP** y **FTPS** (TLS explícito, no
+cae a texto plano) usan el `curl` que trae Windows; **SFTP** usa el `scp` de OpenSSH, solo con
+**clave SSH/agente** (sin contraseña: no hay forma segura de pasarla a `scp`). FTP/FTPS permiten
+"Listar carpeta remota" y elegir varios archivos. Descargar o subir; los archivos se descargan a
+un `.rcpart` que se renombra al terminar (nunca queda un archivo truncado), y las carpetas se
+omiten. La contraseña no se guarda y se entrega a `curl` por stdin, no por la línea de comandos;
+servidor/usuario/ruta se validan y escapan (hay pruebas) para que nada se pueda colar como opción
+o directiva. No se agrega ninguna biblioteca de red.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

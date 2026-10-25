@@ -43,6 +43,7 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::CTRL | Qt::Key_V), CommandId::ClipboardPaste },
         { QKeySequence(Qt::CTRL | Qt::Key_Q), CommandId::QuickView },
         { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), CommandId::SyncDirectories },
+        { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F), CommandId::RemoteCopy },
         { QKeySequence(Qt::CTRL | Qt::Key_F1), CommandId::ViewBrief },
         { QKeySequence(Qt::CTRL | Qt::Key_F2), CommandId::ViewMedium },
         { QKeySequence(Qt::CTRL | Qt::Key_F3), CommandId::ViewFull },

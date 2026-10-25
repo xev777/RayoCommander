@@ -97,6 +97,7 @@ private:
     /// from the active panel's cursor row.
     void updateQuickView();
     void syncDirectories();
+    void remoteCopy();
     /// Enter on a .zip (or .7z/.tar.gz/.tgz/.tar/.tar.bz2/.tar.xz/.rar via the OS bsdtar):
     /// extracts it into a private temp folder (extractZip() already
     /// refuses Zip-Slip entries) and navigates the panel there, so it browses like any
