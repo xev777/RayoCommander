@@ -96,6 +96,10 @@ private:
     /// from the active panel's cursor row.
     void updateQuickView();
     void syncDirectories();
+    /// Ctrl+F1/F2/F3: which columns `side`'s panels show (see AppSettings::viewMode()).
+    /// Applies to every tab on that side, now and for tabs opened later.
+    void setViewMode(core::PanelSide side, int mode);
+    void applyViewMode(Panel& p, core::PanelSide side);
     void applyTheme();
     void retranslateUi();
     /// Navigates `side` to `path` without blocking the UI thread even for very large

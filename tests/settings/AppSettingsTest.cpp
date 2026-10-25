@@ -96,6 +96,19 @@ TEST_CASE("Compact panel mode defaults to off and round-trips", "[AppSettings]")
     REQUIRE(settings.compactPanels());
 }
 
+TEST_CASE("Panel view mode is per side, defaults to full, and rejects bad values", "[AppSettings]") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    AppSettings settings(tempIniPath(dir));
+
+    REQUIRE(settings.viewMode(PanelSide::Left) == 0);
+    settings.setViewMode(PanelSide::Left, 2);
+    REQUIRE(settings.viewMode(PanelSide::Left) == 2);
+    REQUIRE(settings.viewMode(PanelSide::Right) == 0);
+    settings.setViewMode(PanelSide::Right, 99);
+    REQUIRE(settings.viewMode(PanelSide::Right) == 0);
+}
+
 TEST_CASE("Directory history is newest-first, deduplicated, and capped", "[AppSettings]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

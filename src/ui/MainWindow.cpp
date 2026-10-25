@@ -309,6 +309,7 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
         if (side == m_activeSide && m_quickViewOn)
             updateQuickView();
     });
+    applyViewMode(p, side);
     connect(p.view, &QTableView::doubleClicked, this,
             [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
     connect(p.view, &PanelTableView::contextMenuRequested, this,
@@ -478,6 +479,12 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::Bookmarks, m_activeSide); });
     commandsMenu->addAction(tr("Comparar directorios"), this,
                              [this]() { execute(CommandId::CompareDirectories, m_activeSide); });
+    commandsMenu->addAction(tr("Vista breve (solo nombres)	Ctrl+F1"), this,
+                             [this]() { execute(CommandId::ViewBrief, m_activeSide); });
+    commandsMenu->addAction(tr("Vista media (nombre, tamaño, fecha)	Ctrl+F2"), this,
+                             [this]() { execute(CommandId::ViewMedium, m_activeSide); });
+    commandsMenu->addAction(tr("Vista completa	Ctrl+F3"), this,
+                             [this]() { execute(CommandId::ViewFull, m_activeSide); });
     commandsMenu->addAction(tr("Sincronizar directorios..."), this,
                              [this]() { execute(CommandId::SyncDirectories, m_activeSide); });
     commandsMenu->addAction(tr("Menú de usuario...\tF2"), this,
@@ -798,6 +805,15 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::JumpToDirectory:
         openJumpToDirectory();
+        break;
+    case CommandId::ViewFull:
+        setViewMode(m_activeSide, 0);
+        break;
+    case CommandId::ViewMedium:
+        setViewMode(m_activeSide, 1);
+        break;
+    case CommandId::ViewBrief:
+        setViewMode(m_activeSide, 2);
         break;
     case CommandId::SyncDirectories:
         syncDirectories();
@@ -1216,6 +1232,20 @@ void MainWindow::openNetworkPath() {
                                  "compartido existan y que tengas permiso para acceder.")
                                   .arg(path));
     }
+}
+
+void MainWindow::applyViewMode(Panel& p, PanelSide side) {
+    const int mode = m_settings.viewMode(side);
+    p.view->setColumnHidden(PanelTableModel::ExtensionColumn, mode != 0);
+    p.view->setColumnHidden(PanelTableModel::AttributesColumn, mode != 0);
+    p.view->setColumnHidden(PanelTableModel::SizeColumn, mode == 2);
+    p.view->setColumnHidden(PanelTableModel::ModifiedColumn, mode == 2);
+}
+
+void MainWindow::setViewMode(PanelSide side, int mode) {
+    m_settings.setViewMode(side, mode);
+    for (Panel& p : panelTabs(side).tabs)
+        applyViewMode(p, side);
 }
 
 void MainWindow::syncDirectories() {
@@ -1957,6 +1987,9 @@ void MainWindow::openCommandPalette() {
         { CommandId::Bookmarks, tr("Marcadores..."), {} },
         { CommandId::CompareDirectories, tr("Comparar directorios"), {} },
         { CommandId::SyncDirectories, tr("Sincronizar directorios"), {} },
+        { CommandId::ViewFull, tr("Vista completa del panel (Ctrl+F3)"), {} },
+        { CommandId::ViewMedium, tr("Vista media del panel: nombre, tamaño, fecha (Ctrl+F2)"), {} },
+        { CommandId::ViewBrief, tr("Vista breve del panel: solo nombres (Ctrl+F1)"), {} },
         { CommandId::UserMenu, tr("Menú de usuario..."), {} },
         { CommandId::DiskUsageAnalyzer, tr("Espacio en disco..."), {} },
         { CommandId::OpenCommandPromptHere, tr("Símbolo del sistema aquí"), {} },

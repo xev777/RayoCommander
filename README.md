@@ -420,6 +420,13 @@ lado / más nuevo) con filtros, y copia en la dirección de la flecha (→ / ←
 nuevo". **Nunca borra nada**: lo que solo existe de un lado se copia al otro. Los conflictos
 (archivo vs. carpeta, o mismo sello de tiempo con distinto tamaño) se muestran pero no se tocan.
 
+## Vistas del panel (Ctrl+F1 / F2 / F3)
+
+Por panel (se recuerda al reiniciar): **Breve** (solo nombres), **Media** (nombre, tamaño,
+fecha) y **Completa** (además extensión y atributos). Aplica a todas las pestañas de ese
+lado. No es el flujo multi-columna de nombres de la vista "Breve" de Total Commander: es
+una sola columna más limpia.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

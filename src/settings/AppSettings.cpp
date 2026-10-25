@@ -54,6 +54,21 @@ void AppSettings::setCompactPanels(bool compact) {
     m_settings.setValue(QStringLiteral("ui/compactPanels"), compact);
 }
 
+int AppSettings::viewMode(core::PanelSide side) const {
+    const int mode = m_settings
+                         .value(side == core::PanelSide::Left ? QStringLiteral("ui/viewMode/left")
+                                                              : QStringLiteral("ui/viewMode/right"),
+                                0)
+                         .toInt();
+    return (mode >= 0 && mode <= 2) ? mode : 0;
+}
+
+void AppSettings::setViewMode(core::PanelSide side, int mode) {
+    m_settings.setValue(side == core::PanelSide::Left ? QStringLiteral("ui/viewMode/left")
+                                                      : QStringLiteral("ui/viewMode/right"),
+                        mode);
+}
+
 QString AppSettings::languageId() const {
     return m_settings.value(QStringLiteral("ui/language"), QStringLiteral("es")).toString();
 }
