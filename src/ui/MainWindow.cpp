@@ -691,8 +691,38 @@ void MainWindow::buildToolBar() {
         return action;
     };
 
-    addTool(QStyle::SP_ArrowBack, tr("Atrás (Alt+Izquierda)"), CommandId::NavigateBack);
-    addTool(QStyle::SP_ArrowForward, tr("Adelante (Alt+Derecha)"), CommandId::NavigateForward);
+    QAction* backAction = addTool(QStyle::SP_ArrowBack, tr("Atrás (Alt+Izquierda)"), CommandId::NavigateBack);
+    QAction* forwardAction = addTool(QStyle::SP_ArrowForward, tr("Adelante (Alt+Derecha)"), CommandId::NavigateForward);
+    // Small arrow next to Atrás/Adelante: the visited-folder history (of the active tab), nearest
+    // first -- jump several steps at once, like a browser's long-press on Back.
+    for (const bool back : { true, false }) {
+        auto* button = qobject_cast<QToolButton*>(toolBar->widgetForAction(back ? backAction : forwardAction));
+        if (!button)
+            continue;
+        auto* menu = new QMenu(button);
+        button->setMenu(menu);
+        button->setPopupMode(QToolButton::MenuButtonPopup);
+        connect(menu, &QMenu::aboutToShow, this, [this, menu, back]() {
+            menu->clear();
+            const Panel& p = panel(m_activeSide);
+            const QStringList& list = back ? p.backHistory : p.forwardHistory;
+            if (list.isEmpty()) {
+                menu->addAction(tr("(vacío)"))->setEnabled(false);
+                return;
+            }
+            const int shown = qMin(list.size(), 20);
+            for (int step = 1; step <= shown; ++step) {
+                const QString path = list.at(list.size() - step);
+                QString name = QFileInfo(path).fileName();
+                if (name.isEmpty())
+                    name = QDir::toNativeSeparators(path);
+                QAction* entry = menu->addAction(name);
+                entry->setToolTip(QDir::toNativeSeparators(path));
+                entry->setStatusTip(QDir::toNativeSeparators(path));
+                connect(entry, &QAction::triggered, this, [this, back, step]() { jumpHistory(m_activeSide, back, step); });
+            }
+        });
+    }
     addTool(QStyle::SP_FileDialogToParent, tr("Subir un nivel (Retroceso)"), CommandId::ParentDirectory);
     addTool(QStyle::SP_BrowserReload, tr("Refrescar panel (Ctrl+R)"), CommandId::RefreshPanel);
     toolBar->addSeparator();
@@ -990,6 +1020,21 @@ void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<v
     // p.frame), so pinning those means an in-flight scan always lands on the right tab
     // regardless of what tab changes happen on this side meanwhile.
     reloadPanel(side, p.model, p.pathLabel, path, onDone);
+}
+
+void MainWindow::jumpHistory(PanelSide side, bool back, int steps) {
+    Panel& p = panel(side);
+    QStringList& from = back ? p.backHistory : p.forwardHistory;
+    QStringList& to = back ? p.forwardHistory : p.backHistory;
+    if (steps < 1 || steps > from.size())
+        return;
+    // The folder being left goes onto the opposite stack, followed by the ones skipped on the
+    // way (nearest first), so "forward" from the target retraces exactly the same path.
+    to.push_back(p.model->currentPath());
+    for (int i = 0; i < steps - 1; ++i)
+        to.push_back(from.takeLast());
+    const QString target = from.takeLast();
+    navigateTo(side, target, nullptr, /*recordHistory=*/false);
 }
 
 void MainWindow::goBack(PanelSide side) {

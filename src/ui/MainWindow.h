@@ -139,6 +139,9 @@ private:
     /// Alt+Left / Alt+Right: browser-style back/forward through this tab's own visited-
     /// directory history (see Panel::backHistory/forwardHistory). No-op if there's nowhere
     /// to go.
+    /// Jumps `steps` entries back (or forward) in this tab's history in one go; see the toolbar's
+    /// Atrás/Adelante drop-down menus.
+    void jumpHistory(core::PanelSide side, bool back, int steps);
     void goBack(core::PanelSide side);
     void goForward(core::PanelSide side);
     /// The actual guts of navigateTo(), taking the target tab's model/label directly
