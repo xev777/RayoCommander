@@ -43,6 +43,10 @@ public:
     /// Stored as the underlying int of operations::OverwritePolicy; settings doesn't
     /// depend on the operations module just for this one enum, so it's read/written as
     /// a plain int and the caller (MainWindow) casts it.
+    /// 0..3 are operations::OverwritePolicy values (Skip, Overwrite, Rename, OverwriteIfNewer);
+    /// kCopyPolicyAsk (the default) means "show the conflict-comparison dialog when something
+    /// already exists in the destination".
+    static constexpr int kCopyPolicyAsk = 4;
     int copyOverwritePolicy() const;
     void setCopyOverwritePolicy(int policy);
 

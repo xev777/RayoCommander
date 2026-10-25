@@ -16,6 +16,8 @@
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 #include "filesystem/PathUtils.h"
+#include "operations/ConflictScan.h"
+#include "ui/ConflictDialog.h"
 #include "ui/QuickViewWidget.h"
 #include "ui/RemoteCopyDialog.h"
 #include "ui/SyncDirsDialog.h"
@@ -1127,10 +1129,25 @@ void MainWindow::startCopyOrMove(bool move) {
                   description);
 }
 
-void MainWindow::startTransfer(const QVector<QString>& paths, const QString& destinationDir, bool move,
+void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QString& destinationDir, bool move,
                                 core::PanelSide destinationSide, std::optional<core::PanelSide> sourceSide,
                                 const QString& description,
                                 std::optional<operations::OverwritePolicy> overwriteOverride) {
+    // Copying/moving an item into the folder it already lives in would make source and
+    // destination the same file; with an Overwrite policy that truncates the source itself.
+    // Nothing useful can happen, so those items are dropped up front.
+    QVector<QString> paths;
+    int sameLocation = 0;
+    for (const QString& p : requestedPaths) {
+        const QFileInfo src(p);
+        const QFileInfo dst(QDir(destinationDir).filePath(src.fileName()));
+        if (dst.exists() && QFileInfo(src.canonicalFilePath()) == QFileInfo(dst.canonicalFilePath()))
+            ++sameLocation;
+        else
+            paths.push_back(p);
+    }
+    if (sameLocation > 0)
+        statusBar()->showMessage(tr("%1 elemento(s) omitido(s): origen y destino son la misma carpeta.").arg(sameLocation), 6000);
     if (paths.isEmpty())
         return;
 
@@ -1138,9 +1155,23 @@ void MainWindow::startTransfer(const QVector<QString>& paths, const QString& des
     if (const int configured = m_settings.copyThreadCount(); configured > 0)
         options.maxDegreeOfParallelism = configured;
     // 0 ("Automático") keeps CopyOptions' own default heuristic.
-    options.overwrite = static_cast<operations::OverwritePolicy>(m_settings.copyOverwritePolicy());
-    if (overwriteOverride)
+    const int configuredPolicy = m_settings.copyOverwritePolicy();
+    if (overwriteOverride) {
         options.overwrite = *overwriteOverride; // e.g. Synchronize: "newer wins" must replace, whatever the user's default is
+    } else if (configuredPolicy == settings::AppSettings::kCopyPolicyAsk) {
+        // "Ya existe": look for collisions first and let the user compare and decide, instead of
+        // silently skipping (which, for a move, also silently leaves the source in place).
+        const auto scan = operations::findConflicts(QStringList(paths.begin(), paths.end()), destinationDir);
+        options.overwrite = operations::OverwritePolicy::Skip; // nothing to resolve if there are no conflicts
+        if (!scan.conflicts.isEmpty()) {
+            ConflictDialog dialog(scan.conflicts, scan.truncated, move, this);
+            if (dialog.exec() != QDialog::Accepted)
+                return; // cancelled: nothing is copied, moved or deleted
+            options.overwrite = dialog.chosenPolicy();
+        }
+    } else {
+        options.overwrite = static_cast<operations::OverwritePolicy>(configuredPolicy);
+    }
     options.moveAfterCopy = move;
 
     auto* job = new operations::CopyJob(paths, destinationDir, options);

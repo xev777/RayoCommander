@@ -27,6 +27,7 @@ set(RC_UI_SOURCES
     SyntaxHighlighter.cpp
     CommandPaletteDialog.cpp
     QuickViewWidget.cpp
+    ConflictDialog.cpp
     RemoteCopyDialog.cpp
     SyncDirsDialog.cpp
     TerminalPanel.cpp

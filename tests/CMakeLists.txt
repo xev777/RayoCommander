@@ -16,6 +16,7 @@ add_executable(rc_tests
     filesystem/DirectorySyncTest.cpp
     operations/CopyJobTest.cpp
     operations/RateLimiterTest.cpp
+    operations/ConflictScanTest.cpp
     operations/RemoteCommandTest.cpp
     operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp

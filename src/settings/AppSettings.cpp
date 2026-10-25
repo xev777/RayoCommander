@@ -23,7 +23,7 @@ void AppSettings::setCopyThreadCount(int count) {
 }
 
 int AppSettings::copyOverwritePolicy() const {
-    return m_settings.value(QStringLiteral("copy/overwritePolicy"), 0).toInt(); // 0 == OverwritePolicy::Skip
+    return m_settings.value(QStringLiteral("copy/overwritePolicy"), kCopyPolicyAsk).toInt();
 }
 
 void AppSettings::setCopyOverwritePolicy(int policy) {

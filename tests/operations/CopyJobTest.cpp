@@ -308,3 +308,38 @@ TEST_CASE("Pausing before start blocks the copy until resumed", "[CopyJob]") {
     REQUIRE(destFile.open(QIODevice::ReadOnly));
     REQUIRE(destFile.readAll() == content);
 }
+
+TEST_CASE("OverwriteIfNewer replaces only when the source is newer", "[CopyJob]") {
+    QtEventLoopFixture fixture;
+
+    QTemporaryDir sourceDir;
+    QTemporaryDir destDir;
+    REQUIRE(sourceDir.isValid());
+    REQUIRE(destDir.isValid());
+    QDir source(sourceDir.path());
+    QDir dest(destDir.path());
+
+    const QDateTime old = QDateTime::fromSecsSinceEpoch(1'700'000'000);
+    const QDateTime recent = old.addSecs(3600);
+    const auto make = [](const QString& path, const QByteArray& data, const QDateTime& mtime) {
+        QFile f(path);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(data);
+        f.setFileTime(mtime, QFileDevice::FileModificationTime);
+    };
+    make(source.filePath("newer.txt"), "NEW", recent);
+    make(dest.filePath("newer.txt"), "old", old);
+    make(source.filePath("older.txt"), "OLDER-SOURCE", old);
+    make(dest.filePath("older.txt"), "keep-me", recent);
+
+    CopyOptions options;
+    options.overwrite = OverwritePolicy::OverwriteIfNewer;
+    CopyJob job({ source.filePath("newer.txt"), source.filePath("older.txt") }, destDir.path(), options);
+
+    CopyResult result;
+    runUntilFinished(job, result);
+
+    REQUIRE(result.errors.isEmpty());
+    REQUIRE(readAll(dest.filePath("newer.txt")) == "NEW");
+    REQUIRE(readAll(dest.filePath("older.txt")) == "keep-me");
+}

@@ -16,6 +16,7 @@ enum class OverwritePolicy {
     Skip,      // leave the existing destination file untouched
     Overwrite, // replace it
     Rename,    // copy alongside it as "name (2).ext"
+    OverwriteIfNewer, // replace it only when the source was modified more than 2 s after it; else skip
 };
 
 struct CopyOptions {

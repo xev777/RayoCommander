@@ -1,5 +1,6 @@
 add_library(rc_operations STATIC
     CopyJob.cpp
+    ConflictScan.cpp
     RemoteCommand.cpp
 )
 target_include_directories(rc_operations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)

@@ -451,6 +451,17 @@ omiten. La contraseña no se guarda y se entrega a `curl` por stdin, no por la l
 servidor/usuario/ruta se validan y escapan (hay pruebas) para que nada se pueda colar como opción
 o directiva. No se agrega ninguna biblioteca de red.
 
+## Archivo que ya existe (F5 / F6)
+
+Por defecto ("Preguntar" en Opciones), si al copiar o mover algo ya existe en el destino aparece
+la ventana **Ya existe**: una tabla con el archivo nuevo y el existente lado a lado (tamaño, fecha
+y qué es más reciente, también dentro de carpetas) y una elección para toda la operación:
+*Sobrescribir todos*, *Solo si es más nuevo*, *Mantener ambos* (preseleccionado: no pierde nada) u
+*Omitir todos*; *Cancelar* no toca nada. Con **Mover**, el origen se elimina de lo que se copia
+(sobrescrito o renombrado); lo omitido se queda donde está. Copiar/mover un elemento a la carpeta
+donde ya está se ignora (con sobrescritura, truncaría el propio archivo). En Opciones puedes fijar
+una política sin preguntar.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

@@ -91,6 +91,11 @@ public:
                 break;
             case OverwritePolicy::Overwrite:
                 break; // QFile::WriteOnly below truncates the existing file
+            case OverwritePolicy::OverwriteIfNewer:
+                if (QFileInfo(m_dest).lastModified().secsTo(QFileInfo(m_source).lastModified()) > 2)
+                    break; // source is newer: overwrite like above
+                report(0, true, QString(), /*written=*/false); // same age or older: leave it, like Skip
+                return;
             }
         }
 

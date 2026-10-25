@@ -36,10 +36,12 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
     m_overwriteCombo->addItem(tr("Saltar (no sobrescribir)"));
     m_overwriteCombo->addItem(tr("Sobrescribir"));
     m_overwriteCombo->addItem(tr("Renombrar (mantener ambos)"));
+    m_overwriteCombo->addItem(tr("Sobrescribir solo si el origen es más nuevo"));
+    m_overwriteCombo->addItem(tr("Preguntar (mostrar comparación)"));
     m_overwriteCombo->setCurrentIndex(m_settings.copyOverwritePolicy());
     m_overwriteCombo->setToolTip(
-        tr("Qué hacer con F5 cuando un archivo ya existe en el destino. Se aplica a toda la "
-           "operación; no se pregunta archivo por archivo."));
+        tr("Qué hacer con F5/F6 cuando un archivo ya existe en el destino. \"Preguntar\" abre una "
+           "ventana que compara tamaño y fecha de cada conflicto y te deja elegir para toda la operación."));
 
     m_themeCombo = new QComboBox(this);
     // Order matches the id strings AppSettings::themeId()/setThemeId() use.
