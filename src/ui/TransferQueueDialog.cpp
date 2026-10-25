@@ -136,6 +136,16 @@ void TransferRowWidget::onFinished(const CopyResult& result) {
                                 .arg(formatBytes(result.bytesCopied))
                                 .arg(result.errors.isEmpty() ? QString()
                                                               : tr(" — %1 error(es)").arg(result.errors.size())));
+    // A Skip-policy conflict counts as "completed" but writes nothing (and a move leaves the
+    // source in place) -- say so, otherwise "Completado 1/1" looks like the file was moved.
+    const qint64 skipped = result.filesCopied - result.completedPairs.size();
+    if (skipped > 0 && !result.wasCancelled) {
+        m_statusLabel->setText(m_statusLabel->text()
+                               + tr(" — %1 omitido(s): ya existían en el destino (el origen no se tocó). "
+                                    "Cambia la política en Opciones para sobrescribir o renombrar.")
+                                     .arg(skipped));
+        m_statusLabel->setWordWrap(true);
+    }
 }
 
 void TransferRowWidget::updatePauseButtonText() {
@@ -192,7 +202,12 @@ void TransferQueueDialog::enqueue(CopyJob* job, const QString& description) {
         const int index = std::find_if(m_queue.begin(), m_queue.end(),
                                         [job](const Entry& e) { return e.job == job; })
                            - m_queue.begin();
-        if (index >= 0 && index < m_queue.size() && !m_queue[index].started) {
+        if (index < 0 || index >= m_queue.size()) {
+            // Not in the queue any more: the job already finished and was deleted (see the
+            // finished handler below), so this click is the row's "Quitar" on a completed
+            // transfer. `job` is dangling here -- only remove the row, never touch the job.
+            row->deleteLater();
+        } else if (!m_queue[index].started) {
             // Never started: just drop it from the queue, nothing to cancel/finish.
             m_queue.removeAt(index);
             row->deleteLater();
