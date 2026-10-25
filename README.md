@@ -400,6 +400,12 @@ Revisión propia sobre todo lo agregado en las últimas fases (no un audit exter
   conexión de red que cualquiera de ellos puede iniciar es la que el propio Windows hace
   al resolver una ruta UNC que el usuario tecleó a propósito.
 
+## Colores por tipo de archivo
+
+Estilo Total Commander: ejecutables (rojo), comprimidos (naranja), imágenes (magenta),
+audio/video (celeste) y código (verde) se colorean por extensión; el brillo se adapta al
+fondo del tema.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

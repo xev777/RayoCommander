@@ -4,11 +4,40 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QPainter>
 
 #include <algorithm>
 
 namespace rc::ui {
+
+namespace {
+
+// Total-Commander-style per-extension coloring: a handful of built-in categories rather
+// than a user-editable table. Hue is fixed per category; lightness flips with the panel
+// background so the text stays legible on both dark (Classic blue) and light themes.
+QColor categoryColor(const QString& suffix, const QColor& background) {
+    static const QHash<QString, int> hueByExt = [] {
+        QHash<QString, int> h;
+        const auto add = [&h](int hue, std::initializer_list<const char*> exts) {
+            for (const char* e : exts)
+                h.insert(QString::fromLatin1(e), hue);
+        };
+        add(0, { "exe", "bat", "cmd", "com", "msi", "ps1", "sh", "scr" });                // red: executables
+        add(30, { "zip", "7z", "rar", "tar", "gz", "bz2", "xz", "cab", "iso", "tgz" });   // orange: archives
+        add(300, { "jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff", "webp", "svg", "ico" }); // magenta: images
+        add(200, { "mp3", "wav", "flac", "ogg", "mp4", "mkv", "avi", "mov", "wmv", "webm" });  // sky: media
+        add(120, { "cpp", "h", "hpp", "c", "cs", "py", "js", "ts", "java", "rs", "go", "json", "xml", "cmake" }); // green: code
+        return h;
+    }();
+    const auto it = hueByExt.constFind(suffix.toLower());
+    if (it == hueByExt.constEnd())
+        return {};
+    const bool darkBackground = background.lightness() < 128;
+    return QColor::fromHsl(it.value(), 200, darkBackground ? 175 : 70);
+}
+
+} // namespace
 
 PanelItemDelegate::PanelItemDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
 
@@ -33,6 +62,11 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
             foreground = m_theme.hiddenForeground;
         else if (index.column() == PanelTableModel::NameColumn && entry.isDir)
             foreground = m_theme.dirForeground;
+        else if (!entry.isDir) {
+            const QColor byType = categoryColor(QFileInfo(entry.name).suffix(), background);
+            if (byType.isValid())
+                foreground = byType;
+        }
     }
 
     if (marked) {
