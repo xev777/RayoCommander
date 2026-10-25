@@ -16,6 +16,9 @@ Requiere, además de lo que ya pide "Compilar" en el [README](../README.md): Inn
    las DLLs de Qt en el PATH para que el descubrimiento de tests de CTest funcione, y no
    vale la pena resolver eso para un preset que no se usa para desarrollo.)
 
+   (Qt debe incluir el módulo de formatos de imagen para que el visor abra .tif/.webp: 
+   `aqt install-qt windows desktop 6.7.2 win64_msvc2019_64 -O C:\Qt -m qtimageformats`.)
+
 2. Reunir el ejecutable y sus dependencias en `build/deploy/windows`:
    ```
    New-Item -ItemType Directory -Force -Path build\deploy\windows
