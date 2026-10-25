@@ -144,7 +144,7 @@ con el logo de la aplicación, igual que RayoCopy.
   reales y ver su salida, con historial (flechas arriba/abajo) e integrado en la ventana
   en vez de abrir algo aparte, cumple bien su función.
 - **Pestañas por panel** (Ctrl+T abre, Ctrl+W cierra, Ctrl+Tab/Ctrl+Shift+Tab cambia entre
-  ellas, clic o el botón "+" también): cada lado del panel dual admite hasta 5 pestañas
+  ellas, clic o el botón "+" también): cada lado del panel dual admite hasta 10 pestañas
   independientes — su propia carpeta, cursor, marcas y posición de scroll — igual que las
   pestañas de un navegador o terminal. Una pestaña nueva (Ctrl+T o el "+" junto a la barra
   de pestañas) arranca en la carpeta actual de la pestaña activa (duplicarla, no reiniciar
@@ -461,6 +461,18 @@ y qué es más reciente, también dentro de carpetas) y una elección para toda 
 (sobrescrito o renombrado); lo omitido se queda donde está. Copiar/mover un elemento a la carpeta
 donde ya está se ignora (con sobrescritura, truncaría el propio archivo). En Opciones puedes fijar
 una política sin preguntar.
+
+## Barra de marcadores, pestañas y espacio en disco
+
+- **Marcadores a un clic**: una segunda barra bajo la de herramientas con un botón por carpeta
+  favorita (clic = ir en el panel activo; clic derecho = otro panel / pestaña nueva / quitar).
+  *＋ Agregar* guarda la carpeta actual; *⚙ Administrar* abre Ctrl+D. Se oculta desde Opciones.
+- **Pestañas**: hasta **10 por panel**; clic derecho en una pestaña: duplicar, abrir la carpeta en el
+  otro panel, cerrar, cerrar las demás, copiar ruta.
+- **Barra de capacidad del disco** (la verde/amarilla/roja junto a la unidad): un clic abre *Espacio
+  en disco*.
+- **Transferencias**: al terminar, el botón dice *Quitar de la lista* (solo borra la fila del
+  historial, no toca archivos) y hay un botón *Limpiar completadas*.
 
 ## Instalador de Windows
 

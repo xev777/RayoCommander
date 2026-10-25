@@ -24,8 +24,12 @@ public:
     void setUsage(qint64 usedBytes, qint64 totalBytes);
     void clear();
 
+signals:
+    void clicked();
+
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
     qint64 m_usedBytes = 0;
@@ -49,6 +53,8 @@ public:
 
 signals:
     void driveSelected(const QString& rootPath);
+    /// The green/yellow/red capacity bar was clicked: the owner opens the disk-space analyzer.
+    void usageClicked();
 
 private:
     void refresh();

@@ -28,6 +28,9 @@ public:
     explicit TransferRowWidget(operations::CopyJob* job, const QString& description, QWidget* parent = nullptr);
 
     operations::CopyJob* job() const { return m_job; }
+    /// True once the transfer is over (completed, failed or cancelled): the row only remains as a
+    /// record, and its button removes it from the list.
+    bool isFinished() const { return m_finished; }
 
 public slots:
     void onProgress(const rc::operations::CopyProgress& progress);
@@ -55,6 +58,7 @@ private:
     QElapsedTimer m_speedTimer;
     qint64 m_lastBytesForSpeed = 0;
     bool m_started = false;
+    bool m_finished = false;
 };
 
 /// "Administrador de cola de transferencias": groups every F5/F6 operation into one

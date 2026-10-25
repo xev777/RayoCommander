@@ -94,7 +94,7 @@ namespace {
 /// a full PanelTableModel + async scanner + fs-watcher debounce, not a free-floating
 /// bookmark) -- 5 per side is generous for real workflows without letting the "+" button
 /// turn into an accidental resource leak.
-constexpr int kMaxTabsPerSide = 5;
+constexpr int kMaxTabsPerSide = 10;
 
 /// Archive kinds the panel can open "as a folder". Zip uses our own extractor; the rest
 /// are handed to the OS's bsdtar (libarchive: 7z, tar+gzip/bzip2/xz, rar -- read-only).
@@ -272,6 +272,9 @@ void MainWindow::buildUi() {
         t.stack = new QStackedWidget(t.container);
         connect(t.tabBar, &QTabBar::currentChanged, this, [this, side](int index) { onTabActivated(side, index); });
         connect(t.tabBar, &QTabBar::tabCloseRequested, this, [this, side](int index) { closeTab(side, index); });
+        t.tabBar->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(t.tabBar, &QWidget::customContextMenuRequested, this,
+                [this, side](const QPoint& pos) { showTabContextMenu(side, pos); });
 
         t.newTabButton = new QToolButton(t.container);
         t.newTabButton->setText(QStringLiteral("+"));
@@ -370,6 +373,10 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
             [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
     connect(p.view, &PanelTableView::contextMenuRequested, this,
             [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); });
+    connect(p.driveBar, &DriveBar::usageClicked, this, [this, side]() {
+        m_activeSide = side; // the bar belongs to this side: analyze *its* current folder's drive
+        openDiskUsageAnalyzer(panel(side).model->currentPath());
+    });
     connect(p.driveBar, &DriveBar::driveSelected, this, [this, side](const QString& path) { navigateTo(side, path); });
     connect(p.model, &QAbstractItemModel::dataChanged, this, [this, side]() {
         if (side == m_activeSide)
@@ -413,6 +420,48 @@ void MainWindow::addTab(PanelSide side, const QString& path, QString label) {
     // resolves the owning tab by model pointer, not index, so this is safe even if more
     // tabs are opened/closed before the scan finishes).
     navigateTo(side, path);
+}
+
+void MainWindow::showTabContextMenu(PanelSide side, const QPoint& pos) {
+    PanelTabs& t = panelTabs(side);
+    const int index = t.tabBar->tabAt(pos);
+    if (index < 0 || index >= t.tabs.size())
+        return;
+    const QString path = t.tabs[index].model->currentPath();
+    const bool atCap = t.tabs.size() >= kMaxTabsPerSide;
+
+    QMenu menu(this);
+    QAction* duplicate = menu.addAction(tr("Duplicar pestaña"));
+    duplicate->setEnabled(!atCap);
+    if (atCap)
+        duplicate->setToolTip(tr("Máximo %1 pestañas por panel").arg(kMaxTabsPerSide));
+    QAction* openOther = menu.addAction(tr("Abrir esta carpeta en el otro panel"));
+    menu.addSeparator();
+    QAction* close = menu.addAction(tr("Cerrar pestaña"));
+    close->setEnabled(t.tabs.size() > 1);
+    QAction* closeOthers = menu.addAction(tr("Cerrar las demás pestañas"));
+    closeOthers->setEnabled(t.tabs.size() > 1);
+    menu.addSeparator();
+    QAction* copyPath = menu.addAction(tr("Copiar ruta"));
+
+    QAction* chosen = menu.exec(t.tabBar->mapToGlobal(pos));
+    if (!chosen)
+        return;
+    if (chosen == duplicate) {
+        addTab(side, path); // the new tab opens on (and becomes) the duplicated folder
+    } else if (chosen == openOther) {
+        navigateTo(core::otherPanel(side), path);
+    } else if (chosen == close) {
+        closeTab(side, index);
+    } else if (chosen == closeOthers) {
+        // Highest index first so earlier indexes stay valid while removing.
+        for (int i = t.tabs.size() - 1; i >= 0; --i) {
+            if (i != index)
+                closeTab(side, i);
+        }
+    } else if (chosen == copyPath) {
+        QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(path));
+    }
 }
 
 void MainWindow::closeTab(PanelSide side, int index) {
@@ -625,6 +674,90 @@ void MainWindow::buildToolBar() {
                                                  &MainWindow::openCommandPalette);
     paletteAction->setToolTip(tr("Paleta de comandos (Ctrl+Shift+P)"));
     addTool(QStyle::SP_FileDialogDetailedView, tr("Configuración..."), CommandId::OpenOptions);
+
+    // Second row: one-click bookmark buttons (the same list Ctrl+D manages).
+    addToolBarBreak();
+    m_bookmarksBar = addToolBar(tr("Barra de marcadores"));
+    m_bookmarksBar->setObjectName(QStringLiteral("bookmarksBar"));
+    m_bookmarksBar->setMovable(false);
+    m_bookmarksBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    for (QAction* menuAction : menuBar()->actions()) {
+        if (menuAction->menu() && menuAction->text() == tr("Opciones"))
+            menuAction->menu()->addAction(m_bookmarksBar->toggleViewAction());
+    }
+    rebuildBookmarksBar();
+}
+
+void MainWindow::rebuildBookmarksBar() {
+    if (!m_bookmarksBar)
+        return;
+    m_bookmarksBar->clear();
+    const QStringList bookmarks = m_settings.bookmarks();
+    QStyle* st = style();
+
+    QAction* star = m_bookmarksBar->addAction(tr("★ Marcadores:"));
+    star->setToolTip(tr("Carpetas favoritas: clic para ir a ellas en el panel activo; clic derecho para más opciones."));
+    star->setEnabled(false);
+
+    for (const QString& path : bookmarks) {
+        const QFileInfo info(path);
+        QString name = info.fileName();
+        if (name.isEmpty())
+            name = QDir::toNativeSeparators(path); // a drive root has no file name
+        auto* button = new QToolButton(m_bookmarksBar);
+        button->setText(name);
+        button->setIcon(st->standardIcon(QStyle::SP_DirIcon));
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setToolTip(tr("%1\nClic: abrir en el panel activo — clic derecho: más opciones")
+                               .arg(QDir::toNativeSeparators(path)));
+        button->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(button, &QToolButton::clicked, this, [this, path]() {
+            if (!QFileInfo(path).isDir()) {
+                statusBar()->showMessage(tr("La carpeta ya no existe: %1").arg(QDir::toNativeSeparators(path)), 5000);
+                return;
+            }
+            navigateTo(m_activeSide, path);
+            panel(m_activeSide).view->setFocus();
+        });
+        connect(button, &QWidget::customContextMenuRequested, this, [this, button, path](const QPoint& pos) {
+            QMenu menu(this);
+            QAction* here = menu.addAction(tr("Abrir en el panel activo"));
+            QAction* other = menu.addAction(tr("Abrir en el otro panel"));
+            QAction* newTab = menu.addAction(tr("Abrir en una pestaña nueva"));
+            menu.addSeparator();
+            QAction* remove = menu.addAction(tr("Quitar de marcadores"));
+            QAction* chosen = menu.exec(button->mapToGlobal(pos));
+            if (chosen == here) {
+                navigateTo(m_activeSide, path);
+            } else if (chosen == other) {
+                navigateTo(core::otherPanel(m_activeSide), path);
+            } else if (chosen == newTab) {
+                addTab(m_activeSide, path);
+            } else if (chosen == remove) {
+                m_settings.removeBookmark(path);
+                rebuildBookmarksBar();
+            }
+        });
+        m_bookmarksBar->addWidget(button);
+    }
+    if (bookmarks.isEmpty()) {
+        auto* hint = new QLabel(tr(" Sin marcadores todavía — pulsa ＋ para guardar la carpeta actual"), m_bookmarksBar);
+        m_bookmarksBar->addWidget(hint);
+    }
+
+    m_bookmarksBar->addSeparator();
+    QAction* add = m_bookmarksBar->addAction(tr("＋ Agregar"));
+    add->setToolTip(tr("Agregar la carpeta del panel activo a marcadores"));
+    connect(add, &QAction::triggered, this, [this]() {
+        const QString current = panel(m_activeSide).model->currentPath();
+        if (!current.isEmpty()) {
+            m_settings.addBookmark(current);
+            rebuildBookmarksBar();
+        }
+    });
+    QAction* manage = m_bookmarksBar->addAction(tr("⚙ Administrar"));
+    manage->setToolTip(tr("Administrar marcadores (Ctrl+D)"));
+    connect(manage, &QAction::triggered, this, [this]() { openBookmarks(); });
 }
 
 void MainWindow::applyTheme() {
@@ -678,6 +811,12 @@ void MainWindow::applyTheme() {
     m_toolBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 2px; }"
                                              "QToolButton:hover { background-color: %2; }")
                                   .arg(theme.menuBackground.name(), theme.selectionBackground.name()));
+    m_bookmarksBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 3px; }"
+                                                  "QToolButton { color: %3; padding: 1px 6px; }"
+                                                  "QToolButton:hover { background-color: %2; }"
+                                                  "QLabel { color: %3; }")
+                                       .arg(theme.menuBackground.name(), theme.selectionBackground.name(),
+                                            theme.menuForeground.name()));
 }
 
 void MainWindow::retranslateUi() {
@@ -1834,7 +1973,9 @@ void MainWindow::openSearch() {
 
 void MainWindow::openBookmarks() {
     BookmarksDialog dialog(m_settings, panel(m_activeSide).model->currentPath(), this);
-    if (dialog.exec() == QDialog::Accepted)
+    const bool accepted = dialog.exec() == QDialog::Accepted;
+    rebuildBookmarksBar(); // the dialog may have added or removed some even if cancelled
+    if (accepted)
         navigateTo(m_activeSide, dialog.chosenPath());
 }
 

@@ -97,6 +97,10 @@ private:
     /// from the active panel's cursor row.
     void updateQuickView();
     void syncDirectories();
+    /// Right-click on a tab: duplicate, close, close others, open in the other panel.
+    void showTabContextMenu(core::PanelSide side, const QPoint& pos);
+    /// The row of one-click folder buttons under the toolbar (see AppSettings::bookmarks()).
+    void rebuildBookmarksBar();
     void remoteCopy();
     /// Enter on a .zip (or .7z/.tar.gz/.tgz/.tar/.tar.bz2/.tar.xz/.rar via the OS bsdtar):
     /// extracts it into a private temp folder (extractZip() already
@@ -261,6 +265,7 @@ private:
     QString m_zipTempBase;
     bool m_quickViewOn = false;
     QToolBar* m_toolBar = nullptr;
+    QToolBar* m_bookmarksBar = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
     // Free-space text is cached per drive for a few seconds: QStorageInfo is a synchronous
     // volume query (slow on network/sleeping drives) and updateStatusBar() runs on every

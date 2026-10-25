@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLocale>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QStorageInfo>
 #include <QTimer>
@@ -15,6 +16,13 @@ namespace rc::ui {
 CapacityIndicator::CapacityIndicator(QWidget* parent) : QWidget(parent) {
     setFixedWidth(46);
     setMinimumHeight(10);
+    setCursor(Qt::PointingHandCursor);
+}
+
+void CapacityIndicator::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton && rect().contains(event->pos()))
+        emit clicked();
+    QWidget::mouseReleaseEvent(event);
 }
 
 void CapacityIndicator::setTheme(const Theme& theme) {
@@ -32,6 +40,8 @@ void CapacityIndicator::setUsage(qint64 usedBytes, qint64 totalBytes) {
                                 .arg(QLocale().formattedDataSize(usedBytes), QLocale().formattedDataSize(totalBytes))
                                 .arg(qRound(fraction * 100.0))
                           : QString());
+    if (m_hasData)
+        setToolTip(toolTip() + tr("\nClic para analizar el espacio en disco"));
     update();
 }
 
@@ -74,6 +84,7 @@ DriveBar::DriveBar(QWidget* parent) : QWidget(parent) {
     m_combo = new QComboBox(this);
     m_combo->setToolTip(tr("Unidades de disco -- se actualiza sola al conectar/quitar una memoria USB."));
     m_capacity = new CapacityIndicator(this);
+    connect(m_capacity, &CapacityIndicator::clicked, this, &DriveBar::usageClicked);
 
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);

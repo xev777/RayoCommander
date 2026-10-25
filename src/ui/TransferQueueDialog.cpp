@@ -56,6 +56,7 @@ TransferRowWidget::TransferRowWidget(CopyJob* job, const QString& description, Q
     m_pauseButton = new QPushButton(tr("Pausar"), this);
     m_pauseButton->setEnabled(false);
     m_cancelButton = new QPushButton(tr("Cancelar"), this);
+    m_cancelButton->setToolTip(tr("Detiene esta transferencia."));
 
     connect(m_pauseButton, &QPushButton::clicked, this, &TransferRowWidget::togglePause);
     connect(m_cancelButton, &QPushButton::clicked, this, &TransferRowWidget::cancelRequested);
@@ -123,7 +124,9 @@ void TransferRowWidget::onFileFailed(const CopyError& error) {
 
 void TransferRowWidget::onFinished(const CopyResult& result) {
     m_pauseButton->setEnabled(false);
-    m_cancelButton->setText(tr("Quitar"));
+    m_finished = true;
+    m_cancelButton->setText(tr("Quitar de la lista"));
+    m_cancelButton->setToolTip(tr("Solo elimina esta fila del historial. No borra ni deshace nada de lo copiado o movido."));
 
     const QString status = result.wasCancelled ? tr("Cancelado") : tr("Completado");
     m_currentFileBar->setValue(100);
@@ -177,6 +180,15 @@ TransferQueueDialog::TransferQueueDialog(QWidget* parent) : QDialog(parent) {
     connect(m_speedLimitSpin, &QSpinBox::valueChanged, this, &TransferQueueDialog::applySpeedLimit);
     speedRow->addWidget(m_speedLimitSpin);
     speedRow->addStretch(1);
+    auto* clearButton = new QPushButton(tr("Limpiar completadas"), this);
+    clearButton->setToolTip(tr("Quita de la lista todas las transferencias que ya terminaron. No toca ningún archivo."));
+    connect(clearButton, &QPushButton::clicked, this, [this]() {
+        for (auto* row : findChildren<TransferRowWidget*>()) {
+            if (row->isFinished())
+                row->deleteLater();
+        }
+    });
+    speedRow->addWidget(clearButton);
 
     auto* scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
