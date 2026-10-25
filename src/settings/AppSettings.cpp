@@ -54,6 +54,40 @@ void AppSettings::setCompactPanels(bool compact) {
     m_settings.setValue(QStringLiteral("ui/compactPanels"), compact);
 }
 
+bool AppSettings::restoreSession() const {
+    return m_settings.value(QStringLiteral("session/restore"), true).toBool();
+}
+
+void AppSettings::setRestoreSession(bool restore) {
+    m_settings.setValue(QStringLiteral("session/restore"), restore);
+}
+
+QStringList AppSettings::sessionTabs(core::PanelSide side) const {
+    return m_settings
+        .value(side == core::PanelSide::Left ? QStringLiteral("session/leftTabs") : QStringLiteral("session/rightTabs"))
+        .toStringList();
+}
+
+int AppSettings::sessionActiveTab(core::PanelSide side) const {
+    return m_settings
+        .value(side == core::PanelSide::Left ? QStringLiteral("session/leftActive") : QStringLiteral("session/rightActive"), 0)
+        .toInt();
+}
+
+void AppSettings::saveSessionSide(core::PanelSide side, const QStringList& tabs, int activeTab) {
+    const bool left = side == core::PanelSide::Left;
+    m_settings.setValue(left ? QStringLiteral("session/leftTabs") : QStringLiteral("session/rightTabs"), tabs);
+    m_settings.setValue(left ? QStringLiteral("session/leftActive") : QStringLiteral("session/rightActive"), activeTab);
+}
+
+QByteArray AppSettings::windowGeometry() const {
+    return m_settings.value(QStringLiteral("session/geometry")).toByteArray();
+}
+
+void AppSettings::setWindowGeometry(const QByteArray& geometry) {
+    m_settings.setValue(QStringLiteral("session/geometry"), geometry);
+}
+
 int AppSettings::viewMode(core::PanelSide side) const {
     const int mode = m_settings
                          .value(side == core::PanelSide::Left ? QStringLiteral("ui/viewMode/left")

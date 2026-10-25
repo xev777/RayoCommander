@@ -31,6 +31,7 @@ class QStackedWidget;
 class QTabBar;
 class QTimer;
 class QToolBar;
+class QCloseEvent;
 namespace rc::ui { class QuickViewWidget; }
 class QToolButton;
 
@@ -49,6 +50,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget* parent = nullptr);
+    void closeEvent(QCloseEvent* event) override;
     ~MainWindow() override;
 
     // Public so the free helper function buildPanel() (anonymous namespace in

@@ -5,6 +5,7 @@
 
 #include <QPair>
 #include <QSettings>
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -67,6 +68,16 @@ public:
 
     /// Per-side panel column layout: 0 = Completa (all columns), 1 = Media (name, size,
     /// date), 2 = Breve (names only). Out-of-range stored values fall back to 0.
+    /// "Restaurar sesión": the tabs (folder paths) open on each side and which one was active when
+    /// the app closed, plus the window geometry. On by default.
+    bool restoreSession() const;
+    void setRestoreSession(bool restore);
+    QStringList sessionTabs(core::PanelSide side) const;
+    int sessionActiveTab(core::PanelSide side) const;
+    void saveSessionSide(core::PanelSide side, const QStringList& tabs, int activeTab);
+    QByteArray windowGeometry() const;
+    void setWindowGeometry(const QByteArray& geometry);
+
     int viewMode(core::PanelSide side) const;
     void setViewMode(core::PanelSide side, int mode);
 

@@ -109,6 +109,22 @@ TEST_CASE("Panel view mode is per side, defaults to full, and rejects bad values
     REQUIRE(settings.viewMode(PanelSide::Right) == 0);
 }
 
+TEST_CASE("Session (tabs and active tab per side) round-trips and restore defaults to on", "[AppSettings]") {
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    AppSettings settings(tempIniPath(dir));
+
+    REQUIRE(settings.restoreSession());
+    REQUIRE(settings.sessionTabs(PanelSide::Left).isEmpty());
+    settings.saveSessionSide(PanelSide::Left, { "C:/a", "D:/b" }, 1);
+    settings.saveSessionSide(PanelSide::Right, { "C:/z" }, 0);
+    REQUIRE(settings.sessionTabs(PanelSide::Left) == QStringList({ "C:/a", "D:/b" }));
+    REQUIRE(settings.sessionActiveTab(PanelSide::Left) == 1);
+    REQUIRE(settings.sessionTabs(PanelSide::Right) == QStringList({ "C:/z" }));
+    settings.setRestoreSession(false);
+    REQUIRE_FALSE(settings.restoreSession());
+}
+
 TEST_CASE("Directory history is newest-first, deduplicated, and capped", "[AppSettings]") {
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

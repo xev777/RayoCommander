@@ -39,6 +39,7 @@ private:
     QSpinBox* m_compressionLevelSpin;
     QCheckBox* m_showHiddenCheck;
     QCheckBox* m_compactPanelsCheck;
+    QCheckBox* m_restoreSessionCheck;
 };
 
 } // namespace rc::ui

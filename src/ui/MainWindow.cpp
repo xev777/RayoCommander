@@ -34,6 +34,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QCloseEvent>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
@@ -238,8 +239,28 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_translationManager.setLanguage(m_settings.languageId());
 
     const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
-    addTab(PanelSide::Left, home);
-    addTab(PanelSide::Right, home); // runs last, so it's what ends up focused -- reclaimed below
+    // "Restaurar sesión": reopen the tabs each side had when the app last closed (folders that
+    // no longer exist are skipped; with nothing usable saved, a side starts on the home folder).
+    if (m_settings.restoreSession()) {
+        const QByteArray geometry = m_settings.windowGeometry();
+        if (!geometry.isEmpty())
+            restoreGeometry(geometry);
+    }
+    for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+        QStringList tabs;
+        if (m_settings.restoreSession()) {
+            for (const QString& path : m_settings.sessionTabs(side)) {
+                if (QFileInfo(path).isDir() && tabs.size() < kMaxTabsPerSide)
+                    tabs << path;
+            }
+        }
+        if (tabs.isEmpty())
+            tabs << home;
+        for (const QString& path : tabs)
+            addTab(side, path); // the last one added ends up focused -- the active one is restored below
+        if (m_settings.restoreSession())
+            panelTabs(side).tabBar->setCurrentIndex(qBound(0, m_settings.sessionActiveTab(side), tabs.size() - 1));
+    }
 
     // A window-wide shortcut (not routed through KeyDispatcher/PanelTableView like the
     // rest of the keybindings) so it fires no matter which child widget currently has
@@ -420,6 +441,23 @@ void MainWindow::addTab(PanelSide side, const QString& path, QString label) {
     // resolves the owning tab by model pointer, not index, so this is safe even if more
     // tabs are opened/closed before the scan finishes).
     navigateTo(side, path);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
+        const PanelTabs& t = panelTabs(side);
+        QStringList paths;
+        for (const Panel& p : t.tabs) {
+            const QString path = p.model->currentPath();
+            if (!path.isEmpty() && !archivePathFor(path).isEmpty())
+                paths << QFileInfo(archivePathFor(path)).absolutePath(); // an opened zip's temp copy is gone next run
+            else if (!path.isEmpty())
+                paths << path;
+        }
+        m_settings.saveSessionSide(side, paths, t.tabBar->currentIndex());
+    }
+    m_settings.setWindowGeometry(saveGeometry());
+    QMainWindow::closeEvent(event);
 }
 
 void MainWindow::showTabContextMenu(PanelSide side, const QPoint& pos) {
