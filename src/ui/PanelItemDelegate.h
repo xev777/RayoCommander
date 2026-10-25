@@ -4,6 +4,8 @@
 #include "ui/theme/Theme.h"
 
 #include <QFileIconProvider>
+#include <QHash>
+#include <QIcon>
 #include <QStyledItemDelegate>
 
 namespace rc::ui {
@@ -40,6 +42,12 @@ private:
     Theme m_theme;
     bool m_compact = false;
     mutable QFileIconProvider m_iconProvider;
+    /// QFileIconProvider::icon() hits the shell on every call, and paint() runs for every
+    /// visible cell on every repaint (scrolling, cursor moves) -- so resolved icons are cached.
+    /// Keyed per extension for ordinary files, per path for folders and for types whose icon is
+    /// embedded in the file itself (.exe, .lnk, ...). Cleared when it grows past a few thousand.
+    mutable QHash<QString, QIcon> m_iconCache;
+    const QIcon& iconFor(const QString& fullPath, bool isDir) const;
 };
 
 } // namespace rc::ui

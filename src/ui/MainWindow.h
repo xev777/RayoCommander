@@ -262,6 +262,12 @@ private:
     bool m_quickViewOn = false;
     QToolBar* m_toolBar = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
+    // Free-space text is cached per drive for a few seconds: QStorageInfo is a synchronous
+    // volume query (slow on network/sleeping drives) and updateStatusBar() runs on every
+    // navigation, mark and focus change.
+    QString m_freeSpaceKey;
+    QString m_freeSpaceText;
+    qint64 m_freeSpaceStampMs = 0;
     QPointer<operations::CopyJob> m_activeJob;
     TransferQueueDialog* m_transferQueue = nullptr; // lazily created on the first F5/F6
     // Whether each currently in-flight CopyJob is a move (vs. a copy), and which side is

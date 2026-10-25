@@ -9,6 +9,10 @@
 
 #include <algorithm>
 
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+
 namespace rc::filesystem {
 
 DirectoryScanner::DirectoryScanner(QString path, bool includeHidden, QObject* parent)
@@ -41,6 +45,51 @@ void DirectoryScanner::start() {
             // QDirIterator (not QDir::entryInfoList()) specifically so cancel() can
             // interrupt the walk between entries -- entryInfoList() is one opaque call
             // with no way to stop it partway through a huge or slow (network) directory.
+#ifdef Q_OS_WIN
+            // Fast path: one FindFirstFileEx/FindNextFile pass already returns every field
+            // we show -- attributes, size, mtime, reparse tag. The generic path below costs
+            // several extra syscalls per entry (a second stat for isSymLink, two
+            // GetFileAttributes, an access check for isWritable), which on a 4,500-file
+            // folder was ~2 s -- and far worse under antivirus or on OneDrive/network paths.
+            WIN32_FIND_DATAW fd;
+            const QString pattern = QDir::toNativeSeparators(m_path) + QStringLiteral("\\*");
+            HANDLE h = FindFirstFileExW(reinterpret_cast<LPCWSTR>(pattern.utf16()), FindExInfoBasic, &fd,
+                                        FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+            if (h != INVALID_HANDLE_VALUE) {
+                constexpr qint64 kEpochDiff100ns = 116444736000000000LL; // 1601 -> 1970
+                do {
+                    if (m_cancelled->load())
+                        break;
+                    const QString name = QString::fromWCharArray(fd.cFileName);
+                    if (name == QLatin1String(".") || name == QLatin1String(".."))
+                        continue;
+                    const DWORD attrs = fd.dwFileAttributes;
+                    if ((attrs & FILE_ATTRIBUTE_HIDDEN) && !m_includeHidden)
+                        continue;
+
+                    DirectoryEntry entry;
+                    entry.name = name;
+                    entry.isDir = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                    // dwReserved0 holds the reparse tag. Only real symlinks and junctions
+                    // count as links: OneDrive "Files On-Demand" placeholders are reparse
+                    // points too, and flagging every cloud file as a link was just noise.
+                    entry.isSymlinkOrJunction = (attrs & FILE_ATTRIBUTE_REPARSE_POINT)
+                                                && (fd.dwReserved0 == IO_REPARSE_TAG_SYMLINK
+                                                    || fd.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
+                    entry.sizeBytes = entry.isDir
+                                          ? 0
+                                          : (static_cast<qint64>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+                    const qint64 ft = (static_cast<qint64>(fd.ftLastWriteTime.dwHighDateTime) << 32)
+                                      | fd.ftLastWriteTime.dwLowDateTime;
+                    entry.modified = QDateTime::fromMSecsSinceEpoch((ft - kEpochDiff100ns) / 10000);
+                    entry.isHidden = (attrs & FILE_ATTRIBUTE_HIDDEN) != 0;
+                    entry.isSystem = (attrs & FILE_ATTRIBUTE_SYSTEM) != 0;
+                    entry.isReadOnly = (attrs & FILE_ATTRIBUTE_READONLY) != 0;
+                    entries.push_back(std::move(entry));
+                } while (FindNextFileW(h, &fd));
+                FindClose(h);
+            }
+#else
             QDirIterator it(m_path, filters);
             while (it.hasNext()) {
                 if (m_cancelled->load())
@@ -59,6 +108,7 @@ void DirectoryScanner::start() {
                 entry.isReadOnly = !info.isWritable();
                 entries.push_back(std::move(entry));
             }
+#endif
 
             // Matches QDir::entryInfoList(..., QDir::DirsFirst)'s ordering (directories
             // first, then case-insensitive name) since that's what DirectoryListing's

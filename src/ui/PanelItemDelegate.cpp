@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QSet>
 #include <QHash>
 #include <QPainter>
 
@@ -88,7 +89,7 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     if (m_theme.showIcons && model && index.column() == PanelTableModel::NameColumn) {
         const auto& entry = model->entryAt(index.row());
         const QString fullPath = QDir(model->currentPath()).filePath(entry.name);
-        const QIcon icon = m_iconProvider.icon(QFileInfo(fullPath));
+        const QIcon& icon = iconFor(fullPath, entry.isDir);
         constexpr int kIconSize = 16;
         const QRect iconRect(textRect.left(), option.rect.top() + (option.rect.height() - kIconSize) / 2,
                               kIconSize, kIconSize);
@@ -99,6 +100,22 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const QString text = index.data(Qt::DisplayRole).toString();
     painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, text);
     painter->restore();
+}
+
+const QIcon& PanelItemDelegate::iconFor(const QString& fullPath, bool isDir) const {
+    static const QSet<QString> perFileIconTypes = { QStringLiteral("exe"), QStringLiteral("lnk"), QStringLiteral("ico"),
+                                                     QStringLiteral("cur"), QStringLiteral("ani"), QStringLiteral("scr"),
+                                                     QStringLiteral("msi"), QStringLiteral("url"), QStringLiteral("appref-ms") };
+    const QString suffix = QFileInfo(fullPath).suffix().toLower();
+    const QString key = (isDir || perFileIconTypes.contains(suffix)) ? fullPath
+                                                                      : QStringLiteral("*.") + suffix;
+    auto it = m_iconCache.constFind(key);
+    if (it == m_iconCache.constEnd()) {
+        if (m_iconCache.size() > 4000)
+            m_iconCache.clear();
+        it = m_iconCache.insert(key, m_iconProvider.icon(QFileInfo(fullPath)));
+    }
+    return it.value();
 }
 
 QSize PanelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {

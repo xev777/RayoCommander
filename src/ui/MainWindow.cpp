@@ -1913,14 +1913,20 @@ void MainWindow::updateStatusBar() {
                                       .arg(p.model->currentPath()));
     }
 
-    const QStorageInfo storage(p.model->currentPath());
-    if (storage.isValid() && storage.isReady()) {
-        m_freeSpaceLabel->setText(tr("Libre: %1 de %2")
-                                       .arg(QLocale().formattedDataSize(storage.bytesAvailable()),
-                                            QLocale().formattedDataSize(storage.bytesTotal())));
-    } else {
-        m_freeSpaceLabel->clear();
+    const QString currentPath = p.model->currentPath();
+    const QString driveKey = currentPath.mid(1, 1) == QLatin1String(":") ? currentPath.left(2).toUpper() : currentPath;
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (driveKey != m_freeSpaceKey || nowMs - m_freeSpaceStampMs > 5000) {
+        const QStorageInfo storage(currentPath);
+        m_freeSpaceText = (storage.isValid() && storage.isReady())
+                              ? tr("Libre: %1 de %2")
+                                    .arg(QLocale().formattedDataSize(storage.bytesAvailable()),
+                                         QLocale().formattedDataSize(storage.bytesTotal()))
+                              : QString();
+        m_freeSpaceKey = driveKey;
+        m_freeSpaceStampMs = nowMs;
     }
+    m_freeSpaceLabel->setText(m_freeSpaceText);
 }
 
 namespace {
