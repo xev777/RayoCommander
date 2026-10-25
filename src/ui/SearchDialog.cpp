@@ -3,6 +3,7 @@
 
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -12,6 +13,7 @@
 #include <QLocale>
 #include <QPushButton>
 #include <QStorageInfo>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace rc::ui {
@@ -19,10 +21,11 @@ namespace rc::ui {
 namespace {
 constexpr int kScopeCurrentFolder = 0;
 constexpr int kScopeWholeComputer = 1;
+constexpr int kScopeInstantIndex = 2;
 } // namespace
 
-SearchDialog::SearchDialog(QString startDirectory, QWidget* parent)
-    : QDialog(parent), m_startDirectory(std::move(startDirectory)) {
+SearchDialog::SearchDialog(QString startDirectory, filesystem::FileIndex* index, QWidget* parent)
+    : QDialog(parent), m_startDirectory(std::move(startDirectory)), m_index(index) {
     setWindowTitle(tr("Buscar archivos (Alt+F7)"));
     setFixedSize(640, 520);
 
@@ -38,12 +41,27 @@ SearchDialog::SearchDialog(QString startDirectory, QWidget* parent)
     m_scopeCombo->setToolTip(
         tr("\"Todo el equipo\" busca en todas las unidades listas (discos internos, USB conectados...), "
            "una tras otra."));
+    if (m_index) {
+        m_scopeCombo->addItem(tr("Índice instantáneo (todo el equipo)"));
+        m_scopeCombo->setItemData(kScopeInstantIndex,
+                                  tr("Busca por nombre en un índice en memoria de los discos locales: los resultados aparecen "
+                                     "al escribir. Es una instantánea: usa \"Reconstruir índice\" para incluir archivos nuevos."),
+                                  Qt::ToolTipRole);
+    }
     connect(m_scopeCombo, &QComboBox::currentIndexChanged, this, &SearchDialog::updateScopeLabel);
 
     m_patternEdit = new QLineEdit(this);
     m_patternEdit->setPlaceholderText(tr("*.txt; foto_*.jpg; informe*..."));
     m_patternEdit->setText(QStringLiteral("*"));
     connect(m_patternEdit, &QLineEdit::returnPressed, this, &SearchDialog::runSearch);
+    m_instantTimer = new QTimer(this);
+    m_instantTimer->setSingleShot(true);
+    m_instantTimer->setInterval(120);
+    connect(m_instantTimer, &QTimer::timeout, this, &SearchDialog::runInstantSearch);
+    connect(m_patternEdit, &QLineEdit::textChanged, this, [this]() {
+        if (m_index && m_scopeCombo->currentIndex() == kScopeInstantIndex)
+            m_instantTimer->start(); // type-ahead: no Enter needed in the instant scope
+    });
 
     m_contentEdit = new QLineEdit(this);
     m_contentEdit->setPlaceholderText(tr("Opcional: texto que debe contener el archivo"));
@@ -82,8 +100,30 @@ SearchDialog::SearchDialog(QString startDirectory, QWidget* parent)
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
+    m_rebuildIndexButton = new QPushButton(tr("Reconstruir índice"), this);
+    m_rebuildIndexButton->setVisible(false);
+    m_rebuildIndexButton->setToolTip(tr("Vuelve a recorrer los discos locales para incluir archivos nuevos o movidos."));
+    connect(m_rebuildIndexButton, &QPushButton::clicked, this, [this]() {
+        if (m_index) {
+            m_index->rebuild(filesystem::FileIndex::defaultRoots());
+            updateIndexStatus();
+        }
+    });
+    if (m_index) {
+        connect(m_index, &filesystem::FileIndex::buildProgress, this, [this](qint64 n) {
+            if (m_scopeCombo->currentIndex() == kScopeInstantIndex)
+                m_statusLabel->setText(tr("Indexando… %1 elementos").arg(n));
+        });
+        connect(m_index, &filesystem::FileIndex::ready, this, [this]() {
+            updateIndexStatus();
+            if (m_scopeCombo->currentIndex() == kScopeInstantIndex)
+                runInstantSearch();
+        });
+    }
+
     auto* bottomRow = new QHBoxLayout;
     bottomRow->addWidget(m_openLocationButton);
+    bottomRow->addWidget(m_rebuildIndexButton);
     bottomRow->addStretch(1);
     bottomRow->addWidget(buttons);
 
@@ -100,7 +140,64 @@ SearchDialog::SearchDialog(QString startDirectory, QWidget* parent)
 
 SearchDialog::~SearchDialog() = default;
 
+void SearchDialog::updateIndexStatus() {
+    if (!m_index)
+        return;
+    if (m_index->isBuilding()) {
+        m_statusLabel->setText(tr("Indexando los discos locales…"));
+    } else if (m_index->hasData()) {
+        m_statusLabel->setText(tr("Índice de %1: %2 elementos.")
+                                   .arg(m_index->builtAt().toString(QStringLiteral("yyyy-MM-dd HH:mm")))
+                                   .arg(m_index->entryCount()));
+    } else {
+        m_statusLabel->setText(tr("Aún no hay índice."));
+    }
+}
+
+void SearchDialog::runInstantSearch() {
+    if (!m_index || m_scopeCombo->currentIndex() != kScopeInstantIndex)
+        return;
+    if (!m_index->hasData()) {
+        if (!m_index->isBuilding())
+            m_index->rebuild(filesystem::FileIndex::defaultRoots()); // first use: build it now
+        updateIndexStatus();
+        return;
+    }
+    const QString pattern = m_patternEdit->text().trimmed();
+    m_results.clear();
+    m_resultsList->clear();
+    m_openLocationButton->setEnabled(false);
+    if (pattern.isEmpty() || pattern == QLatin1String("*")) {
+        updateIndexStatus();
+        return;
+    }
+    QElapsedTimer timer;
+    timer.start();
+    const auto results = m_index->search(pattern, 2000);
+    onResultsFound(results);
+    m_statusLabel->setText(tr("%1 resultado(s) en %2 ms — índice de %3 (%4 elementos)%5")
+                               .arg(results.size())
+                               .arg(timer.elapsed())
+                               .arg(m_index->builtAt().toString(QStringLiteral("yyyy-MM-dd HH:mm")))
+                               .arg(m_index->entryCount())
+                               .arg(results.size() >= 2000 ? tr(" — mostrando los primeros 2000") : QString()));
+    if (results.isEmpty())
+        m_resultsList->addItem(tr("Sin resultados."));
+}
+
 void SearchDialog::updateScopeLabel() {
+    const bool instant = m_scopeCombo->currentIndex() == kScopeInstantIndex;
+    m_contentEdit->setEnabled(!instant); // the index holds names only
+    if (m_rebuildIndexButton)
+        m_rebuildIndexButton->setVisible(instant);
+    if (instant) {
+        m_scopeInfoLabel->setText(tr("Buscando en: índice instantáneo (nombres de archivo de los discos locales) — escribe para buscar"));
+        m_scopeInfoLabel->setToolTip(QString());
+        updateIndexStatus();
+        if (m_index && !m_index->hasData() && !m_index->isBuilding())
+            m_index->rebuild(filesystem::FileIndex::defaultRoots());
+        return;
+    }
     QString text;
     if (m_scopeCombo->currentIndex() == kScopeWholeComputer) {
         text = tr("Buscando en: todo el equipo (todas las unidades listas)");

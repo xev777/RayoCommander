@@ -14,6 +14,7 @@ add_executable(rc_tests
     filesystem/FileSearchEngineTest.cpp
     filesystem/DirectoryScannerTest.cpp
     filesystem/DirectorySyncTest.cpp
+    filesystem/FileIndexTest.cpp
     operations/CopyJobTest.cpp
     operations/RateLimiterTest.cpp
     operations/ConflictScanTest.cpp

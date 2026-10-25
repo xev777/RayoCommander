@@ -31,6 +31,7 @@ class QStackedWidget;
 class QTabBar;
 class QTimer;
 class QToolBar;
+namespace rc::filesystem { class FileIndex; }
 class QCloseEvent;
 namespace rc::ui { class QuickViewWidget; }
 class QToolButton;
@@ -274,6 +275,7 @@ private:
     bool m_quickViewOn = false;
     QToolBar* m_toolBar = nullptr;
     QToolBar* m_bookmarksBar = nullptr;
+    filesystem::FileIndex* m_fileIndex = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
     // Free-space text is cached per drive for a few seconds: QStorageInfo is a synchronous
     // volume query (slow on network/sleeping drives) and updateStatusBar() runs on every

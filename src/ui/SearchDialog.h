@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "filesystem/FileIndex.h"
 #include "filesystem/FileSearchEngine.h"
 
 #include <QDialog>
@@ -13,6 +14,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QTimer;
 
 namespace rc::ui {
 
@@ -30,7 +32,9 @@ namespace rc::ui {
 class SearchDialog : public QDialog {
     Q_OBJECT
 public:
-    explicit SearchDialog(QString startDirectory, QWidget* parent = nullptr);
+    /// `index` (optional, owned by the caller) enables the "Índice instantáneo" scope: results appear
+    /// as you type, from an in-memory snapshot of every file name on the local drives.
+    explicit SearchDialog(QString startDirectory, filesystem::FileIndex* index = nullptr, QWidget* parent = nullptr);
     ~SearchDialog() override;
 
     /// Valid after the dialog is accepted (a result was double-clicked/opened).
@@ -39,6 +43,9 @@ public:
 
 private:
     void runSearch();
+    /// Instant-index scope: query the index with the current text (debounced as you type).
+    void runInstantSearch();
+    void updateIndexStatus();
     void cancelSearch();
     void onResultsFound(QVector<filesystem::SearchResult> batch);
     void onScanning(const QString& currentDirectory);
@@ -53,6 +60,9 @@ private:
     QStringList resolveSearchRoots() const;
 
     QString m_startDirectory;
+    filesystem::FileIndex* m_index = nullptr;
+    QTimer* m_instantTimer = nullptr;
+    QPushButton* m_rebuildIndexButton = nullptr;
     std::unique_ptr<filesystem::FileSearchEngine> m_engine;
     QVector<filesystem::SearchResult> m_results;
 

@@ -16,6 +16,7 @@
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 #include "filesystem/PathUtils.h"
+#include "filesystem/FileIndex.h"
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
 #include "ui/ConflictDialog.h"
@@ -225,6 +226,11 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     buildUi();
+
+    // Instant-search index: reloaded from its last snapshot in the background; built on first use.
+    m_fileIndex = new filesystem::FileIndex(
+        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("name-index.bin")), this);
+    m_fileIndex->loadFromDisk();
 
     connect(&m_themeManager, &ThemeManager::themeChanged, this, [this](const Theme&) { applyTheme(); });
     connect(&m_translationManager, &i18n::TranslationManager::languageChanged, this,
@@ -2104,7 +2110,7 @@ void MainWindow::extractSelectedZip() {
 }
 
 void MainWindow::openSearch() {
-    SearchDialog dialog(panel(m_activeSide).model->currentPath(), this);
+    SearchDialog dialog(panel(m_activeSide).model->currentPath(), m_fileIndex, this);
     if (dialog.exec() != QDialog::Accepted)
         return;
 
