@@ -16,6 +16,7 @@
 #include "ui/PanelItemDelegate.h"
 #include "ui/PanelTableModel.h"
 #include "filesystem/PathUtils.h"
+#include "filesystem/ErrorMessages.h"
 #include "filesystem/FileIndex.h"
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
@@ -1618,7 +1619,9 @@ void MainWindow::quickRename() {
         return;
     }
     if (!QFile::rename(oldPath, newPath)) {
-        QMessageBox::warning(this, tr("Renombrar"), tr("No se pudo renombrar \"%1\".").arg(oldName));
+        const QString reason = filesystem::explainFileFailure(oldPath, filesystem::FileAccess::Delete, QString());
+        QMessageBox::warning(this, tr("Renombrar"),
+                              tr("No se pudo renombrar \"%1\".").arg(oldName) + (reason.isEmpty() ? QString() : QStringLiteral("\n\n") + reason));
         return;
     }
 
@@ -1641,7 +1644,10 @@ void MainWindow::createDirectory() {
         return;
 
     if (!QDir(p.model->currentPath()).mkpath(name)) {
-        QMessageBox::warning(this, tr("Crear directorio"), tr("No se pudo crear \"%1\".").arg(name));
+        const QString reason = filesystem::explainFileFailure(QDir(p.model->currentPath()).filePath(name),
+                                                              filesystem::FileAccess::Write, QString());
+        QMessageBox::warning(this, tr("Crear directorio"),
+                              tr("No se pudo crear \"%1\".").arg(name) + (reason.isEmpty() ? QString() : QStringLiteral("\n\n") + reason));
         return;
     }
 
@@ -1714,8 +1720,10 @@ void MainWindow::deleteSelected() {
         QString pathInTrash; // filled on Linux/macOS; on Windows the Recycle Bin is searched by name instead
         if (QFile::moveToTrash(path, &pathInTrash))
             undo.pairs.push_back({ path, pathInTrash });
-        else
-            failed << QFileInfo(path).fileName();
+        else {
+            const QString reason = filesystem::explainFileFailure(path, filesystem::FileAccess::Delete, QString());
+            failed << (QFileInfo(path).fileName() + (reason.isEmpty() ? QString() : QStringLiteral(" — ") + reason));
+        }
     }
     if (!undo.pairs.isEmpty()) {
         undo.description = tr("Borrar %1 elemento(s)").arg(undo.pairs.size());
@@ -1724,7 +1732,7 @@ void MainWindow::deleteSelected() {
     }
     if (!failed.isEmpty()) {
         QMessageBox::warning(this, tr("Borrar"),
-                              tr("No se pudo enviar a la papelera: %1").arg(failed.join(QStringLiteral(", "))));
+                              tr("No se pudo enviar a la papelera:\n\n%1").arg(failed.join(QStringLiteral("\n"))));
     }
     navigateTo(m_activeSide, p.model->currentPath());
 }
@@ -1990,7 +1998,9 @@ void MainWindow::splitFile() {
 
     QFile source(path);
     if (!source.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, tr("Dividir archivo"), tr("No se pudo abrir el archivo."));
+        QMessageBox::warning(this, tr("Dividir archivo"),
+                              tr("No se pudo abrir el archivo.") + QStringLiteral("\n\n")
+                                  + filesystem::explainFileFailure(path, filesystem::FileAccess::Read, QString()));
         return;
     }
 
@@ -2002,13 +2012,25 @@ void MainWindow::splitFile() {
         ++partIndex;
         QFile part(QStringLiteral("%1.%2").arg(path).arg(partIndex, 3, 10, QLatin1Char('0')));
         if (!part.open(QIODevice::WriteOnly)) {
-            QMessageBox::warning(this, tr("Dividir archivo"), tr("No se pudo crear la parte %1.").arg(partIndex));
+            QMessageBox::warning(this, tr("Dividir archivo"),
+                                  tr("No se pudo crear la parte %1.").arg(partIndex) + QStringLiteral("\n\n")
+                                      + filesystem::explainFileFailure(part.fileName(), filesystem::FileAccess::Write, QString()));
             return;
         }
         qint64 written = 0;
         while (written < chunkSize && !source.atEnd()) {
             const QByteArray buffer = source.read(std::min(chunkSize - written, bufferSize));
-            part.write(buffer);
+            if (part.write(buffer) != buffer.size()) {
+                // Typically a full disk: stop instead of leaving a silently truncated part behind.
+                const QString partPath = part.fileName();
+                part.close();
+                QFile::remove(partPath);
+                QMessageBox::warning(this, tr("Dividir archivo"),
+                                      tr("Se interrumpió al escribir la parte %1.").arg(partIndex) + QStringLiteral("\n\n")
+                                          + filesystem::explainFileFailure(partPath, filesystem::FileAccess::Write,
+                                                                          tr("Comprueba que hay espacio libre en el disco.")));
+                return;
+            }
             written += buffer.size();
         }
         QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
@@ -2056,17 +2078,35 @@ void MainWindow::joinFiles() {
 
     QFile output(outputPath);
     if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        QMessageBox::warning(this, tr("Unir archivos"), tr("No se pudo crear %1.").arg(baseName));
+        QMessageBox::warning(this, tr("Unir archivos"),
+                              tr("No se pudo crear %1.").arg(baseName) + QStringLiteral("\n\n")
+                                  + filesystem::explainFileFailure(outputPath, filesystem::FileAccess::Write, QString()));
         return;
     }
 
     constexpr qint64 bufferSize = 1024 * 1024;
     for (const QString& partName : parts) {
         QFile part(dir.filePath(partName));
-        if (!part.open(QIODevice::ReadOnly))
-            continue;
+        if (!part.open(QIODevice::ReadOnly)) {
+            // Skipping a part would silently produce a corrupt file -- stop and say which one.
+            output.close();
+            QFile::remove(outputPath);
+            QMessageBox::warning(this, tr("Unir archivos"),
+                                  tr("No se pudo leer la parte \"%1\"; no se creó el archivo unido.").arg(partName)
+                                      + QStringLiteral("\n\n")
+                                      + filesystem::explainFileFailure(part.fileName(), filesystem::FileAccess::Read, QString()));
+            return;
+        }
         while (!part.atEnd()) {
-            output.write(part.read(bufferSize));
+            const QByteArray chunk = part.read(bufferSize);
+            if (output.write(chunk) != chunk.size()) {
+                const QString reason = filesystem::explainFileFailure(outputPath, filesystem::FileAccess::Write,
+                                                                      tr("Comprueba que hay espacio libre en el disco."));
+                output.close();
+                QFile::remove(outputPath);
+                QMessageBox::warning(this, tr("Unir archivos"), tr("Se interrumpió al escribir el archivo unido.") + QStringLiteral("\n\n") + reason);
+                return;
+            }
             QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
         }
     }
@@ -2440,9 +2480,10 @@ void MainWindow::openFileWithDefaultApp(const QString& path, bool elevated) {
                                             pathW.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     const auto code = reinterpret_cast<INT_PTR>(result);
     if (code <= 32 && code != ERROR_CANCELLED) {
+        const QString reason = filesystem::explainShellExecuteError(static_cast<long>(code));
         QMessageBox::warning(this, tr("Abrir"),
-                              tr("No se pudo abrir \"%1\": no hay una aplicación asociada, o falló al iniciarse.")
-                                  .arg(QFileInfo(path).fileName()));
+                              tr("No se pudo abrir \"%1\".").arg(QFileInfo(path).fileName()) + QStringLiteral("\n\n")
+                                  + (reason.isEmpty() ? tr("No hay una aplicación asociada, o falló al iniciarse.") : reason));
     }
 #else
     Q_UNUSED(elevated); // no equivalent concept via QDesktopServices on macOS/Linux

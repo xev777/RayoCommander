@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "operations/CopyJob.h"
+#include "filesystem/ErrorMessages.h"
 #include "filesystem/PathUtils.h"
 
 #include <QDir>
@@ -112,11 +113,11 @@ private:
         QFile source(m_source);
         QFile dest(m_dest);
         if (!source.open(QIODevice::ReadOnly)) {
-            report(0, false, QStringLiteral("No se pudo abrir el archivo de origen"));
+            report(0, false, filesystem::explainFileFailure(m_source, filesystem::FileAccess::Read, QStringLiteral("No se pudo abrir el archivo de origen")));
             return;
         }
         if (!dest.open(QIODevice::WriteOnly)) {
-            report(0, false, QStringLiteral("No se pudo crear el archivo de destino"));
+            report(0, false, filesystem::explainFileFailure(m_dest, filesystem::FileAccess::Write, QStringLiteral("No se pudo crear el archivo de destino")));
             return;
         }
 
@@ -145,13 +146,13 @@ private:
             if (chunk.isEmpty() && source.error() != QFile::NoError) {
                 m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
                 m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
-                report(0, false, QStringLiteral("Error al leer el archivo de origen"));
+                report(0, false, filesystem::explainFileFailure(m_source, filesystem::FileAccess::Read, QStringLiteral("Error al leer el archivo de origen")));
                 return;
             }
             if (dest.write(chunk) != chunk.size()) {
                 m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
                 m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
-                report(0, false, QStringLiteral("Error al escribir el archivo de destino"));
+                report(0, false, filesystem::explainFileFailure(m_dest, filesystem::FileAccess::Write, QStringLiteral("Error al escribir el archivo de destino (¿disco lleno?)")));
                 return;
             }
 
@@ -176,7 +177,10 @@ private:
             // this as a failure (rather than silently swallowing it) is what keeps
             // CopyJob::finalize() from then treating the move as "fully clean" and
             // recursively deleting the source tree -- see the moveAfterCopy comment.
-            report(0, false, QStringLiteral("Copiado, pero no se pudo borrar el origen"));
+            {
+                const QString reason = filesystem::explainFileFailure(m_source, filesystem::FileAccess::Delete, QString());
+                report(0, false, QStringLiteral("Copiado, pero no se pudo borrar el origen") + (reason.isEmpty() ? QString() : QStringLiteral(": ") + reason));
+            }
             return;
         }
         report(m_sizeBytes, true, QString());

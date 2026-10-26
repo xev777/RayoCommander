@@ -128,7 +128,8 @@ void TransferRowWidget::onFinished(const CopyResult& result) {
     m_cancelButton->setText(tr("Quitar de la lista"));
     m_cancelButton->setToolTip(tr("Solo elimina esta fila del historial. No borra ni deshace nada de lo copiado o movido."));
 
-    const QString status = result.wasCancelled ? tr("Cancelado") : tr("Completado");
+    const QString status = result.wasCancelled ? tr("Cancelado")
+                           : (result.errors.isEmpty() ? tr("Completado") : tr("Terminado con errores"));
     m_currentFileBar->setValue(100);
     m_overallBar->setValue(100);
     setElidedText(m_currentFileLabel, status);

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/RemoteCopyDialog.h"
 
+#include "filesystem/ErrorMessages.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
@@ -381,7 +383,10 @@ void RemoteCopyDialog::finishJob(int exitCode, bool crashed) {
         log(tr("  correcto"));
     } else {
         ++m_failed;
-        log(tr("  error (código %1) %2").arg(exitCode).arg(output.left(300)));
+        const bool sftp = static_cast<RemoteProtocol>(m_protocol->currentData().toInt()) == RemoteProtocol::Sftp;
+        const QString friendly = sftp ? filesystem::explainScpFailure(exitCode, output) : filesystem::explainCurlExit(exitCode);
+        log(friendly.isEmpty() ? tr("  error (código %1) %2").arg(exitCode).arg(output.left(300))
+                               : tr("  error: %1 (código %2)").arg(friendly).arg(exitCode));
     }
     runNext();
 }

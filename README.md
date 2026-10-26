@@ -494,6 +494,18 @@ una política sin preguntar.
 - **Atrás/Adelante con historial**: la flechita junto a los botones lista las carpetas visitadas y
   salta varias de una vez.
 
+## Errores en lenguaje claro
+
+Los errores del sistema se traducen a un mensaje que dice qué pasó y qué hacer, p. ej. *"El archivo está
+en uso por otro programa. Ciérralo e inténtalo de nuevo."*, *"No hay espacio suficiente en el disco de
+destino"*, *"La ruta es demasiado larga (más de 260 caracteres)"*, *"Acceso denegado: ... ejecuta la
+acción como administrador"*, archivos solo-en-la-nube de OneDrive, unidades de red caídas, antivirus,
+disco protegido contra escritura... Al fallar una operación se repite la apertura con `CreateFile` para
+leer el código exacto de Windows (en Linux/macOS, `errno`); solo ocurre en el camino de error. Cubre
+copiar/mover, renombrar, crear carpeta, borrar, abrir, dividir/unir (que además ya no produce un
+archivo truncado en silencio) y FTP/FTPS/SFTP (códigos de `curl` y mensajes de `scp`). Los avisos y
+errores internos van a `%APPDATA%\RayoCommander\RayoCommanderayocommander.log`.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),
