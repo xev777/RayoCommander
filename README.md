@@ -474,6 +474,26 @@ una política sin preguntar.
 - **Transferencias**: al terminar, el botón dice *Quitar de la lista* (solo borra la fila del
   historial, no toca archivos) y hay un botón *Limpiar completadas*.
 
+## Más comodidades
+
+- **Deshacer (Ctrl+Z)** cubre copiar, mover, renombrar, crear carpeta y **borrar** (restaura desde
+  la Papelera de Windows con el verbo "Restaurar" del propio Shell).
+- **Mover en el mismo disco = renombrar**: instantáneo, sin importar el tamaño; entre discos copia y
+  borra como antes. Se puede deshacer.
+- **Espacio insuficiente**: antes de copiar/mover se comprueba el destino; si no cabe, no se copia
+  nada y la fila de transferencias explica por qué.
+- **Copiar ruta completa** (Ctrl+Shift+C / menú contextual) y **copiar nombre**.
+- **Búsqueda instantánea** (Alt+F7 → *Índice instantáneo*): índice en memoria de los nombres de los
+  discos locales (≈1,8 millones de entradas en ~0,1 s, resultados mientras escribes; admite `*`, `?` y
+  varios términos con `;`). Es una instantánea guardada en disco: *Reconstruir índice* incluye archivos
+  nuevos (no usa el diario NTFS, así que no requiere administrador). Los resultados borrados se filtran.
+- **Restaurar sesión**: al iniciar vuelven las pestañas, la activa y el tamaño de la ventana
+  (desactivable en Opciones).
+- **Vista de miniaturas** (Ctrl+F4): filas altas con miniatura real de las imágenes (se cargan en
+  segundo plano y se cachean) o icono grande.
+- **Atrás/Adelante con historial**: la flechita junto a los botones lista las carpetas visitadas y
+  salta varias de una vez.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/ViewerDialog.h"
+#include "ui/ImageFormats.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -21,15 +22,7 @@ namespace {
 constexpr qint64 kWindowBytes = 5 * 1024 * 1024;
 
 bool looksLikeImage(const QString& path) {
-    const QByteArray suffix = QFileInfo(path).suffix().toLower().toLatin1();
-    // Asking the actually-loaded QImageReader plugins (not a hardcoded list) means this
-    // stays accurate to whatever formats this particular build/platform can really
-    // decode -- e.g. SVG only counts if the svg imageformat plugin is present.
-    for (const QByteArray& format : QImageReader::supportedImageFormats()) {
-        if (format.toLower() == suffix)
-            return true;
-    }
-    return false;
+    return isDecodableImageSuffix(QFileInfo(path).suffix());
 }
 } // namespace
 

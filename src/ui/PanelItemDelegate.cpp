@@ -5,6 +5,12 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSet>
+#include <QImageReader>
+#include "ui/ImageFormats.h"
+#include <QPointer>
+#include <QFile>
+#include <QRunnable>
+#include <QThreadPool>
 #include <QHash>
 #include <QPainter>
 
@@ -86,7 +92,24 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const int padding = m_compact ? 2 : 4;
     QRect textRect = option.rect.adjusted(padding, 0, -padding, 0);
 
-    if (m_theme.showIcons && model && index.column() == PanelTableModel::NameColumn) {
+    if (m_thumbnails && model && index.column() == PanelTableModel::NameColumn) {
+        const auto& entry = model->entryAt(index.row());
+        const QString fullPath = QDir(model->currentPath()).filePath(entry.name);
+        const int box = option.rect.height() - 8;
+        const QRect boxRect(textRect.left(), option.rect.top() + 4, box, box);
+        const QPixmap thumb = entry.isParentDir || entry.isDir ? QPixmap() : thumbnailFor(fullPath, entry.modified);
+        if (!thumb.isNull()) {
+            const QPixmap scaled = thumb.size().width() > box || thumb.size().height() > box
+                                       ? thumb.scaled(box, box, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                                       : thumb;
+            painter->drawPixmap(boxRect.left() + (box - scaled.width()) / 2, boxRect.top() + (box - scaled.height()) / 2, scaled);
+        } else {
+            const QIcon& icon = iconFor(fullPath, entry.isDir);
+            const int iconSize = qMin(box, 40);
+            icon.paint(painter, QRect(boxRect.left() + (box - iconSize) / 2, boxRect.top() + (box - iconSize) / 2, iconSize, iconSize));
+        }
+        textRect.setLeft(boxRect.right() + 10);
+    } else if (m_theme.showIcons && model && index.column() == PanelTableModel::NameColumn) {
         const auto& entry = model->entryAt(index.row());
         const QString fullPath = QDir(model->currentPath()).filePath(entry.name);
         const QIcon& icon = iconFor(fullPath, entry.isDir);
@@ -100,6 +123,43 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     const QString text = index.data(Qt::DisplayRole).toString();
     painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, text);
     painter->restore();
+}
+
+QPixmap PanelItemDelegate::thumbnailFor(const QString& fullPath, const QDateTime& modified) const {
+    const QFileInfo info(fullPath);
+    if (!isDecodableImageSuffix(info.suffix()) || info.size() > 64LL * 1024 * 1024)
+        return {};
+
+    const QString key = fullPath + QLatin1Char('|') + QString::number(modified.toMSecsSinceEpoch());
+    if (const QPixmap* cached = m_thumbCache.object(key))
+        return *cached;
+    if (!m_thumbPending.contains(key)) {
+        m_thumbPending.insert(key);
+        QPointer<PanelItemDelegate> self(const_cast<PanelItemDelegate*>(this));
+        QThreadPool::globalInstance()->start(QRunnable::create([self, fullPath, key]() {
+            QImageReader reader(fullPath);
+            reader.setAutoTransform(true);
+            const QSize size = reader.size();
+            if (size.isValid())
+                reader.setScaledSize(size.scaled(112, 112, Qt::KeepAspectRatio)); // decode small: fast for big photos
+            const QImage image = reader.read();
+            QObject* target = self.data();
+            if (!target)
+                return; // the delegate (its panel) is gone: nothing to deliver to
+            QMetaObject::invokeMethod(
+                target,
+                [self, key, image]() {
+                    if (!self)
+                        return;
+                    self->m_thumbPending.remove(key);
+                    // A failed decode is cached as an empty pixmap too, so it is not retried on every repaint.
+                    self->m_thumbCache.insert(key, new QPixmap(image.isNull() ? QPixmap() : QPixmap::fromImage(image)));
+                    emit self->thumbnailReady();
+                },
+                Qt::QueuedConnection);
+        }));
+    }
+    return {};
 }
 
 const QIcon& PanelItemDelegate::iconFor(const QString& fullPath, bool isDir) const {
@@ -122,6 +182,8 @@ QSize PanelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
     QFontMetrics metrics(effectiveFont());
     const int iconSize = m_compact ? 14 : 16;
     const int contentHeight = m_theme.showIcons ? std::max(metrics.height(), iconSize) : metrics.height();
+    if (m_thumbnails)
+        return QSize(option.rect.width(), m_compact ? 48 : 64);
     return QSize(option.rect.width(), contentHeight + (m_compact ? 3 : 6));
 }
 

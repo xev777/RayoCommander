@@ -20,6 +20,7 @@
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
 #include "ui/ConflictDialog.h"
+#include "ui/ImageFormats.h"
 #include "ui/QuickViewWidget.h"
 #include "ui/RemoteCopyDialog.h"
 #include "ui/SyncDirsDialog.h"
@@ -147,12 +148,7 @@ void removeLinks(const QString& dir) {
 // loaded QImageReader plugins rather than a hardcoded extension list keeps this accurate
 // to whatever formats this particular build/platform can really decode.
 bool isKnownImageExtension(const QString& suffix) {
-    const QByteArray lower = suffix.toLower().toLatin1();
-    for (const QByteArray& format : QImageReader::supportedImageFormats()) {
-        if (format.toLower() == lower)
-            return true;
-    }
-    return false;
+    return isDecodableImageSuffix(suffix); // knows jpg/tif aliases, unlike a raw format-name comparison
 }
 
 Theme themeById(const QString& id) {
@@ -402,6 +398,7 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
             [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
     connect(p.view, &PanelTableView::contextMenuRequested, this,
             [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); });
+    connect(p.delegate, &PanelItemDelegate::thumbnailReady, p.view->viewport(), QOverload<>::of(&QWidget::update));
     connect(p.driveBar, &DriveBar::usageClicked, this, [this, side]() {
         m_activeSide = side; // the bar belongs to this side: analyze *its* current folder's drive
         openDiskUsageAnalyzer(panel(side).model->currentPath());
@@ -638,6 +635,8 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::ViewBrief, m_activeSide); });
     commandsMenu->addAction(tr("Vista media (nombre, tamaño, fecha)	Ctrl+F2"), this,
                              [this]() { execute(CommandId::ViewMedium, m_activeSide); });
+    commandsMenu->addAction(tr("Vista de miniaturas	Ctrl+F4"), this,
+                             [this]() { execute(CommandId::ViewThumbnails, m_activeSide); });
     commandsMenu->addAction(tr("Vista completa	Ctrl+F3"), this,
                              [this]() { execute(CommandId::ViewFull, m_activeSide); });
     commandsMenu->addAction(tr("Copiar desde/hacia servidor FTP/SFTP...	Ctrl+Shift+F"), this,
@@ -1217,6 +1216,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::ViewMedium:
         setViewMode(m_activeSide, 1);
         break;
+    case CommandId::ViewThumbnails:
+        setViewMode(m_activeSide, 3);
+        break;
     case CommandId::ViewBrief:
         setViewMode(m_activeSide, 2);
         break;
@@ -1730,6 +1732,10 @@ void MainWindow::applyViewMode(Panel& p, PanelSide side) {
     p.view->setColumnHidden(PanelTableModel::AttributesColumn, mode != 0);
     p.view->setColumnHidden(PanelTableModel::SizeColumn, mode == 2);
     p.view->setColumnHidden(PanelTableModel::ModifiedColumn, mode == 2);
+    // "Miniaturas": same columns as Media, but tall rows with a thumbnail/large icon in the Name cell.
+    p.delegate->setThumbnails(mode == 3);
+    p.view->verticalHeader()->setDefaultSectionSize(p.delegate->sizeHint(QStyleOptionViewItem(), QModelIndex()).height());
+    p.view->viewport()->update();
 }
 
 void MainWindow::setViewMode(PanelSide side, int mode) {
@@ -2513,6 +2519,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::ViewFull, tr("Vista completa del panel (Ctrl+F3)"), {} },
         { CommandId::ViewMedium, tr("Vista media del panel: nombre, tamaño, fecha (Ctrl+F2)"), {} },
         { CommandId::ViewBrief, tr("Vista breve del panel: solo nombres (Ctrl+F1)"), {} },
+        { CommandId::ViewThumbnails, tr("Vista de miniaturas del panel (Ctrl+F4)"), {} },
         { CommandId::UserMenu, tr("Menú de usuario..."), {} },
         { CommandId::DiskUsageAnalyzer, tr("Espacio en disco..."), {} },
         { CommandId::OpenCommandPromptHere, tr("Símbolo del sistema aquí"), {} },

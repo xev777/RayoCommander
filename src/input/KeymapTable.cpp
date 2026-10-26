@@ -48,6 +48,7 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::CTRL | Qt::Key_F1), CommandId::ViewBrief },
         { QKeySequence(Qt::CTRL | Qt::Key_F2), CommandId::ViewMedium },
         { QKeySequence(Qt::CTRL | Qt::Key_F3), CommandId::ViewFull },
+        { QKeySequence(Qt::CTRL | Qt::Key_F4), CommandId::ViewThumbnails },
         { QKeySequence(Qt::SHIFT | Qt::Key_F6), CommandId::QuickRename },
 
         // Panel navigation (FR-003): arrows, Home/End, PageUp/PageDown, Enter/Backspace.

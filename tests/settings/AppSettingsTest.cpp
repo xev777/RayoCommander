@@ -105,6 +105,8 @@ TEST_CASE("Panel view mode is per side, defaults to full, and rejects bad values
     settings.setViewMode(PanelSide::Left, 2);
     REQUIRE(settings.viewMode(PanelSide::Left) == 2);
     REQUIRE(settings.viewMode(PanelSide::Right) == 0);
+    settings.setViewMode(PanelSide::Right, 3);
+    REQUIRE(settings.viewMode(PanelSide::Right) == 3);
     settings.setViewMode(PanelSide::Right, 99);
     REQUIRE(settings.viewMode(PanelSide::Right) == 0);
 }

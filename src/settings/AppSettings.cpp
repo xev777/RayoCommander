@@ -94,7 +94,7 @@ int AppSettings::viewMode(core::PanelSide side) const {
                                                               : QStringLiteral("ui/viewMode/right"),
                                 0)
                          .toInt();
-    return (mode >= 0 && mode <= 2) ? mode : 0;
+    return (mode >= 0 && mode <= 3) ? mode : 0;
 }
 
 void AppSettings::setViewMode(core::PanelSide side, int mode) {

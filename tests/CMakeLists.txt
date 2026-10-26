@@ -22,6 +22,7 @@ add_executable(rc_tests
     operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp
+    ui/ImageFormatsTest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ZipOperations.cpp
 )
 target_include_directories(rc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)

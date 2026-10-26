@@ -3,9 +3,12 @@
 
 #include "ui/theme/Theme.h"
 
+#include <QCache>
 #include <QFileIconProvider>
 #include <QHash>
 #include <QIcon>
+#include <QPixmap>
+#include <QSet>
 #include <QStyledItemDelegate>
 
 namespace rc::ui {
@@ -29,10 +32,23 @@ public:
     /// cost of readability -- independent of which color theme is active.
     void setCompact(bool compact) { m_compact = compact; }
 
+    /// "Miniaturas" view mode: rows become tall and the Name cell shows a real thumbnail for image
+    /// files (loaded off the UI thread, cached) or a large icon for everything else.
+    void setThumbnails(bool on) { m_thumbnails = on; }
+    bool thumbnails() const { return m_thumbnails; }
+
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
+signals:
+    /// A thumbnail finished loading in the background: the owner repaints the view.
+    void thumbnailReady();
+
 private:
+    /// Cached thumbnail for an image file, or a null pixmap while it is still loading (a background
+    /// load is started the first time it is asked for).
+    QPixmap thumbnailFor(const QString& fullPath, const QDateTime& modified) const;
+
     /// m_theme.monospaceFont, shrunk when m_compact is set. A couple of points rather
     /// than a fixed absolute size so it still scales sensibly relative to whatever each
     /// theme's own base font size is (Classic's bitmap font vs. a proportional system
@@ -41,6 +57,9 @@ private:
 
     Theme m_theme;
     bool m_compact = false;
+    bool m_thumbnails = false;
+    mutable QCache<QString, QPixmap> m_thumbCache{ 600 };
+    mutable QSet<QString> m_thumbPending;
     mutable QFileIconProvider m_iconProvider;
     /// QFileIconProvider::icon() hits the shell on every call, and paint() runs for every
     /// visible cell on every repaint (scrolling, cursor moves) -- so resolved icons are cached.
