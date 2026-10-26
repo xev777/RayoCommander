@@ -35,7 +35,9 @@ void DirectoryScanner::start() {
     m_thread.reset(QThread::create([this]() {
         QDir dir(m_path);
         QVector<DirectoryEntry> entries;
-        const bool exists = dir.exists();
+        // "exists" here means "can be listed": a folder that is there but unreadable (access denied,
+        // offline drive) must report failure, not silently come back as an empty listing.
+        bool exists = dir.exists() && QFileInfo(m_path).isReadable();
 
         if (exists) {
             QDir::Filters filters = QDir::AllEntries | QDir::NoDotAndDotDot;
@@ -55,7 +57,9 @@ void DirectoryScanner::start() {
             const QString pattern = QDir::toNativeSeparators(m_path) + QStringLiteral("\\*");
             HANDLE h = FindFirstFileExW(reinterpret_cast<LPCWSTR>(pattern.utf16()), FindExInfoBasic, &fd,
                                         FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
-            if (h != INVALID_HANDLE_VALUE) {
+            if (h == INVALID_HANDLE_VALUE) {
+                exists = false; // ERROR_ACCESS_DENIED, network path gone, ...
+            } else {
                 constexpr qint64 kEpochDiff100ns = 116444736000000000LL; // 1601 -> 1970
                 do {
                     if (m_cancelled->load())

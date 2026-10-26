@@ -3,10 +3,70 @@
 #include "ui/SplashWindow.h"
 
 #include <QApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QIcon>
+#include <QMutex>
+#include <QStandardPaths>
 #include <QStyleFactory>
+#include <QTextStream>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
+
+namespace {
+
+QString logFilePath() {
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(dir);
+    return QDir(dir).filePath(QStringLiteral("rayocommander.log"));
+}
+
+/// Appends one line to the log (best effort: logging must never itself become a failure).
+/// The file is rotated to .old once it passes 1 MB so it can't grow without bound.
+void appendLog(const QString& line) {
+    static QMutex mutex;
+    QMutexLocker lock(&mutex);
+    const QString path = logFilePath();
+    if (QFileInfo(path).size() > 1024 * 1024) {
+        QFile::remove(path + QStringLiteral(".old"));
+        QFile::rename(path, path + QStringLiteral(".old"));
+    }
+    QFile file(path);
+    if (file.open(QIODevice::Append | QIODevice::Text)) {
+        QTextStream out(&file);
+        out << QDateTime::currentDateTime().toString(Qt::ISODate) << "  " << line << '\n';
+    }
+}
+
+void messageHandler(QtMsgType type, const QMessageLogContext&, const QString& message) {
+    // Warnings and worse go to the log; plain debug chatter does not.
+    if (type == QtDebugMsg || type == QtInfoMsg)
+        return;
+    const char* label = type == QtWarningMsg ? "AVISO" : (type == QtCriticalMsg ? "ERROR" : "FATAL");
+    appendLog(QStringLiteral("[%1] %2").arg(QLatin1String(label), message));
+}
+
+#ifdef Q_OS_WIN
+LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* info) {
+    // Leave a trace of *what* crashed, then let Windows' own error reporting proceed as usual.
+    appendLog(QStringLiteral("[CRASH] excepcion 0x%1 en la direccion 0x%2")
+                  .arg(quint32(info->ExceptionRecord->ExceptionCode), 8, 16, QLatin1Char('0'))
+                  .arg(quint64(reinterpret_cast<quintptr>(info->ExceptionRecord->ExceptionAddress)), 0, 16));
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
+} // namespace
 
 int main(int argc, char* argv[]) {
+    qInstallMessageHandler(messageHandler);
+#ifdef Q_OS_WIN
+    SetUnhandledExceptionFilter(unhandledExceptionFilter);
+#endif
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("RayoCommander"));
     QApplication::setOrganizationName(QStringLiteral("RayoCommander"));
@@ -23,5 +83,6 @@ int main(int argc, char* argv[]) {
     auto* splash = new rc::ui::SplashWindow();
     splash->showThenClose([&window]() { window.show(); });
 
+    appendLog(QStringLiteral("[INICIO] RayoCommander arrancó"));
     return QApplication::exec();
 }

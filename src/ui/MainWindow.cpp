@@ -1016,9 +1016,27 @@ void MainWindow::navigateTo(PanelSide side, const QString& path, std::function<v
     // Only a real move to a different directory grows history -- a same-path refresh
     // (RefreshPanel, the fs-watcher debounce) or an empty currentPath() (a brand new tab
     // that hasn't loaded anything yet) shouldn't leave a no-op/garbage entry behind.
+    bool pushedHistory = false;
     if (recordHistory && !p.model->currentPath().isEmpty() && path != p.model->currentPath()) {
         p.backHistory.push_back(p.model->currentPath());
         p.forwardHistory.clear();
+        pushedHistory = true;
+    }
+    // If the folder turns out to be unreachable we stay where we were, so the entry just added to
+    // the back-history (the folder we never left) must not stay behind.
+    if (pushedHistory) {
+        QPointer<PanelTableModel> modelGuard(p.model);
+        auto inner = std::move(onDone);
+        onDone = [this, modelGuard, side, inner = std::move(inner)](bool ok) {
+            if (!ok && modelGuard) {
+                for (Panel& tab : panelTabs(side).tabs) {
+                    if (tab.model == modelGuard && !tab.backHistory.isEmpty())
+                        tab.backHistory.removeLast();
+                }
+            }
+            if (inner)
+                inner(ok);
+        };
     }
     // Resolved to stable pointers up front and handed to reloadPanel() rather than letting
     // it re-derive panel(side) itself: PanelTabs::tabs is a QVector<Panel>, whose
@@ -1070,7 +1088,7 @@ void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pat
     // this is what tells the user their click/Enter actually registered instead of the
     // panel just sitting there looking unresponsive.
     pathLabel->setText(tr("%1 (cargando…)").arg(displayPathFor(path)));
-    model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone](bool ok) {
+    model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone, failedPath = path](bool ok) {
         if (ok) {
             pathLabel->setText(displayPathFor(model->currentPath()));
             // Chrome shared by the whole side (command line, terminal) only reflects
@@ -1084,6 +1102,19 @@ void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pat
             m_settings.addToDirectoryHistory(side, model->currentPath());
             syncFsWatcher();
             updateTabLabel(side, model);
+        }
+        if (!ok) {
+            // The folder couldn't be listed: the panel keeps showing the previous folder, so put its
+            // path back in the header (it was replaced by "(cargando…)") and say why.
+            pathLabel->setText(displayPathFor(model->currentPath()));
+            statusBar()->showMessage(
+                QFileInfo::exists(failedPath)
+                    ? tr("No se puede abrir \"%1\": acceso denegado o la unidad no está lista.")
+                          .arg(QDir::toNativeSeparators(failedPath))
+                    : tr("No se puede abrir \"%1\": la carpeta ya no existe o no está disponible.")
+                          .arg(QDir::toNativeSeparators(failedPath)),
+                8000);
+            QApplication::beep();
         }
         if (onDone)
             onDone(ok);
