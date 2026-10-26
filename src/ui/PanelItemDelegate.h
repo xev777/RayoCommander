@@ -10,6 +10,8 @@
 #include <QPixmap>
 #include <QSet>
 #include <QStyledItemDelegate>
+#include <QTimer>
+#include <QVector>
 
 namespace rc::ui {
 
@@ -65,8 +67,25 @@ private:
     /// visible cell on every repaint (scrolling, cursor moves) -- so resolved icons are cached.
     /// Keyed per extension for ordinary files, per path for folders and for types whose icon is
     /// embedded in the file itself (.exe, .lnk, ...). Cleared when it grows past a few thousand.
-    mutable QHash<QString, QIcon> m_iconCache;
-    const QIcon& iconFor(const QString& fullPath, bool isDir) const;
+    ///
+    /// What is cached is the *pixmap* at the size actually drawn, not the QIcon: painting a shell
+    /// QIcon re-renders it on every call (measured ~6 ms per cell), which made every repaint while
+    /// browsing a big folder stutter; drawing a ready-made QPixmap costs microseconds.
+    mutable QHash<QString, QPixmap> m_iconCache;
+    /// Real per-file icons (.exe, .lnk...) waiting their turn: they are loaded one at a time from a
+    /// timer on the UI thread (shell icon extraction is not safe to run on a worker thread -- it hung
+    /// the app when tried), so a screenful of new executables never freezes the window in one go.
+    struct PendingIcon {
+        QString fullPath;
+        QString key;
+        int logicalSize;
+        qreal dpr;
+    };
+    mutable QVector<PendingIcon> m_iconQueue;
+    mutable QSet<QString> m_iconPending;
+    QTimer* m_iconTimer = nullptr;
+    void loadNextPendingIcon();
+    const QPixmap& iconPixmap(const QString& fullPath, bool isDir, int logicalSize, qreal dpr) const;
 };
 
 } // namespace rc::ui

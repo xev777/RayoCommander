@@ -28,6 +28,7 @@ set(RC_UI_SOURCES
     CommandPaletteDialog.cpp
     QuickViewWidget.cpp
     ConflictDialog.cpp
+    VolumeMonitor.cpp
     RemoteCopyDialog.cpp
     SyncDirsDialog.cpp
     TerminalPanel.cpp

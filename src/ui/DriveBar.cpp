@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/DriveBar.h"
+#include "ui/VolumeMonitor.h"
 
 #include <QAbstractItemView>
 #include <QComboBox>
@@ -7,7 +8,6 @@
 #include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QStorageInfo>
 #include <QTimer>
 #include <QToolTip>
 
@@ -99,10 +99,10 @@ DriveBar::DriveBar(QWidget* parent) : QWidget(parent) {
         }
     });
 
+    // No polling of our own: one shared background monitor tells every drive bar when something
+    // changed (see VolumeMonitor), so no tab ever queries the volumes on the UI thread.
+    connect(&VolumeMonitor::instance(), &VolumeMonitor::changed, this, &DriveBar::refresh);
     refresh();
-    auto* timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, &DriveBar::refresh);
-    timer->start(2000); // frequent enough to notice a just-plugged USB drive, cheap enough to poll
 }
 
 void DriveBar::setTheme(const Theme& theme) {
@@ -123,10 +123,12 @@ void DriveBar::refresh() {
     if (m_combo->view()->isVisible())
         return; // don't rebuild out from under an open dropdown
 
-    // Independent of the rest of this method (which only rebuilds the combo when the
-    // *set* of mounted volumes changes): free space on the currently-shown drive changes
-    // far more often than that -- e.g. every F5 copy into it -- so the capacity bar needs
-    // its own fresh QStorageInfo read every tick, not just when a drive is added/removed.
+    const QVector<VolumeInfo>& volumes = VolumeMonitor::instance().volumes();
+    if (volumes.isEmpty())
+        return; // first scan not finished yet: keep what is shown
+
+    // Free space on the shown drive changes far more often than the set of drives, so the capacity
+    // bar is refreshed on every snapshot, not only when a drive is added or removed.
     updateCapacityIndicator();
 
     QStringList currentPaths;
@@ -134,11 +136,8 @@ void DriveBar::refresh() {
         currentPaths << m_combo->itemData(i).toString();
 
     QStringList freshPaths;
-    const auto volumes = QStorageInfo::mountedVolumes();
-    for (const QStorageInfo& info : volumes) {
-        if (info.isValid() && info.isReady())
-            freshPaths << info.rootPath();
-    }
+    for (const VolumeInfo& v : volumes)
+        freshPaths << v.rootPath;
     freshPaths.sort();
 
     if (freshPaths == currentPaths)
@@ -146,35 +145,28 @@ void DriveBar::refresh() {
 
     const QString previousPath = m_combo->currentData().toString();
     m_combo->clear();
-    for (const QStorageInfo& info : volumes) {
-        if (!info.isValid() || !info.isReady())
-            continue;
-
-        QString label = info.rootPath();
-        if (!info.name().isEmpty() && info.name() != label)
-            label += QStringLiteral(" (%1)").arg(info.name());
-        label += QStringLiteral(" — %1 libres").arg(QLocale().formattedDataSize(info.bytesAvailable()));
-
-        m_combo->addItem(label, info.rootPath());
+    for (const VolumeInfo& v : volumes) {
+        QString label = v.rootPath;
+        if (!v.name.isEmpty() && v.name != label)
+            label += QStringLiteral(" (%1)").arg(v.name);
+        label += QStringLiteral(" — %1 libres").arg(QLocale().formattedDataSize(v.bytesAvailable));
+        m_combo->addItem(label, v.rootPath);
     }
 
     const int previousIndex = m_combo->findData(previousPath);
     if (previousIndex >= 0)
         m_combo->setCurrentIndex(previousIndex);
+    updateCapacityIndicator();
 }
 
 void DriveBar::updateCapacityIndicator() {
     const QString path = m_combo->currentData().toString();
-    if (path.isEmpty()) {
+    const VolumeInfo* volume = path.isEmpty() ? nullptr : VolumeMonitor::instance().volumeFor(path);
+    if (!volume || volume->bytesTotal <= 0) {
         m_capacity->clear();
         return;
     }
-    const QStorageInfo info(path);
-    if (!info.isValid() || !info.isReady() || info.bytesTotal() <= 0) {
-        m_capacity->clear();
-        return;
-    }
-    m_capacity->setUsage(info.bytesTotal() - info.bytesAvailable(), info.bytesTotal());
+    m_capacity->setUsage(volume->bytesTotal - volume->bytesAvailable, volume->bytesTotal);
 }
 
 } // namespace rc::ui

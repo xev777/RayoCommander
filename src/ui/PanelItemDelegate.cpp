@@ -12,6 +12,7 @@
 #include <QRunnable>
 #include <QThreadPool>
 #include <QHash>
+#include <QPaintDevice>
 #include <QPainter>
 
 #include <algorithm>
@@ -46,7 +47,27 @@ QColor categoryColor(const QString& suffix, const QColor& background) {
 
 } // namespace
 
-PanelItemDelegate::PanelItemDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
+PanelItemDelegate::PanelItemDelegate(QObject* parent) : QStyledItemDelegate(parent) {
+    m_iconTimer = new QTimer(this);
+    m_iconTimer->setSingleShot(true);
+    m_iconTimer->setInterval(15); // lets input/paint events run between two icon loads
+    connect(m_iconTimer, &QTimer::timeout, this, &PanelItemDelegate::loadNextPendingIcon);
+}
+
+void PanelItemDelegate::loadNextPendingIcon() {
+    if (m_iconQueue.isEmpty())
+        return;
+    const PendingIcon job = m_iconQueue.takeFirst();
+    m_iconPending.remove(job.key);
+    const QIcon icon = m_iconProvider.icon(QFileInfo(job.fullPath));
+    const QPixmap pixmap = icon.pixmap(QSize(job.logicalSize, job.logicalSize), job.dpr);
+    if (!pixmap.isNull()) {
+        m_iconCache.insert(job.key, pixmap);
+        emit thumbnailReady(); // repaint: the real icon replaces the generic one
+    }
+    if (!m_iconQueue.isEmpty())
+        m_iconTimer->start();
+}
 
 void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
                                const QModelIndex& index) const {
@@ -104,19 +125,18 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
                                        : thumb;
             painter->drawPixmap(boxRect.left() + (box - scaled.width()) / 2, boxRect.top() + (box - scaled.height()) / 2, scaled);
         } else {
-            const QIcon& icon = iconFor(fullPath, entry.isDir);
             const int iconSize = qMin(box, 40);
-            icon.paint(painter, QRect(boxRect.left() + (box - iconSize) / 2, boxRect.top() + (box - iconSize) / 2, iconSize, iconSize));
+            const QPixmap& pix = iconPixmap(fullPath, entry.isDir, iconSize, painter->device()->devicePixelRatioF());
+            painter->drawPixmap(QRect(boxRect.left() + (box - iconSize) / 2, boxRect.top() + (box - iconSize) / 2, iconSize, iconSize), pix);
         }
         textRect.setLeft(boxRect.right() + 10);
     } else if (m_theme.showIcons && model && index.column() == PanelTableModel::NameColumn) {
         const auto& entry = model->entryAt(index.row());
         const QString fullPath = QDir(model->currentPath()).filePath(entry.name);
-        const QIcon& icon = iconFor(fullPath, entry.isDir);
         constexpr int kIconSize = 16;
         const QRect iconRect(textRect.left(), option.rect.top() + (option.rect.height() - kIconSize) / 2,
                               kIconSize, kIconSize);
-        icon.paint(painter, iconRect);
+        painter->drawPixmap(iconRect, iconPixmap(fullPath, entry.isDir, kIconSize, painter->device()->devicePixelRatioF()));
         textRect.setLeft(iconRect.right() + 6);
     }
 
@@ -162,20 +182,49 @@ QPixmap PanelItemDelegate::thumbnailFor(const QString& fullPath, const QDateTime
     return {};
 }
 
-const QIcon& PanelItemDelegate::iconFor(const QString& fullPath, bool isDir) const {
+const QPixmap& PanelItemDelegate::iconPixmap(const QString& fullPath, bool isDir, int logicalSize, qreal dpr) const {
+    // Types whose icon lives inside the file itself (the real icon of an .exe, a shortcut's target...).
     static const QSet<QString> perFileIconTypes = { QStringLiteral("exe"), QStringLiteral("lnk"), QStringLiteral("ico"),
                                                      QStringLiteral("cur"), QStringLiteral("ani"), QStringLiteral("scr"),
                                                      QStringLiteral("msi"), QStringLiteral("url"), QStringLiteral("appref-ms") };
+    const QString sizeTag = QLatin1Char('@') + QString::number(logicalSize) + QLatin1Char('x') + QString::number(dpr);
+    if (m_iconCache.size() > 4000)
+        m_iconCache.clear();
+
+    // Asking the shell for an icon costs milliseconds *each* (measured: 20 fresh rows = 130-230 ms of
+    // frozen UI on every folder change). So:
+    //  - every folder shares one generic folder icon (no per-folder shell round trip);
+    //  - ordinary files share one icon per extension (one round trip per type, ever);
+    //  - files with their own embedded icon (.exe, .lnk...) show the generic type icon at once and the
+    //    real one is fetched on a worker thread, popping in when ready -- the UI never waits for it.
+    const auto generic = [&](const QString& key, const QFileInfo& info) -> const QPixmap& {
+        auto it = m_iconCache.constFind(key);
+        if (it == m_iconCache.constEnd()) {
+            const QIcon icon = isDir ? m_iconProvider.icon(QFileIconProvider::Folder) : m_iconProvider.icon(info);
+            it = m_iconCache.insert(key, icon.pixmap(QSize(logicalSize, logicalSize), dpr));
+        }
+        return it.value();
+    };
+
+    if (isDir)
+        return generic(QStringLiteral("<dir>") + sizeTag, QFileInfo());
+
     const QString suffix = QFileInfo(fullPath).suffix().toLower();
-    const QString key = (isDir || perFileIconTypes.contains(suffix)) ? fullPath
-                                                                      : QStringLiteral("*.") + suffix;
-    auto it = m_iconCache.constFind(key);
-    if (it == m_iconCache.constEnd()) {
-        if (m_iconCache.size() > 4000)
-            m_iconCache.clear();
-        it = m_iconCache.insert(key, m_iconProvider.icon(QFileInfo(fullPath)));
+    if (!perFileIconTypes.contains(suffix)) {
+        // Not-yet-existing placeholder path => the shell answers from the extension alone, without touching the disk.
+        return generic(QStringLiteral("*.") + suffix + sizeTag, QFileInfo(QStringLiteral("placeholder.") + suffix));
     }
-    return it.value();
+
+    const QString realKey = fullPath + sizeTag;
+    if (const auto it = m_iconCache.constFind(realKey); it != m_iconCache.constEnd())
+        return it.value();
+    if (!m_iconPending.contains(realKey)) {
+        m_iconPending.insert(realKey);
+        m_iconQueue.push_back({ fullPath, realKey, logicalSize, dpr });
+        if (m_iconTimer && !m_iconTimer->isActive())
+            m_iconTimer->start();
+    }
+    return generic(QStringLiteral("*.") + suffix + sizeTag, QFileInfo(QStringLiteral("placeholder.") + suffix));
 }
 
 QSize PanelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {

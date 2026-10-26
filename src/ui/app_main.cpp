@@ -4,6 +4,8 @@
 
 #include <QApplication>
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -82,6 +84,23 @@ int main(int argc, char* argv[]) {
 
     auto* splash = new rc::ui::SplashWindow();
     splash->showThenClose([&window]() { window.show(); });
+
+    // Diagnostic: when the UI thread is blocked for a noticeable time (default 250 ms; override with the
+    // RC_STALL_MS environment variable) leave a line in the log, so "it lags when I open folders" can be
+    // traced to a moment instead of guessed at.
+    const qint64 stallLimit = qEnvironmentVariableIntValue("RC_STALL_MS") > 0 ? qEnvironmentVariableIntValue("RC_STALL_MS") : 250;
+    auto* stallClock = new QElapsedTimer;
+    stallClock->start();
+    auto* lastTick = new qint64(0);
+    auto* stallTimer = new QTimer(&app);
+    stallTimer->setInterval(20);
+    QObject::connect(stallTimer, &QTimer::timeout, &app, [stallClock, lastTick, stallLimit]() {
+        const qint64 now = stallClock->elapsed();
+        if (*lastTick && now - *lastTick > stallLimit)
+            appendLog(QStringLiteral("[LAG] la interfaz estuvo bloqueada %1 ms").arg(now - *lastTick));
+        *lastTick = now;
+    });
+    stallTimer->start();
 
     appendLog(QStringLiteral("[INICIO] RayoCommander arrancó"));
     return QApplication::exec();

@@ -21,6 +21,7 @@
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
 #include "ui/ConflictDialog.h"
+#include "ui/VolumeMonitor.h"
 #include "ui/ImageFormats.h"
 #include "ui/QuickViewWidget.h"
 #include "ui/RemoteCopyDialog.h"
@@ -242,6 +243,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     m_themeManager.setTheme(themeById(m_settings.themeId()));
     m_translationManager.setLanguage(m_settings.languageId());
+    connect(&VolumeMonitor::instance(), &VolumeMonitor::changed, this, [this]() { updateStatusBar(); });
 
     const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     // "Restaurar sesión": reopen the tabs each side had when the app last closed (folders that
@@ -1450,11 +1452,15 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
     // that can't be renamed (another volume, rename refused) falls through to the copy+delete job.
     if (move) {
         const QString destRoot = QStorageInfo(destinationDir).rootPath();
+        QHash<QString, QString> rootOfFolder; // QStorageInfo is a slow syscall: ask once per source folder
         QVector<QString> remaining;
         QVector<QPair<QString, QString>> renamed;
         for (const QString& p : paths) {
             const QString dst = QDir(destinationDir).filePath(QFileInfo(p).fileName());
-            if (!QFileInfo::exists(dst) && QStorageInfo(p).rootPath() == destRoot) {
+            const QString folder = QFileInfo(p).absolutePath();
+            if (!rootOfFolder.contains(folder))
+                rootOfFolder.insert(folder, QStorageInfo(folder).rootPath());
+            if (!QFileInfo::exists(dst) && rootOfFolder.value(folder) == destRoot) {
                 QDir().mkpath(destinationDir);
                 std::error_code ec;
                 std::filesystem::rename(std::filesystem::path(p.toStdWString()), std::filesystem::path(dst.toStdWString()), ec);
@@ -2320,20 +2326,13 @@ void MainWindow::updateStatusBar() {
                                       .arg(p.model->currentPath()));
     }
 
-    const QString currentPath = p.model->currentPath();
-    const QString driveKey = currentPath.mid(1, 1) == QLatin1String(":") ? currentPath.left(2).toUpper() : currentPath;
-    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-    if (driveKey != m_freeSpaceKey || nowMs - m_freeSpaceStampMs > 5000) {
-        const QStorageInfo storage(currentPath);
-        m_freeSpaceText = (storage.isValid() && storage.isReady())
-                              ? tr("Libre: %1 de %2")
-                                    .arg(QLocale().formattedDataSize(storage.bytesAvailable()),
-                                         QLocale().formattedDataSize(storage.bytesTotal()))
-                              : QString();
-        m_freeSpaceKey = driveKey;
-        m_freeSpaceStampMs = nowMs;
-    }
-    m_freeSpaceLabel->setText(m_freeSpaceText);
+    // Free space comes from the shared background VolumeMonitor snapshot: nothing here touches the disk.
+    const auto* volume = VolumeMonitor::instance().volumeFor(p.model->currentPath());
+    m_freeSpaceLabel->setText(volume && volume->bytesTotal > 0
+                                  ? tr("Libre: %1 de %2")
+                                        .arg(QLocale().formattedDataSize(volume->bytesAvailable),
+                                             QLocale().formattedDataSize(volume->bytesTotal))
+                                  : QString());
 }
 
 namespace {
