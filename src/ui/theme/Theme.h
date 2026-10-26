@@ -21,6 +21,11 @@ struct Theme {
     QColor menuForeground;
     QColor selectionBackground;
     QColor selectionForeground;
+    /// Look of rows marked for an operation (copy/move/delete). Optional: when invalid the legacy
+    /// look is used (marked text drawn in the selection colour), which suits Classic's yellow-on-blue
+    /// but vanished on the Light theme (light-blue text on white).
+    QColor markedBackground;
+    QColor markedForeground;
     QColor activePanelBorder;
     QColor inactivePanelBorder;
     QColor dirForeground;

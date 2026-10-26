@@ -13,6 +13,7 @@
 #include <QMutex>
 #include <QStandardPaths>
 #include <QStyleFactory>
+#include <QStringConverter>
 #include <QTextStream>
 
 #ifdef Q_OS_WIN
@@ -40,6 +41,7 @@ void appendLog(const QString& line) {
     QFile file(path);
     if (file.open(QIODevice::Append | QIODevice::Text)) {
         QTextStream out(&file);
+        out.setEncoding(QStringConverter::Utf8); // the log is UTF-8 (accents were coming out as mojibake)
         out << QDateTime::currentDateTime().toString(Qt::ISODate) << "  " << line << '\n';
     }
 }

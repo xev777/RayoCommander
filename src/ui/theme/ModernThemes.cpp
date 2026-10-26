@@ -27,6 +27,8 @@ Theme modernDarkTheme() {
     theme.menuForeground = QColor(0xFF, 0xFF, 0xFF);
     theme.selectionBackground = QColor(0x26, 0x4F, 0x78);
     theme.selectionForeground = QColor(0xFF, 0xFF, 0xFF);
+    theme.markedBackground = QColor(0x7A, 0x52, 0x00);
+    theme.markedForeground = QColor(0xFF, 0xFF, 0xFF);
     theme.activePanelBorder = QColor(0x56, 0x9C, 0xD6);
     theme.inactivePanelBorder = QColor(0x3F, 0x3F, 0x46);
     theme.dirForeground = QColor(0x4E, 0xC9, 0xB0);
@@ -49,6 +51,8 @@ Theme modernLightTheme() {
     theme.menuForeground = QColor(0x00, 0x00, 0x00);
     theme.selectionBackground = QColor(0xCC, 0xE8, 0xFF);
     theme.selectionForeground = QColor(0x00, 0x00, 0x00);
+    theme.markedBackground = QColor(0xFF, 0xD5, 0x4F); // strong amber: unmistakable on white and next to the blue cursor row
+    theme.markedForeground = QColor(0x2B, 0x1F, 0x00);
     theme.activePanelBorder = QColor(0x00, 0x78, 0xD4);
     theme.inactivePanelBorder = QColor(0xD0, 0xD0, 0xD0);
     theme.dirForeground = QColor(0x00, 0x5A, 0x9E);

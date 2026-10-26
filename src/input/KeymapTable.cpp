@@ -42,6 +42,7 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::CTRL | Qt::Key_X), CommandId::ClipboardCut },
         { QKeySequence(Qt::CTRL | Qt::Key_V), CommandId::ClipboardPaste },
         { QKeySequence(Qt::CTRL | Qt::Key_Q), CommandId::QuickView },
+        { QKeySequence(Qt::CTRL | Qt::Key_A), CommandId::SelectAll },
         { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), CommandId::SyncDirectories },
         { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F), CommandId::RemoteCopy },
         { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C), CommandId::CopyPath },

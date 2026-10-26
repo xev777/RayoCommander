@@ -49,6 +49,14 @@ private:
     QPoint m_dragOrigin;
     bool m_dragging = false;
     QSet<int> m_marksBeforeDrag;
+
+    /// Windows-style selection on top of the marks: Ctrl+click toggles one row, Shift+click (and
+    /// Shift+arrows/Page/Home/End) marks the run between the anchor row and the target, a plain
+    /// click on a row starts over. `m_anchorRow` is where the next Shift-range starts.
+    void markRange(int fromRow, int toRow, bool keepExisting);
+    int m_anchorRow = -1;
+    int m_pressRow = -1;
+    Qt::KeyboardModifiers m_pressModifiers;
 };
 
 } // namespace rc::ui

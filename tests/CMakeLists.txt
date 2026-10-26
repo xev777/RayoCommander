@@ -16,6 +16,7 @@ add_executable(rc_tests
     filesystem/DirectorySyncTest.cpp
     filesystem/FileIndexTest.cpp
     filesystem/ErrorMessagesTest.cpp
+    filesystem/PathSafetyTest.cpp
     operations/CopyJobTest.cpp
     operations/RateLimiterTest.cpp
     operations/ConflictScanTest.cpp
@@ -24,6 +25,9 @@ add_executable(rc_tests
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp
     ui/ImageFormatsTest.cpp
+    ui/SelectionTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelTableView.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelTableModel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ZipOperations.cpp
 )
 target_include_directories(rc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
@@ -36,6 +40,8 @@ target_link_libraries(rc_tests PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::GuiPrivate
+    Qt6::Widgets
+    Qt6::Test
     Catch2::Catch2WithMain
 )
 

@@ -18,6 +18,7 @@
 #include "filesystem/PathUtils.h"
 #include "filesystem/ErrorMessages.h"
 #include "filesystem/FileIndex.h"
+#include "filesystem/PathSafety.h"
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
 #include "ui/ConflictDialog.h"
@@ -191,6 +192,12 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     p.delegate = new PanelItemDelegate(p.frame);
     p.view->setItemDelegate(p.delegate);
     p.view->horizontalHeader()->setSectionResizeMode(PanelTableModel::NameColumn, QHeaderView::Stretch);
+    // Compact defaults for the other columns (Qt's 100 px each left the Name column ~60 px wide, so
+    // names came out as "[addins" ...). Still draggable, and double-click on a divider fits content.
+    p.view->setColumnWidth(PanelTableModel::ExtensionColumn, 52);
+    p.view->setColumnWidth(PanelTableModel::SizeColumn, 84);
+    p.view->setColumnWidth(PanelTableModel::ModifiedColumn, 132);
+    p.view->setColumnWidth(PanelTableModel::AttributesColumn, 48);
     // Clicking a column header sorts by it (PanelTableModel::sort() does the actual
     // reordering; QTableView wires the click/indicator/toggle-direction machinery
     // automatically once this is on). The other columns stay QHeaderView's default
@@ -1232,9 +1239,19 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         extractSelectedZip();
         break;
     case CommandId::Cancel:
-        if (m_activeJob)
+        if (panel(m_activeSide).model->markedCount() > 0)
+            panel(m_activeSide).model->clearMarks(); // Esc deselects first
+        else if (m_activeJob)
             m_activeJob->cancel();
         break;
+    case CommandId::SelectAll: {
+        PanelTableModel* model = panel(m_activeSide).model;
+        for (int row = 0; row < model->rowCount(); ++row) {
+            if (!model->entryAt(row).isParentDir)
+                model->setMarked(row, true);
+        }
+        break;
+    }
     case CommandId::Quit:
         close();
         break;
@@ -1423,6 +1440,28 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
     if (paths.isEmpty())
         return;
 
+    // Human-error guards, checked before anything is touched:
+    if (!archivePathFor(destinationDir).isEmpty()) {
+        QMessageBox::warning(this, move ? tr("Mover") : tr("Copiar"),
+                              tr("El destino está dentro de un archivo comprimido abierto (copia de solo lectura): lo que pongas ahí se perdería al cerrar el programa."));
+        return;
+    }
+    for (const QString& path : paths) {
+        if (QFileInfo(path).isDir() && filesystem::isSameOrInside(destinationDir, path)) {
+            QMessageBox::warning(this, move ? tr("Mover") : tr("Copiar"),
+                                  tr("No puedes %1 la carpeta \"%2\" dentro de sí misma: se copiaría a sí misma sin fin hasta llenar el disco.")
+                                      .arg(move ? tr("mover") : tr("copiar"), QFileInfo(path).fileName()));
+            return;
+        }
+        if (move) {
+            if (const QString reason = filesystem::protectedPathReason(path); !reason.isEmpty()) {
+                QMessageBox::warning(this, tr("Mover"),
+                                      tr("No se movió nada. \"%1\":\n\n%2").arg(QDir::toNativeSeparators(path), reason));
+                return;
+            }
+        }
+    }
+
     operations::CopyOptions options;
     if (const int configured = m_settings.copyThreadCount(); configured > 0)
         options.maxDegreeOfParallelism = configured;
@@ -1486,6 +1525,11 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
             return;
         paths = remaining;
     }
+
+    // The selection has done its job: from here on the operation owns the list of items, so the source
+    // panel is deselected (otherwise the next F5/F6/Delete would silently reuse a stale selection).
+    if (sourceSide)
+        panel(*sourceSide).model->clearMarks();
 
     auto* job = new operations::CopyJob(paths, destinationDir, options);
     m_activeJob = job;
@@ -1620,7 +1664,22 @@ void MainWindow::quickRename() {
     const QDir dir(p.model->currentPath());
     const QString oldPath = dir.filePath(oldName);
     const QString newPath = dir.filePath(newName);
-    if (QFileInfo::exists(newPath)) {
+    if (!archivePathFor(p.model->currentPath()).isEmpty()) {
+        QMessageBox::warning(this, tr("Renombrar"),
+                              tr("Estás dentro de un archivo comprimido abierto (copia de solo lectura): los cambios no se guardarían en el archivo."));
+        return;
+    }
+    if (const QString reason = filesystem::invalidNameReason(newName); !reason.isEmpty()) {
+        QMessageBox::warning(this, tr("Renombrar"), tr("\"%1\" no es un nombre válido.\n\n%2").arg(newName, reason));
+        return;
+    }
+    if (const QString reason = filesystem::protectedPathReason(oldPath); !reason.isEmpty()) {
+        QMessageBox::warning(this, tr("Renombrar"), tr("No se puede renombrar \"%1\".\n\n%2").arg(oldName, reason));
+        return;
+    }
+    // "a.txt" -> "A.txt" only changes the case: on Windows that is the *same* file, not a clash.
+    const bool caseOnlyChange = newName.compare(oldName, Qt::CaseInsensitive) == 0;
+    if (QFileInfo::exists(newPath) && !caseOnlyChange) {
         QMessageBox::warning(this, tr("Renombrar"), tr("Ya existe un elemento llamado \"%1\".").arg(newName));
         return;
     }
@@ -1649,6 +1708,19 @@ void MainWindow::createDirectory() {
     if (!ok || name.isEmpty())
         return;
 
+    if (!archivePathFor(p.model->currentPath()).isEmpty()) {
+        QMessageBox::warning(this, tr("Crear directorio"),
+                              tr("Estás dentro de un archivo comprimido abierto (copia de solo lectura): la carpeta no se guardaría en el archivo."));
+        return;
+    }
+    if (const QString reason = filesystem::invalidRelativePathReason(name); !reason.isEmpty()) {
+        QMessageBox::warning(this, tr("Crear directorio"), tr("\"%1\" no es un nombre válido.\n\n%2").arg(name, reason));
+        return;
+    }
+    if (QFileInfo::exists(QDir(p.model->currentPath()).filePath(name))) {
+        QMessageBox::warning(this, tr("Crear directorio"), tr("Ya existe un elemento llamado \"%1\".").arg(name));
+        return;
+    }
     if (!QDir(p.model->currentPath()).mkpath(name)) {
         const QString reason = filesystem::explainFileFailure(QDir(p.model->currentPath()).filePath(name),
                                                               filesystem::FileAccess::Write, QString());
@@ -1713,9 +1785,33 @@ void MainWindow::deleteSelected() {
     if (paths.isEmpty())
         return;
 
-    const auto answer = QMessageBox::question(
-        this, tr("Borrar"),
-        tr("¿Enviar %1 elemento(s) a la papelera?").arg(paths.size()), QMessageBox::Yes | QMessageBox::No);
+    if (!archivePathFor(p.model->currentPath()).isEmpty()) {
+        QMessageBox::warning(this, tr("Borrar"),
+                              tr("Estás dentro de un archivo comprimido abierto (copia de solo lectura): borrar aquí no cambiaría el archivo original."));
+        return;
+    }
+    for (const QString& path : paths) {
+        if (const QString reason = filesystem::protectedPathReason(path); !reason.isEmpty()) {
+            QMessageBox::warning(this, tr("Borrar"),
+                                  tr("No se borró nada. \"%1\":\n\n%2").arg(QDir::toNativeSeparators(path), reason));
+            return;
+        }
+    }
+    // Spell out *what* is about to go to the bin (the first few names) -- a bare count makes it too easy to
+    // confirm a selection you didn't mean -- and warn harder, defaulting to "No", inside system folders.
+    QStringList preview;
+    for (int i = 0; i < paths.size() && i < 6; ++i)
+        preview << QStringLiteral("  • ") + QFileInfo(paths.at(i)).fileName();
+    if (paths.size() > 6)
+        preview << tr("  … y %1 más").arg(paths.size() - 6);
+    bool inSystemArea = false;
+    for (const QString& path : paths)
+        inSystemArea = inSystemArea || filesystem::isInsideSystemArea(path);
+    QString question = tr("¿Enviar %1 elemento(s) a la papelera?").arg(paths.size()) + QStringLiteral("\n\n") + preview.join(QStringLiteral("\n"));
+    if (inSystemArea)
+        question += tr("\n\n⚠ Esto está dentro de una carpeta del sistema o de programas instalados: borrarlo puede romper Windows o alguna aplicación.");
+    const auto answer = QMessageBox::question(this, tr("Borrar"), question, QMessageBox::Yes | QMessageBox::No,
+                                              inSystemArea ? QMessageBox::No : QMessageBox::Yes);
     if (answer != QMessageBox::Yes)
         return;
 

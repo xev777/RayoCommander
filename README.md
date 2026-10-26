@@ -506,6 +506,23 @@ copiar/mover, renombrar, crear carpeta, borrar, abrir, dividir/unir (que además
 archivo truncado en silencio) y FTP/FTPS/SFTP (códigos de `curl` y mensajes de `scp`). Los avisos y
 errores internos van a `%APPDATA%\RayoCommander\RayoCommanderayocommander.log`.
 
+## Selección como en Windows y protección contra errores humanos
+
+- **Selección**: clic = empieza de nuevo; **Ctrl+clic** añade/quita un archivo; **Mayús+clic** (y
+  Mayús+flechas/RePág/Inicio/Fin) marca la serie desde el ancla; **Ctrl+A** marca todo; **Esc**
+  deselecciona; arrastrar dibuja un recuadro. Los marcados se ven en ámbar con negrita (visible en
+  tema claro, oscuro y clásico). Tras copiar/mover, el panel de origen se deselecciona solo, y al
+  cambiar de carpeta la selección se borra.
+- **Antes de actuar**: el borrado lista los nombres que van a la papelera (y avisa, con "No" por
+  defecto, dentro de carpetas del sistema); no se puede borrar/mover/renombrar una unidad completa,
+  `C:\Windows`, `Program Files`, `Users` ni tu carpeta de usuario; no se puede copiar/mover una carpeta
+  dentro de sí misma; los nombres se validan (caracteres prohibidos, `CON`/`NUL`..., punto o espacio
+  final, 255 caracteres); cambiar solo mayúsculas ("a.txt" → "A.txt") ya no da "ya existe"; copiar,
+  borrar o crear dentro de un archivo comprimido abierto (copia de solo lectura) se rechaza avisando.
+- **Fluidez**: una sola vigilancia de unidades en segundo plano (antes cada pestaña consultaba los
+  discos en el hilo de la interfaz cada 2 s) y los iconos del Shell se cargan sin bloquear la ventana.
+  Si algo bloquea la interfaz más de 250 ms queda una línea `[LAG]` en `rayocommander.log`.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

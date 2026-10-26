@@ -97,18 +97,30 @@ void PanelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
         }
     }
 
+    const bool modernMark = marked && m_theme.markedBackground.isValid();
     if (marked) {
-        foreground = m_theme.selectionBackground; // yellow text marks the file, panel bg stays
+        if (modernMark) {
+            background = m_theme.markedBackground;
+            foreground = m_theme.markedForeground;
+        } else {
+            foreground = m_theme.selectionBackground; // Classic: yellow text marks the file, panel bg stays
+        }
     }
     if (isCursorRow) {
-        background = m_theme.selectionBackground;
-        foreground = m_theme.selectionForeground;
+        // On a marked row the cursor must not hide the mark: keep the mark colours (a shade darker).
+        background = modernMark ? m_theme.markedBackground.darker(120) : m_theme.selectionBackground;
+        foreground = modernMark ? m_theme.markedForeground : m_theme.selectionForeground;
     }
 
     painter->save();
     painter->fillRect(option.rect, background);
     painter->setPen(foreground);
-    painter->setFont(effectiveFont());
+    QFont rowFont = effectiveFont();
+    if (marked)
+        rowFont.setBold(true); // not only colour: marked rows also read as such for colour-blind users
+    painter->setFont(rowFont);
+    if (modernMark && index.column() == 0)
+        painter->fillRect(QRect(option.rect.left(), option.rect.top(), 5, option.rect.height()), QColor(0xE0, 0x6C, 0x00)); // accent bar
 
     const int padding = m_compact ? 2 : 4;
     QRect textRect = option.rect.adjusted(padding, 0, -padding, 0);
@@ -191,40 +203,51 @@ const QPixmap& PanelItemDelegate::iconPixmap(const QString& fullPath, bool isDir
     if (m_iconCache.size() > 4000)
         m_iconCache.clear();
 
-    // Asking the shell for an icon costs milliseconds *each* (measured: 20 fresh rows = 130-230 ms of
-    // frozen UI on every folder change). So:
-    //  - every folder shares one generic folder icon (no per-folder shell round trip);
-    //  - ordinary files share one icon per extension (one round trip per type, ever);
-    //  - files with their own embedded icon (.exe, .lnk...) show the generic type icon at once and the
-    //    real one is fetched on a worker thread, popping in when ready -- the UI never waits for it.
-    const auto generic = [&](const QString& key, const QFileInfo& info) -> const QPixmap& {
-        auto it = m_iconCache.constFind(key);
-        if (it == m_iconCache.constEnd()) {
-            const QIcon icon = isDir ? m_iconProvider.icon(QFileIconProvider::Folder) : m_iconProvider.icon(info);
-            it = m_iconCache.insert(key, icon.pixmap(QSize(logicalSize, logicalSize), dpr));
-        }
-        return it.value();
+    // Asking the shell for an icon costs milliseconds *each* -- measured: a folder with a dozen unseen
+    // file types froze the window for ~200 ms on every visit. So nothing here waits for the shell:
+    //  - folders share one generic folder icon, files start with one generic file icon;
+    //  - the icon of each extension, and the real icon of files that carry their own (.exe, .lnk...),
+    //    are queued and loaded one at a time from a timer, popping in as they arrive (the type icons
+    //    jump the queue ahead of the per-file ones).
+    const auto cached = [&](const QString& key) -> const QPixmap* {
+        const auto it = m_iconCache.constFind(key);
+        return it == m_iconCache.constEnd() ? nullptr : &it.value();
+    };
+    const auto basic = [&](const QString& key, QFileIconProvider::IconType type) -> const QPixmap& {
+        if (const QPixmap* hit = cached(key))
+            return *hit;
+        return *m_iconCache.insert(key, m_iconProvider.icon(type).pixmap(QSize(logicalSize, logicalSize), dpr));
+    };
+    const auto enqueue = [&](const QString& path, const QString& key, bool urgent) {
+        if (m_iconPending.contains(key))
+            return;
+        m_iconPending.insert(key);
+        if (urgent)
+            m_iconQueue.push_front({ path, key, logicalSize, dpr });
+        else
+            m_iconQueue.push_back({ path, key, logicalSize, dpr });
+        if (m_iconTimer && !m_iconTimer->isActive())
+            m_iconTimer->start();
     };
 
     if (isDir)
-        return generic(QStringLiteral("<dir>") + sizeTag, QFileInfo());
+        return basic(QStringLiteral("<dir>") + sizeTag, QFileIconProvider::Folder);
+    const QPixmap& fileIcon = basic(QStringLiteral("<file>") + sizeTag, QFileIconProvider::File);
 
     const QString suffix = QFileInfo(fullPath).suffix().toLower();
-    if (!perFileIconTypes.contains(suffix)) {
-        // Not-yet-existing placeholder path => the shell answers from the extension alone, without touching the disk.
-        return generic(QStringLiteral("*.") + suffix + sizeTag, QFileInfo(QStringLiteral("placeholder.") + suffix));
-    }
+    const QString typeKey = QStringLiteral("*.") + suffix + sizeTag;
+    // A not-yet-existing placeholder path makes the shell answer from the extension alone, without touching the disk.
+    const QPixmap* typeIcon = suffix.isEmpty() ? nullptr : cached(typeKey);
+    if (!typeIcon && !suffix.isEmpty())
+        enqueue(QStringLiteral("placeholder.") + suffix, typeKey, /*urgent=*/true);
 
-    const QString realKey = fullPath + sizeTag;
-    if (const auto it = m_iconCache.constFind(realKey); it != m_iconCache.constEnd())
-        return it.value();
-    if (!m_iconPending.contains(realKey)) {
-        m_iconPending.insert(realKey);
-        m_iconQueue.push_back({ fullPath, realKey, logicalSize, dpr });
-        if (m_iconTimer && !m_iconTimer->isActive())
-            m_iconTimer->start();
+    if (perFileIconTypes.contains(suffix)) {
+        const QString realKey = fullPath + sizeTag;
+        if (const QPixmap* real = cached(realKey))
+            return *real;
+        enqueue(fullPath, realKey, /*urgent=*/false);
     }
-    return generic(QStringLiteral("*.") + suffix + sizeTag, QFileInfo(QStringLiteral("placeholder.") + suffix));
+    return typeIcon ? *typeIcon : fileIcon;
 }
 
 QSize PanelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
