@@ -599,6 +599,13 @@ instalado y `QT_DIR` apuntando a su ubicación. `ninja` debe estar instalado apa
 `PATH` — en Windows lo puso ahí winget, pero en Linux/macOS hay que instalarlo a mano,
 ej. `apt install ninja-build` / `brew install ninja`.)
 
+## Créditos
+
+**Autor y dirección del proyecto:** Fernando Erazo ([@xev777](https://github.com/xev777)).
+**Desarrollo asistido por IA:** Claude (Anthropic). Aparecen en *Ayuda → Acerca de*, en la pantalla de
+bienvenida, en las propiedades del `.exe` y en el instalador. Software de terceros: Qt, curl, libarchive
+(bsdtar), OpenSSH, Catch2 y la fuente Px437 IBM VGA (VileR / int10h.org, CC BY-SA 4.0).
+
 ## Licencia
 
 [GPLv3](LICENSE).

@@ -44,11 +44,16 @@ SplashWindow::SplashWindow(QWidget* parent) : QWidget(parent) {
     subtitleLabel->setWordWrap(true);
     subtitleLabel->setStyleSheet(QStringLiteral("color: white; font-size: 11px; background: transparent; border: none;"));
 
+    auto* authorLabel = new QLabel(tr("por Fernando Erazo"), panel);
+    authorLabel->setAlignment(Qt::AlignHCenter);
+    authorLabel->setStyleSheet(QStringLiteral("color: #DDEEFF; font-size: 10px; background: transparent; border: none;"));
+
     auto* layout = new QVBoxLayout(panel);
     layout->addStretch(1);
     layout->addWidget(iconLabel);
     layout->addWidget(titleLabel);
     layout->addWidget(subtitleLabel);
+    layout->addWidget(authorLabel);
     layout->addStretch(1);
 
     if (QScreen* screen = QGuiApplication::primaryScreen()) {

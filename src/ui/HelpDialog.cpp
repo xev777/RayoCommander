@@ -83,12 +83,20 @@ QWidget* buildAcercaDeTab(QWidget* parent) {
     body->setText(QObject::tr(
         "<p>Versión 1.0.0</p>"
         "<p>Administrador de archivos de doble panel, inspirado en Norton Commander 5.51.</p>"
+        "<p><b>Autor y dirección del proyecto:</b> Fernando Erazo<br>"
+        "<b>Desarrollo asistido por IA:</b> Claude (Anthropic)<br>"
+        "© 2026 Fernando Erazo</p>"
         "<p>Licencia <a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GPLv3</a> — "
         "<a href=\"https://github.com/xev777/RayoCommander\">github.com/xev777/RayoCommander</a></p>"
         "<p>Compilado con Qt %1.</p>"
         "<p>Tema Clásico: fuente "
         "<a href=\"https://int10h.org/oldschool-pc-fonts/\">Px437 IBM VGA 8x16</a> "
-        "(VileR / int10h.org, CC BY-SA 4.0).</p>")
+        "(VileR / int10h.org, CC BY-SA 4.0).</p>"
+        "<p>Gracias a: <a href=\"https://www.qt.io/\">Qt</a> (interfaz), "
+        "<a href=\"https://curl.se/\">curl</a> (FTP/FTPS), "
+        "<a href=\"https://www.libarchive.org/\">libarchive/bsdtar</a> (7z, tar, rar), "
+        "<a href=\"https://www.openssh.com/\">OpenSSH</a> (SFTP) y "
+        "<a href=\"https://github.com/catchorg/Catch2\">Catch2</a> (pruebas).</p>")
         .arg(QStringLiteral(QT_VERSION_STR)));
     layout->addWidget(body);
     layout->addStretch(1);

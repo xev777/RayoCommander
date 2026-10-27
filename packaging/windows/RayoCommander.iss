@@ -5,7 +5,7 @@
 
 #define MyAppName "RayoCommander"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "RayoCommander"
+#define MyAppPublisher "Fernando Erazo"
 #define MyAppURL "https://github.com/xev777/RayoCommander"
 #define MyAppExeName "RayoCommander.exe"
 
@@ -14,6 +14,10 @@ AppId={{8856FE81-FF8A-4996-893D-378FBF14DDA6}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+AppCopyright=Copyright (C) 2026 Fernando Erazo (GPLv3)
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoCopyright=Copyright (C) 2026 Fernando Erazo
+VersionInfoDescription=RayoCommander - instalador
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
