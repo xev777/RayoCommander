@@ -60,11 +60,25 @@ void DiskUsageScanner::cancel() {
     m_cancelled->store(true);
 }
 
+QString DiskUsageNode::path() const {
+    if (isAggregate)
+        return {};
+    if (!absolutePath.isEmpty())
+        return absolutePath; // the root
+    if (!parent)
+        return name;
+    const QString base = parent->path();
+    if (base.isEmpty())
+        return {};
+    return base.endsWith(QLatin1Char('/')) ? base + name : base + QLatin1Char('/') + name;
+}
+
 std::shared_ptr<DiskUsageNode> DiskUsageScanner::scanDirectory(const QString& absolutePath, const QString& name,
                                                                 DiskUsageNode* parent) {
     auto node = std::make_shared<DiskUsageNode>();
     node->name = name;
-    node->absolutePath = absolutePath;
+    if (!parent)
+        node->absolutePath = absolutePath; // children rebuild theirs from the chain (see DiskUsageNode::path)
     node->isDir = true;
     node->parent = parent;
     if (!parent)
@@ -82,6 +96,8 @@ std::shared_ptr<DiskUsageNode> DiskUsageScanner::scanDirectory(const QString& ab
     const auto infos = dir.entryInfoList(filters, QDir::NoSort);
 
     node->children.reserve(infos.size());
+    qint64 smallBytes = 0;
+    int smallCount = 0;
     for (const QFileInfo& info : infos) {
         if (m_cancelled->load())
             break;
@@ -98,9 +114,21 @@ std::shared_ptr<DiskUsageNode> DiskUsageScanner::scanDirectory(const QString& ab
             // junction pointing at an ancestor would otherwise recurse forever, and one
             // pointing outside the scanned tree would silently pull in space that isn't
             // really "under" this folder.
+            const qint64 fileSize = info.size();
+            if (fileSize < kSmallFileBytes) {
+                // Counted in every total, but folded into one node per folder instead of one node each.
+                smallBytes += fileSize;
+                ++smallCount;
+                node->sizeBytes += fileSize;
+                node->fileCount += 1;
+                ++m_filesScanned;
+                m_bytesScanned += fileSize;
+                maybeReportProgress(childPath, false);
+                maybeEmitPartialTree(false);
+                continue;
+            }
             auto leaf = std::make_shared<DiskUsageNode>();
             leaf->name = info.fileName();
-            leaf->absolutePath = childPath;
             leaf->isDir = false;
             leaf->parent = node.get();
             leaf->sizeBytes = info.size();
@@ -116,6 +144,17 @@ std::shared_ptr<DiskUsageNode> DiskUsageScanner::scanDirectory(const QString& ab
         }
         maybeReportProgress(childPath, false);
         maybeEmitPartialTree(false);
+    }
+
+    if (smallCount > 0) {
+        auto aggregate = std::make_shared<DiskUsageNode>();
+        aggregate->name = QObject::tr("(%1 archivos pequeños)").arg(smallCount);
+        aggregate->isDir = false;
+        aggregate->isAggregate = true;
+        aggregate->parent = node.get();
+        aggregate->sizeBytes = smallBytes;
+        aggregate->fileCount = smallCount;
+        node->children.push_back(std::move(aggregate));
     }
 
     std::sort(node->children.begin(), node->children.end(),

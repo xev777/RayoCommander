@@ -185,7 +185,8 @@ QPixmap PanelItemDelegate::thumbnailFor(const QString& fullPath, const QDateTime
                         return;
                     self->m_thumbPending.remove(key);
                     // A failed decode is cached as an empty pixmap too, so it is not retried on every repaint.
-                    self->m_thumbCache.insert(key, new QPixmap(image.isNull() ? QPixmap() : QPixmap::fromImage(image)));
+                    auto* pixmap = new QPixmap(image.isNull() ? QPixmap() : QPixmap::fromImage(image));
+                    self->m_thumbCache.insert(key, pixmap, qMax(1, pixmap->width() * pixmap->height() * 4 / 1024));
                     emit self->thumbnailReady();
                 },
                 Qt::QueuedConnection);

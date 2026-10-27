@@ -465,9 +465,9 @@ void TreemapWidget::mouseDoubleClickEvent(QMouseEvent* event) {
             if (!node->children.isEmpty())
                 drillInto(node);
             else
-                emit directoryActivated(node->absolutePath);
+                emit directoryActivated(node->path());
         } else {
-            emit fileActivated(node->absolutePath);
+            emit fileActivated(node->path());
         }
     }
     QWidget::mouseDoubleClickEvent(event);

@@ -536,6 +536,26 @@ errores internos van a `%APPDATA%\RayoCommander\RayoCommanderayocommander.log`.
 - El índice de búsqueda instantánea ya no se carga al arrancar (ocupaba ~400 MB): se carga la primera vez
   que se usa, y un fallo de memoria al cargarlo ya no cierra la aplicación.
 
+## Uso de memoria
+
+Medido en la versión Release (Windows): ~17 MB privados / ~50 MB de memoria de trabajo en uso normal,
+sin crecer al recorrer carpetas de miles de archivos; ~2 MB cuando la ventana está minimizada (se
+devuelven las páginas inactivas al sistema).
+
+- **Búsqueda instantánea**: el índice de ~1,8 millones de entradas pasó de ~410 MB a ~80-97 MB (nombres
+  en una sola cadena UTF-8, carpetas guardadas una vez y rutas reconstruidas al vuelo, búsqueda directa
+  sobre esa memoria). Solo se carga al usarla (≈1,5 s desde disco), se libera sola tras 2 minutos sin
+  uso (~2 MB residuales) y el pico de carga/guardado es menor. Las consultas amplias (2000 resultados)
+  bajaron de ~650 ms a ~100-170 ms (los `stat` de los resultados se reparten entre varios hilos).
+  Prueba oculta: `rc_tests "[bench]"` indexa los discos locales y mide memoria y tiempos.
+- **Espacio en disco**: el árbol ya no guarda una ruta completa por nodo ni un nodo por cada archivo
+  pequeño (< 256 KB se agrupan en "(N archivos pequeños)" por carpeta; los totales siguen siendo exactos).
+  Una unidad completa deja de costar cientos de MB.
+- **Paneles**: las carpetas enormes se ordenan y reciben el ".." sobre el propio vector recién leído
+  (antes se copiaba dos veces); la caché de miniaturas está limitada a ~16 MB y la vista rápida decodifica
+  las imágenes grandes ya reducidas.
+- **Selector de unidad**: ahora sigue la ubicación real del panel (mostraba C: estando en D:).
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

@@ -33,6 +33,7 @@ class QTimer;
 class QToolBar;
 namespace rc::filesystem { class FileIndex; }
 class QCloseEvent;
+class QEvent;
 namespace rc::ui { class QuickViewWidget; }
 class QToolButton;
 
@@ -52,6 +53,9 @@ class MainWindow : public QMainWindow {
 public:
     explicit MainWindow(QWidget* parent = nullptr);
     void closeEvent(QCloseEvent* event) override;
+    /// While minimized the process gives its idle pages back to the OS (Windows working-set trim), so the
+    /// memory Task Manager reports drops to a few MB; they fault back in on demand when you return.
+    void changeEvent(QEvent* event) override;
     ~MainWindow() override;
 
     // Public so the free helper function buildPanel() (anonymous namespace in

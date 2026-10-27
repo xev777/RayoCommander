@@ -11,9 +11,13 @@
 #include <QSaveFile>
 #include <QStorageInfo>
 #include <QThread>
+#include <QTimer>
 
 #include <algorithm>
+#include <cstring>
 #include <functional>
+#include <thread>
+#include <vector>
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -24,48 +28,121 @@ namespace rc::filesystem {
 namespace {
 
 constexpr quint32 kMagic = 0x52434958; // "RCIX"
-constexpr quint32 kVersion = 2;
+constexpr quint32 kVersion = 3;
+constexpr int kIdleUnloadMs = 2 * 60 * 1000;
 
 bool isSkippedDirName(const QString& name) {
     // Windows bookkeeping folders: huge, not useful to search, and mostly access-denied anyway.
     return name == QLatin1String("$Recycle.Bin") || name == QLatin1String("System Volume Information");
 }
 
-/// Per-UTF-16-unit lowercase: guaranteed to keep the string length (QString::toLower() may not for
-/// a few special characters), which the offsets shared by both strings rely on.
-QString lowerSameLength(const QString& s) {
-    QString out = s;
-    for (QChar& c : out)
-        c = c.toLower();
-    return out;
+inline unsigned char foldAscii(unsigned char c) {
+    return (c >= 'A' && c <= 'Z') ? static_cast<unsigned char>(c + 32) : c;
+}
+
+/// Lowercases only the ASCII letters of UTF-8 bytes (leaving multi-byte sequences untouched, so the
+/// length never changes).
+QByteArray foldBytes(QByteArray bytes) {
+    for (char& c : bytes)
+        c = static_cast<char>(foldAscii(static_cast<unsigned char>(c)));
+    return bytes;
+}
+
+/// Position of `needle` (already ASCII-folded) in `hay` at or after `from`, comparing ASCII letters
+/// case-insensitively; -1 if absent. The first byte is located with memchr for both its cases, so the
+/// scan runs at memory speed and only candidate positions are compared in full.
+int foldedIndexOf(const QByteArray& hay, const QByteArray& needle, int from) {
+    const int n = needle.size();
+    const int h = hay.size();
+    if (n == 0 || from < 0 || from > h - n)
+        return -1;
+    const char* base = hay.constData();
+    const unsigned char first = static_cast<unsigned char>(needle.at(0));
+    const unsigned char firstUpper = (first >= 'a' && first <= 'z') ? static_cast<unsigned char>(first - 32) : first;
+    const int last = h - n; // last valid start
+
+    const auto nextOf = [&](unsigned char byte, int start) -> int {
+        if (start > last)
+            return -1;
+        const void* p = std::memchr(base + start, byte, static_cast<size_t>(last - start + 1));
+        return p ? static_cast<int>(static_cast<const char*>(p) - base) : -1;
+    };
+
+    int posLower = nextOf(first, from);
+    int posUpper = firstUpper != first ? nextOf(firstUpper, from) : -1;
+    while (posLower >= 0 || posUpper >= 0) {
+        const bool useLower = posLower >= 0 && (posUpper < 0 || posLower <= posUpper);
+        const int pos = useLower ? posLower : posUpper;
+        bool match = true;
+        for (int i = 1; i < n; ++i) {
+            if (foldAscii(static_cast<unsigned char>(base[pos + i])) != static_cast<unsigned char>(needle.at(i))) {
+                match = false;
+                break;
+            }
+        }
+        if (match)
+            return pos;
+        if (useLower)
+            posLower = nextOf(first, pos + 1);
+        else
+            posUpper = nextOf(firstUpper, pos + 1);
+    }
+    return -1;
 }
 
 } // namespace
 
-void FileIndex::Data::finishLower() {
-    lowerNames = lowerSameLength(names);
+QString FileIndex::Data::dirPath(int dir) const {
+    QStringList parts;
+    for (int d = dir; d >= 0; d = dirParent.at(d)) {
+        const int start = dirNameOffset.at(d);
+        const int end = dirNames.indexOf('\n', start);
+        parts.prepend(QString::fromUtf8(dirNames.constData() + start, end - start));
+    }
+    QString path;
+    for (const QString& part : std::as_const(parts)) {
+        path += part;
+        if (!path.endsWith(QLatin1Char('/')))
+            path += QLatin1Char('/');
+    }
+    return path;
+}
+
+QString FileIndex::Data::nameOf(int entry) const {
+    const int start = offsets.at(entry);
+    const int end = names.indexOf('\n', start);
+    return QString::fromUtf8(names.constData() + start, end - start);
 }
 
 QString FileIndex::Data::pathOf(int entry) const {
-    const int start = offsets.at(entry);
-    const int end = names.indexOf(QLatin1Char('\n'), start);
-    return dirs.at(dirIndex.at(entry)) + names.mid(start, end - start);
+    return dirPath(dirIndex.at(entry)) + nameOf(entry);
 }
 
 namespace {
 
-/// Adds one entry (the name is appended with its '\n' terminator).
+int addDir(FileIndex::Data& d, int parent, const QString& ownName) {
+    const int id = int(d.dirParent.size());
+    d.dirNameOffset.push_back(int(d.dirNames.size()));
+    d.dirParent.push_back(parent);
+    d.dirNames += ownName.toUtf8();
+    d.dirNames += '\n';
+    return id;
+}
+
 void addEntry(FileIndex::Data& d, int dirId, const QString& name) {
     d.offsets.push_back(int(d.names.size()));
     d.dirIndex.push_back(dirId);
-    d.names += name;
-    d.names += QLatin1Char('\n');
+    d.names += name.toUtf8();
+    d.names += '\n';
 }
 
 /// Walks `root` depth-first, appending every entry. Returns false if cancelled.
 bool walk(const QString& root, const std::atomic<bool>& cancel, FileIndex::Data& d, const std::function<void()>& tick) {
+    QString rootNormal = QDir::fromNativeSeparators(root);
+    if (!rootNormal.endsWith(QLatin1Char('/')))
+        rootNormal += QLatin1Char('/');
 #ifdef Q_OS_WIN
-    std::function<bool(const QString&)> rec = [&](const QString& dir) -> bool {
+    std::function<bool(const QString&, int, const QString&)> rec = [&](const QString& dir, int parent, const QString& ownName) -> bool {
         WIN32_FIND_DATAW fd;
         const QString pattern = QDir::toNativeSeparators(dir) + QStringLiteral("\\*");
         HANDLE h = FindFirstFileExW(reinterpret_cast<LPCWSTR>(pattern.utf16()), FindExInfoBasic, &fd,
@@ -73,8 +150,7 @@ bool walk(const QString& root, const std::atomic<bool>& cancel, FileIndex::Data&
         if (h == INVALID_HANDLE_VALUE)
             return true; // unreadable folder: skip it, keep going
         const QString prefix = dir.endsWith(QLatin1Char('/')) ? dir : dir + QLatin1Char('/');
-        const int dirId = int(d.dirs.size());
-        d.dirs.push_back(prefix);
+        const int dirId = addDir(d, parent, ownName);
         QStringList subdirs;
         do {
             if (cancel.load(std::memory_order_relaxed)) {
@@ -89,24 +165,23 @@ bool walk(const QString& root, const std::atomic<bool>& cancel, FileIndex::Data&
                 const bool link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
                                   && (fd.dwReserved0 == IO_REPARSE_TAG_SYMLINK || fd.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
                 if (!link)
-                    subdirs << prefix + name;
+                    subdirs << name;
             }
             if ((d.offsets.size() & 0x3FFF) == 0)
                 tick();
         } while (FindNextFileW(h, &fd));
         FindClose(h);
         for (const QString& sub : subdirs) {
-            if (!rec(sub))
+            if (!rec(prefix + sub, dirId, sub))
                 return false;
         }
         return true;
     };
-    return rec(QDir::fromNativeSeparators(root));
+    return rec(rootNormal, -1, rootNormal);
 #else
-    std::function<bool(const QString&)> rec = [&](const QString& dir) -> bool {
+    std::function<bool(const QString&, int, const QString&)> rec = [&](const QString& dir, int parent, const QString& ownName) -> bool {
         const QString prefix = dir.endsWith(QLatin1Char('/')) ? dir : dir + QLatin1Char('/');
-        const int dirId = int(d.dirs.size());
-        d.dirs.push_back(prefix);
+        const int dirId = addDir(d, parent, ownName);
         const auto infos = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
         QStringList subdirs;
         for (const QFileInfo& info : infos) {
@@ -114,17 +189,17 @@ bool walk(const QString& root, const std::atomic<bool>& cancel, FileIndex::Data&
                 return false;
             addEntry(d, dirId, info.fileName());
             if (info.isDir() && !isSkippedDirName(info.fileName()) && !isSymlinkOrJunction(info.absoluteFilePath()))
-                subdirs << info.absoluteFilePath();
+                subdirs << info.fileName();
             if ((d.offsets.size() & 0x3FFF) == 0)
                 tick();
         }
         for (const QString& sub : subdirs) {
-            if (!rec(sub))
+            if (!rec(prefix + sub, dirId, sub))
                 return false;
         }
         return true;
     };
-    return rec(root);
+    return rec(rootNormal, -1, rootNormal);
 #endif
 }
 
@@ -132,6 +207,13 @@ bool walk(const QString& root, const std::atomic<bool>& cancel, FileIndex::Data&
 
 FileIndex::FileIndex(QString persistPath, QObject* parent) : QObject(parent), m_persistPath(std::move(persistPath)) {
     qRegisterMetaType<QVector<rc::filesystem::SearchResult>>();
+    m_idleTimer = new QTimer(this);
+    m_idleTimer->setSingleShot(true);
+    m_idleTimer->setInterval(kIdleUnloadMs);
+    connect(m_idleTimer, &QTimer::timeout, this, [this]() {
+        if (!m_building.load())
+            unload();
+    });
 }
 
 FileIndex::~FileIndex() {
@@ -148,29 +230,39 @@ void FileIndex::joinThread() {
 
 void FileIndex::startThread(std::function<void()> work) {
     joinThread();
-    // An index of millions of names needs hundreds of MB: on a machine that is short of memory the
-    // allocation throws. An exception escaping a thread would call std::terminate and abort the whole
-    // application, so every worker body is guarded -- a failure just leaves "no index" and is logged.
+    // An index of millions of names needs hundreds of MB while it is being built or loaded: on a machine
+    // short of memory the allocation throws. An exception escaping a thread would call std::terminate and
+    // abort the whole application, so every worker body is guarded -- a failure just leaves "no index".
     m_thread.reset(QThread::create([this, work = std::move(work)]() {
+        const auto failed = [this]() {
+            m_loadFailed = true;
+            m_building = false;
+            QMetaObject::invokeMethod(this, [this]() { emit ready(); }, Qt::QueuedConnection);
+        };
         try {
             work();
         } catch (const std::bad_alloc&) {
             qWarning("FileIndex: sin memoria suficiente para el indice de busqueda");
-            m_loadFailed = true;
-            m_building = false;
-            QMetaObject::invokeMethod(this, [this]() { emit ready(); }, Qt::QueuedConnection);
+            failed();
         } catch (const std::exception& e) {
             qWarning("FileIndex: error inesperado: %s", e.what());
-            m_loadFailed = true;
-            m_building = false;
-            QMetaObject::invokeMethod(this, [this]() { emit ready(); }, Qt::QueuedConnection);
+            failed();
         } catch (...) {
             qWarning("FileIndex: error desconocido");
-            m_loadFailed = true;
-            m_building = false;
+            failed();
         }
     }));
     m_thread->start();
+}
+
+void FileIndex::touch() {
+    if (hasData())
+        m_idleTimer->start();
+}
+
+void FileIndex::unload() {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_data.reset();
 }
 
 void FileIndex::ensureAvailable(const QStringList& roots) {
@@ -228,6 +320,7 @@ void FileIndex::rebuild(const QStringList& roots) {
     joinThread();
     m_cancel = false;
     m_building = true;
+    m_loadFailed = false;
     startThread([this, roots]() {
         auto data = std::make_shared<Data>();
         data->roots = roots;
@@ -244,48 +337,68 @@ void FileIndex::rebuild(const QStringList& roots) {
         }
         if (completed) {
             data->builtAt = QDateTime::currentDateTime();
-            data->finishLower();
-            // Persist (compressed) so the next start is instant. Written atomically.
-            QByteArray raw;
+            // Trim the growth slack of the big buffers before keeping them.
+            data->names.squeeze();
+            data->dirNames.squeeze();
+            data->offsets.squeeze();
+            data->dirIndex.squeeze();
+            data->dirNameOffset.squeeze();
+            data->dirParent.squeeze();
+            // Persist (compressed) so the next use is quick. Written atomically.
             {
-                QDataStream out(&raw, QIODevice::WriteOnly);
-                out.setVersion(QDataStream::Qt_6_0);
-                out << data->roots << data->builtAt << data->dirs << data->dirIndex << data->names;
-            }
-            QSaveFile file(m_persistPath);
-            QDir().mkpath(QFileInfo(m_persistPath).absolutePath());
-            if (file.open(QIODevice::WriteOnly)) {
-                QDataStream head(&file);
-                head.setVersion(QDataStream::Qt_6_0);
-                head << kMagic << kVersion << qCompress(raw, 3);
-                file.commit();
-            }
+                QByteArray raw;
+                {
+                    QDataStream out(&raw, QIODevice::WriteOnly);
+                    out.setVersion(QDataStream::Qt_6_0);
+                    out << data->roots << data->builtAt << data->names << data->offsets << data->dirIndex
+                        << data->dirNames << data->dirNameOffset << data->dirParent;
+                }
+                QSaveFile file(m_persistPath);
+                QDir().mkpath(QFileInfo(m_persistPath).absolutePath());
+                if (file.open(QIODevice::WriteOnly)) {
+                    QDataStream head(&file);
+                    head.setVersion(QDataStream::Qt_6_0);
+                    head << kMagic << kVersion << qCompress(raw, 3);
+                    file.commit();
+                }
+            } // `raw` (a full extra copy) is freed here
             {
                 std::lock_guard<std::mutex> lock(m_mutex);
                 m_data = data;
             }
         }
         m_building = false;
-        QMetaObject::invokeMethod(this, [this]() { emit ready(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this]() {
+            m_idleTimer->start();
+            emit ready();
+        }, Qt::QueuedConnection);
     });
 }
 
 void FileIndex::loadFromDisk() {
     if (m_building.load() || !QFileInfo::exists(m_persistPath))
         return;
+    m_building = true; // "busy": the UI shows a status while the snapshot is being read
     startThread([this]() {
-        // However this load ends, tell the listeners when nothing usable came out of it, so a waiting
-        // search can fall back to building a fresh index instead of waiting forever.
-        struct NotifyIfEmpty {
+        // However this load ends, clear the busy flag and tell the listeners (so a waiting search can
+        // fall back to building a fresh index instead of waiting forever).
+        struct Finish {
             FileIndex* self;
-            ~NotifyIfEmpty() {
-                if (!self->hasData())
-                    QMetaObject::invokeMethod(self, [s = self]() { emit s->ready(); }, Qt::QueuedConnection);
+            ~Finish() {
+                self->m_building = false;
+                QMetaObject::invokeMethod(self, [s = self]() {
+                    if (s->hasData())
+                        s->m_idleTimer->start();
+                    emit s->ready();
+                }, Qt::QueuedConnection);
             }
-        } notifyIfEmpty{ this };
+        } finish{ this };
+
         QFile file(m_persistPath);
-        if (!file.open(QIODevice::ReadOnly))
+        if (!file.open(QIODevice::ReadOnly)) {
+            m_loadFailed = true;
             return;
+        }
         QDataStream head(&file);
         head.setVersion(QDataStream::Qt_6_0);
         quint32 magic = 0, version = 0;
@@ -295,37 +408,30 @@ void FileIndex::loadFromDisk() {
             m_loadFailed = true; // unknown/old format: ignore it, it will be rebuilt on demand
             return;
         }
-        const QByteArray raw = qUncompress(compressed);
+        file.close();
+        QByteArray raw = qUncompress(compressed);
+        compressed = QByteArray(); // free the compressed copy right away
         if (raw.isEmpty()) {
             m_loadFailed = true;
             return;
         }
-        QDataStream in(raw);
-        in.setVersion(QDataStream::Qt_6_0);
         auto data = std::make_shared<Data>();
-        in >> data->roots >> data->builtAt >> data->dirs >> data->dirIndex >> data->names;
-        if (in.status() != QDataStream::Ok) {
-            m_loadFailed = true;
-            return;
-        }
-        data->offsets.reserve(data->dirIndex.size());
-        int start = 0;
-        for (int i = 0; i < data->names.size(); ++i) {
-            if (data->names.at(i) == QLatin1Char('\n')) {
-                data->offsets.push_back(start);
-                start = i + 1;
+        {
+            QDataStream in(&raw, QIODevice::ReadOnly);
+            in.setVersion(QDataStream::Qt_6_0);
+            in >> data->roots >> data->builtAt >> data->names >> data->offsets >> data->dirIndex >> data->dirNames
+                >> data->dirNameOffset >> data->dirParent;
+            if (in.status() != QDataStream::Ok || data->offsets.size() != data->dirIndex.size()
+                || data->dirNameOffset.size() != data->dirParent.size()) {
+                m_loadFailed = true; // truncated or inconsistent file
+                return;
             }
         }
-        if (data->offsets.size() != data->dirIndex.size()) {
-            m_loadFailed = true; // inconsistent file
-            return;
-        }
-        data->finishLower();
+        raw = QByteArray(); // the decompressed stream is a whole extra copy: release it before publishing
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             m_data = data;
         }
-        QMetaObject::invokeMethod(this, [this]() { emit ready(); }, Qt::QueuedConnection);
     });
 }
 
@@ -340,13 +446,23 @@ QVector<SearchResult> FileIndex::search(const QString& pattern, int maxResults) 
         return results;
 
     // One matcher per ';'-separated term. The literal part of each term (its longest run without
-    // wildcards) is located with a plain indexOf over the lowercase names -- that is what makes this
-    // instant -- and only those candidates are verified: a plain word needs no verification, a
-    // wildcard term is checked against its anchored wildcard regex.
+    // wildcards) is located with a memory-speed scan over the names -- that is what makes this instant --
+    // and only those candidates are verified: a plain word needs no verification, a wildcard term is
+    // checked against its anchored wildcard regex. ASCII letters match case-insensitively; for other
+    // letters the typed, lower- and upper-case spellings are each tried.
     struct Term {
-        QString needle;
+        QVector<QByteArray> needles; // alternatives, all ASCII-folded; empty = every entry is a candidate
         QRegularExpression regex;
         bool verify = false;
+    };
+    const auto needlesFor = [](const QString& literal) {
+        QVector<QByteArray> list;
+        for (const QString& variant : { literal, literal.toLower(), literal.toUpper() }) {
+            const QByteArray folded = foldBytes(variant.toUtf8());
+            if (!folded.isEmpty() && !list.contains(folded))
+                list.push_back(folded);
+        }
+        return list;
     };
     QVector<Term> terms;
     for (const QString& raw : pattern.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
@@ -363,60 +479,82 @@ QVector<SearchResult> FileIndex::search(const QString& pattern, int maxResults) 
                 if (piece.size() > best.size())
                     best = piece;
             }
-            term.needle = lowerSameLength(best); // empty (e.g. "???") = no literal: every entry is a candidate
+            if (!best.isEmpty())
+                term.needles = needlesFor(best);
         } else {
-            term.needle = lowerSameLength(t);
+            term.needles = needlesFor(t);
         }
-        terms.push_back(term);
+        terms.push_back(std::move(term));
     }
     if (terms.isEmpty())
         return results;
 
     const int total = int(data->offsets.size());
-    QVector<char> seen(total, 0); // an entry hit by several terms is reported once
-    const auto emitEntry = [&](int entry) {
-        const QString path = data->pathOf(entry);
-        const QFileInfo info(path);
-        if (!info.exists()) // deleted since the snapshot
-            return;
-        SearchResult r;
-        r.path = path;
-        r.sizeBytes = info.isDir() ? 0 : info.size();
-        r.modified = info.lastModified();
-        results.push_back(std::move(r));
-    };
-    const auto nameOf = [&](int entry) {
-        const int start = data->offsets.at(entry);
-        const int end = data->names.indexOf(QLatin1Char('\n'), start);
-        return QStringView(data->names).mid(start, end - start);
-    };
+    QVector<char> seen(total, 0); // an entry hit by several terms/needles is reported once
+    QVector<int> hits;            // matching entries, in scan order (turned into results at the end)
+    const auto emitEntry = [&](int entry) { hits.push_back(entry); };
 
     for (const Term& term : std::as_const(terms)) {
-        if (term.needle.isEmpty()) {
-            for (int e = 0; e < total && results.size() < maxResults; ++e) {
-                if (!seen[e] && term.regex.match(nameOf(e)).hasMatch()) {
+        if (term.needles.isEmpty()) {
+            for (int e = 0; e < total && hits.size() < maxResults; ++e) {
+                if (!seen[e] && term.regex.match(data->nameOf(e)).hasMatch()) {
                     seen[e] = 1;
                     emitEntry(e);
                 }
             }
             continue;
         }
-        int from = 0;
-        while (results.size() < maxResults) {
-            const int pos = int(data->lowerNames.indexOf(term.needle, from));
-            if (pos < 0)
-                break;
-            // Entry owning this position (last offset <= pos).
-            const auto it = std::upper_bound(data->offsets.constBegin(), data->offsets.constEnd(), pos);
-            const int entry = int(it - data->offsets.constBegin()) - 1;
-            from = (entry + 1 < total) ? data->offsets.at(entry + 1) : int(data->lowerNames.size());
-            if (entry < 0 || seen[entry])
-                continue;
-            if (term.verify && !term.regex.match(nameOf(entry)).hasMatch())
-                continue;
-            seen[entry] = 1;
-            emitEntry(entry);
+        for (const QByteArray& needle : term.needles) {
+            int from = 0;
+            while (hits.size() < maxResults) {
+                const int pos = foldedIndexOf(data->names, needle, from);
+                if (pos < 0)
+                    break;
+                // Entry owning this position (last offset <= pos).
+                const auto it = std::upper_bound(data->offsets.constBegin(), data->offsets.constEnd(), pos);
+                const int entry = int(it - data->offsets.constBegin()) - 1;
+                from = (entry + 1 < total) ? data->offsets.at(entry + 1) : int(data->names.size());
+                if (entry < 0 || seen[entry])
+                    continue;
+                if (term.verify && !term.regex.match(data->nameOf(entry)).hasMatch())
+                    continue;
+                seen[entry] = 1;
+                emitEntry(entry);
+            }
         }
+    }
+
+    // One stat per hit (existence, size, date) used to dominate broad queries -- 2000 hits took ~0.6 s when
+    // done one after another. The stats are independent, so split them over a few threads.
+    QVector<SearchResult> materialized(hits.size());
+    QVector<char> alive(hits.size(), 0);
+    const auto work = [&](int from, int to) {
+        for (int i = from; i < to; ++i) {
+            const QString path = data->pathOf(hits.at(i));
+            const QFileInfo info(path);
+            if (!info.exists()) // deleted since the snapshot
+                continue;
+            materialized[i].path = path;
+            materialized[i].sizeBytes = info.isDir() ? 0 : info.size();
+            materialized[i].modified = info.lastModified();
+            alive[i] = 1;
+        }
+    };
+    const int count = int(hits.size());
+    const int threadCount = count < 64 ? 1 : qBound(2, int(std::thread::hardware_concurrency()), 8);
+    if (threadCount == 1) {
+        work(0, count);
+    } else {
+        std::vector<std::thread> pool;
+        const int chunk = (count + threadCount - 1) / threadCount;
+        for (int t = 0; t < threadCount; ++t)
+            pool.emplace_back(work, t * chunk, qMin(count, (t + 1) * chunk));
+        for (std::thread& th : pool)
+            th.join();
+    }
+    for (int i = 0; i < count; ++i) {
+        if (alive[i])
+            results.push_back(std::move(materialized[i]));
     }
     return results;
 }

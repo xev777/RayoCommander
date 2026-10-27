@@ -3,6 +3,7 @@
 
 #include "filesystem/FileSearchEngine.h"
 
+#include <QByteArray>
 #include <QDateTime>
 #include <QObject>
 #include <QStringList>
@@ -14,18 +15,23 @@
 #include <mutex>
 
 class QThread;
+class QTimer;
 
 namespace rc::filesystem {
 
 /// "Instant search": an in-memory index of every file and folder name under a set of roots, so a
-/// name search is a scan over RAM (tens of milliseconds for a million entries) instead of a live
+/// name search is a scan over RAM (about a tenth of a second for ~2 million entries) instead of a live
 /// walk of the disk. Built on a background thread (one FindFirstFileEx/QDirIterator pass per
-/// root, never following symlinks/junctions), saved to disk, and reloaded at the next start.
+/// root, never following symlinks/junctions) and saved to disk.
 ///
 /// Honest limits: it is a snapshot, rebuilt on demand -- there is no change journal, so files
 /// created after the last build don't show up until the next rebuild (hits that were deleted since
 /// are filtered out when results are materialized). That is the trade made to stay portable and
 /// not need administrator rights (NTFS-journal indexing does).
+///
+/// Memory: it is only loaded when the search is first used and is dropped again after a couple of
+/// minutes without use (reloading from disk takes a second or two). While loaded it costs ~15 bytes
+/// per entry plus the names themselves (UTF-8, one buffer, no per-string overhead).
 class FileIndex : public QObject {
     Q_OBJECT
 public:
@@ -34,14 +40,19 @@ public:
 
     /// Loads a previously saved index (if any) on a background thread; emits `ready()`.
     void loadFromDisk();
-    /// Makes the index usable: nothing to do if it already is (or is being built); otherwise loads the
-    /// saved snapshot, or -- when there is none, or it could not be loaded -- builds a new one over `roots`.
-    /// Called lazily when the instant search is first used, so the ~400 MB index is not held in memory
-    /// (nor read from disk at startup) by anyone who never uses it.
+    /// Makes the index usable: nothing to do if it already is (or is being built/loaded); otherwise loads
+    /// the saved snapshot, or -- when there is none, or it could not be loaded -- builds a new one over
+    /// `roots`.
     void ensureAvailable(const QStringList& roots);
     /// (Re)builds from scratch over `roots`; a build already running is cancelled first.
     void rebuild(const QStringList& roots);
     void cancelBuild();
+
+    /// Tells the index it is in use: postpones the automatic unload (see above).
+    void touch();
+    /// Drops the in-memory data (the saved snapshot on disk stays). Safe while a search is running: that
+    /// search keeps its own reference until it finishes.
+    void unload();
 
     bool isBuilding() const { return m_building.load(); }
     bool hasData() const;
@@ -59,23 +70,26 @@ public:
 
 signals:
     void buildProgress(qint64 entriesSoFar);
-    void ready(); // a build or load finished and the index is queryable
+    void ready(); // a build or load finished and the index is queryable (or failed: check hasData())
 
 public:
-    /// Compact layout (a million-plus entries must fit in a few hundred MB, and be scannable in
-    /// tens of ms): every name sits in one big string, each followed by '\n'; a lowercase twin of
-    /// that string is what gets searched (plain case-sensitive indexOf is far faster than
-    /// per-character case folding); folders are stored once and entries just point at theirs.
+    /// Compact layout: every entry name sits in one UTF-8 buffer (each followed by '\n') -- no per-string
+    /// object overhead, half the size of UTF-16 -- searched in place with an ASCII-case-folding scan; folders
+    /// are stored once as (parent, name) and entries just point at theirs, so a path is rebuilt on demand
+    /// instead of being kept as a string per file.
     struct Data {
-        QString names;           // original-case names, each terminated by '\n'
-        QString lowerNames;      // same length, lowercased per UTF-16 unit
+        QByteArray names;        // UTF-8 names, each terminated by '\n'
         QVector<int> offsets;    // start of each entry's name inside `names`
-        QVector<int> dirIndex;   // which of `dirs` holds each entry
-        QStringList dirs;        // directory paths, each ending in '/'
+        QVector<int> dirIndex;   // which directory holds each entry
+        QByteArray dirNames;     // UTF-8 own name of each directory, '\n'-terminated (roots: the full root path)
+        QVector<int> dirNameOffset;
+        QVector<int> dirParent;  // parent directory, -1 for a root
         QStringList roots;
         QDateTime builtAt;
-        void finishLower();
+
+        QString dirPath(int dir) const;   // "C:/Users/x/" (trailing slash)
         QString pathOf(int entry) const;
+        QString nameOf(int entry) const;
     };
 
 private:
@@ -86,6 +100,7 @@ private:
     mutable std::mutex m_mutex;
     std::shared_ptr<const Data> m_data;
     std::unique_ptr<QThread> m_thread;
+    QTimer* m_idleTimer = nullptr;
     std::atomic<bool> m_cancel{ false };
     std::atomic<bool> m_building{ false };
     std::atomic<bool> m_loadFailed{ false };

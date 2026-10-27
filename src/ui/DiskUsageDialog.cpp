@@ -32,6 +32,15 @@
 
 namespace rc::ui {
 
+namespace {
+/// Where "go to this item" should land: the item itself, or -- for the stand-in node that stands for a
+/// folder's many small files -- the folder that holds them.
+QString locationPath(const filesystem::DiskUsageNode& node) {
+    return node.isAggregate && node.parent ? node.parent->path() : node.path();
+}
+} // namespace
+
+
 using filesystem::DiskUsageNode;
 
 namespace {
@@ -90,8 +99,10 @@ DiskUsageDialog::DiskUsageDialog(QString startDirectory, QWidget* parent)
         if (node->isDir) {
             if (!node->children.isEmpty())
                 m_treemap->drillInto(node);
+        } else if (node->isAggregate) {
+            navigateToDirectory(locationPath(*node));
         } else {
-            navigateToFile(node->absolutePath);
+            navigateToFile(node->path());
         }
     });
     m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -105,16 +116,19 @@ DiskUsageDialog::DiskUsageDialog(QString startDirectory, QWidget* parent)
             return;
         QMenu menu(this);
         if (node->isDir)
-            menu.addAction(tr("Ir a esta carpeta"), this, [this, node]() { navigateToDirectory(node->absolutePath); });
+            menu.addAction(tr("Ir a esta carpeta"), this, [this, node]() { navigateToDirectory(node->path()); });
+        else if (node->isAggregate)
+            menu.addAction(tr("Ir a la carpeta"), this, [this, node]() { navigateToDirectory(locationPath(*node)); });
         else
-            menu.addAction(tr("Abrir ubicación"), this, [this, node]() { navigateToFile(node->absolutePath); });
+            menu.addAction(tr("Abrir ubicación"), this, [this, node]() { navigateToFile(node->path()); });
         menu.addSeparator();
         menu.addAction(tr("Propiedades..."), this, [this, node]() {
-            PropertiesDialog dialog(node->absolutePath, this);
+            PropertiesDialog dialog(locationPath(*node), this);
             dialog.exec();
         });
-        if (node != m_root)
-            menu.addAction(tr("Eliminar..."), this, [this, node]() { deleteNode(node); });
+        if (node != m_root && !node->isAggregate)
+            if (!node->isAggregate)
+        menu.addAction(tr("Eliminar..."), this, [this, node]() { deleteNode(node); });
         menu.exec(m_tree->viewport()->mapToGlobal(pos));
     });
 
@@ -276,13 +290,15 @@ void DiskUsageDialog::cancelScan() {
 
 void DiskUsageDialog::goHere() {
     if (const auto view = m_treemap->currentView())
-        navigateToDirectory(view->absolutePath);
+        navigateToDirectory(view->path());
 }
 
 void DiskUsageDialog::openLocationForSelection() {
     const auto node = selectedTreeNode();
-    if (node && !node->isDir)
-        navigateToFile(node->absolutePath);
+    if (node && node->isAggregate)
+        navigateToDirectory(locationPath(*node));
+    else if (node && !node->isDir)
+        navigateToFile(node->path());
 }
 
 void DiskUsageDialog::deleteSelection() {
@@ -292,8 +308,13 @@ void DiskUsageDialog::deleteSelection() {
 void DiskUsageDialog::deleteNode(const std::shared_ptr<DiskUsageNode>& node) {
     if (!node || node == m_root)
         return;
+    if (node->isAggregate) {
+        QMessageBox::information(this, tr("Eliminar"),
+                                  tr("Este elemento agrupa los archivos pequeños de una carpeta; abre la carpeta para borrar archivos concretos."));
+        return;
+    }
 
-    if (filesystem::isSystemProtected(node->absolutePath)) {
+    if (filesystem::isSystemProtected(node->path())) {
         QMessageBox::warning(this, tr("Eliminar"),
                               tr("\"%1\" es un archivo protegido del sistema y no se puede eliminar desde aquí.")
                                   .arg(node->name));
@@ -309,7 +330,7 @@ void DiskUsageDialog::deleteNode(const std::shared_ptr<DiskUsageNode>& node) {
     if (answer != QMessageBox::Yes)
         return;
 
-    if (!QFile::moveToTrash(node->absolutePath)) {
+    if (!QFile::moveToTrash(node->path())) {
         QMessageBox::warning(this, tr("Eliminar"), tr("No se pudo enviar \"%1\" a la papelera.").arg(node->name));
         return;
     }
@@ -339,7 +360,7 @@ void DiskUsageDialog::showPropertiesForSelection() {
     const auto node = selectedTreeNode();
     if (!node)
         return;
-    PropertiesDialog dialog(node->absolutePath, this);
+    PropertiesDialog dialog(locationPath(*node), this);
     dialog.exec();
 }
 
@@ -359,7 +380,7 @@ void DiskUsageDialog::navigateToDirectory(const QString& absolutePath) {
 namespace {
 QTreeWidgetItem* makeTreeItem(const std::shared_ptr<DiskUsageNode>& node, qint64 totalForPercent) {
     auto* item = new QTreeWidgetItem();
-    item->setText(0, node->name.isEmpty() ? node->absolutePath : node->name);
+    item->setText(0, node->name.isEmpty() ? node->path() : node->name);
     item->setText(1, QLocale().formattedDataSize(node->sizeBytes));
     item->setText(2, formatPercent(node->sizeBytes, totalForPercent));
     item->setText(3, QString::number(node->fileCount));
@@ -484,7 +505,7 @@ void DiskUsageDialog::selectNodeInTree(const std::shared_ptr<DiskUsageNode>& nod
 void DiskUsageDialog::onTreemapViewChanged(std::shared_ptr<DiskUsageNode> node) {
     QStringList parts;
     for (DiskUsageNode* n = node.get(); n; n = n->parent)
-        parts.prepend(n->name.isEmpty() ? n->absolutePath : n->name);
+        parts.prepend(n->name.isEmpty() ? n->path() : n->name);
     m_breadcrumbLabel->setText(parts.join(QStringLiteral(" › ")));
     m_upButton->setEnabled(m_treemap->canGoBack());
     updateButtonStates();
@@ -497,14 +518,14 @@ void DiskUsageDialog::showTreemapContextMenu(std::shared_ptr<DiskUsageNode> node
     if (node->isDir && !node->children.isEmpty())
         menu.addAction(tr("Entrar"), this, [this, node]() { m_treemap->drillInto(node); });
     menu.addAction(tr("Ir a esta ubicación"), this, [this, node]() {
-        if (node->isDir)
-            navigateToDirectory(node->absolutePath);
+        if (node->isDir || node->isAggregate)
+            navigateToDirectory(locationPath(*node));
         else
-            navigateToFile(node->absolutePath);
+            navigateToFile(node->path());
     });
     menu.addSeparator();
     menu.addAction(tr("Propiedades..."), this, [this, node]() {
-        PropertiesDialog dialog(node->absolutePath, this);
+        PropertiesDialog dialog(locationPath(*node), this);
         dialog.exec();
     });
     menu.addAction(tr("Eliminar..."), this, [this, node]() { deleteNode(node); });

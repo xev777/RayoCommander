@@ -56,6 +56,12 @@ void QuickViewWidget::showPath(const QString& path) {
         QImageReader reader(path);
         reader.setAutoTransform(true);
         if (reader.canRead()) {
+            // Ask the decoder for a picture already shrunk to the preview area: a 40-megapixel photo would
+            // otherwise be fully decoded (~150 MB) just to be drawn a few hundred pixels wide.
+            const QSize wanted = size() - QSize(8, 8);
+            const QSize original = reader.size();
+            if (original.isValid() && wanted.isValid() && (original.width() > wanted.width() || original.height() > wanted.height()))
+                reader.setScaledSize(original.scaled(wanted, Qt::KeepAspectRatio));
             const QImage image = reader.read();
             if (!image.isNull()) {
                 const QSize room = size() - QSize(8, 8);

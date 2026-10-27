@@ -17,7 +17,14 @@ namespace rc::filesystem {
 /// directories inside directories and the tree list needs to expand them lazily.
 struct DiskUsageNode {
     QString name;
+    /// Only the root node stores its path. Every other node rebuilds it from the parent chain (path()):
+    /// a full path string per node cost ~100+ bytes each -- hundreds of MB for a whole-drive scan.
     QString absolutePath;
+    /// A stand-in for "all the small files of this folder" (each below DiskUsageScanner::kSmallFileBytes),
+    /// so a drive with millions of tiny files doesn't become millions of nodes. Not a real path: path()
+    /// is empty, and the UI treats it as "the folder it lives in".
+    bool isAggregate = false;
+    QString path() const;
     qint64 sizeBytes = 0;
     int fileCount = 0; // recursive count of files (not directories) under this node
     bool isDir = false;
@@ -43,6 +50,8 @@ struct DiskUsageNode {
 class DiskUsageScanner : public QObject {
     Q_OBJECT
 public:
+    /// Files smaller than this are not kept as individual nodes (see DiskUsageNode::isAggregate).
+    static constexpr qint64 kSmallFileBytes = 256 * 1024;
     explicit DiskUsageScanner(QString rootPath, QObject* parent = nullptr);
     ~DiskUsageScanner() override;
 

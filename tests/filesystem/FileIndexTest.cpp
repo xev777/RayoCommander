@@ -22,13 +22,13 @@ struct QtEventLoopFixture {
     QCoreApplication app{ argc, argv };
 };
 
-void waitForReady(FileIndex& index) {
+void waitForReady(FileIndex& index, int timeoutMs = 15000) {
     QEventLoop loop;
     QObject::connect(&index, &FileIndex::ready, &loop, &QEventLoop::quit);
     QTimer safety;
     safety.setSingleShot(true);
     QObject::connect(&safety, &QTimer::timeout, &loop, &QEventLoop::quit);
-    safety.start(15000);
+    safety.start(timeoutMs);
     loop.exec();
 }
 
@@ -83,3 +83,79 @@ TEST_CASE("FileIndex survives a save/load round trip", "[FileIndex]") {
     CHECK(loaded.search("beta").size() == 1);
     CHECK(loaded.roots() == QStringList({ root.path() }));
 }
+
+TEST_CASE("FileIndex matches accented names in any case and can be unloaded", "[FileIndex]") {
+    QtEventLoopFixture fixture;
+    QTemporaryDir root, store;
+    touch(root.filePath(QString::fromUtf8("Música/Canción Final.MP3")));
+    touch(root.filePath("plain/readme.txt"));
+
+    FileIndex index(store.filePath("index.bin"));
+    index.rebuild({ root.path() });
+    waitForReady(index);
+    REQUIRE(index.hasData());
+
+    CHECK(index.search(QString::fromUtf8("canción")).size() == 1);
+    CHECK(index.search(QString::fromUtf8("CANCIÓN")).size() == 1); // typed in capitals, name has a lower-case accent
+    CHECK(index.search(QString::fromUtf8("música")).size() >= 1);
+    CHECK(index.search("*.mp3").size() == 1);
+
+    index.unload();
+    CHECK_FALSE(index.hasData());
+    CHECK(index.search("readme").isEmpty()); // nothing loaded -> nothing found, and no crash
+
+    index.ensureAvailable({ root.path() }); // reloads the saved snapshot
+    waitForReady(index);
+    CHECK(index.hasData());
+    CHECK(index.search("readme").size() == 1);
+}
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#include <QElapsedTimer>
+#include <iostream>
+
+namespace {
+double privateMegabytes() {
+    PROCESS_MEMORY_COUNTERS_EX counters = {};
+    GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters));
+    return double(counters.PrivateUsage) / (1024.0 * 1024.0);
+}
+} // namespace
+
+// Hidden by default (the leading "." tag): `rc_tests "[bench]"` indexes every local drive and reports the
+// memory the index really needs, how long a query takes, and what is left after unloading it.
+TEST_CASE("FileIndex memory and speed on the real drives", "[.][bench]") {
+    QtEventLoopFixture fixture;
+    QTemporaryDir store;
+    const QString file = store.filePath("bench.bin");
+    const double baseline = privateMegabytes();
+    {
+        FileIndex built(file);
+        QElapsedTimer t;
+        t.start();
+        built.rebuild(FileIndex::defaultRoots());
+        waitForReady(built, 900000);
+        std::cout << "built " << built.entryCount() << " entries in " << t.elapsed() / 1000 << " s, private memory "
+                  << privateMegabytes() - baseline << " MB above baseline" << std::endl;
+    }
+    std::cout << "after the builder is destroyed: " << privateMegabytes() - baseline << " MB above baseline" << std::endl;
+
+    FileIndex index(file);
+    QElapsedTimer t;
+    t.start();
+    index.loadFromDisk();
+    waitForReady(index, 120000);
+    std::cout << "loaded from disk in " << t.elapsed() << " ms: " << privateMegabytes() - baseline << " MB above baseline" << std::endl;
+    REQUIRE(index.hasData());
+    for (const char* q : { "rayocommander", "*.pdf", "windows", "e" }) {
+        t.restart();
+        const auto results = index.search(q, 2000);
+        std::cout << "query '" << q << "': " << results.size() << " results in " << t.elapsed() << " ms" << std::endl;
+    }
+    index.unload();
+    std::cout << "after unload: " << privateMegabytes() - baseline << " MB above baseline" << std::endl;
+}
+#endif

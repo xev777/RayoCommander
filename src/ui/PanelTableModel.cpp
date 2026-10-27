@@ -35,11 +35,19 @@ void PanelTableModel::reloadAsync(const QString& path, bool includeHidden, std::
             [this, onDone](bool ok, const QString& resolvedPath, QVector<filesystem::DirectoryEntry> entries,
                            bool /*wasCancelled*/) {
                 if (ok) {
+                    // Order the vector and put ".." in front *before* it becomes the model's data: doing it
+                    // afterwards (copy for ".." + copy for the sort) tripled the memory of a huge folder.
+                    sortEntries(entries);
+                    if (!resolvedPath.isEmpty() && !QDir(resolvedPath).isRoot()) {
+                        DirectoryEntry parent;
+                        parent.name = QStringLiteral("..");
+                        parent.isDir = true;
+                        parent.isParentDir = true;
+                        entries.prepend(std::move(parent));
+                    }
                     beginResetModel();
                     m_listing.setEntries(resolvedPath, std::move(entries));
                     m_markedRows.clear();
-                    addParentEntryIfApplicable();
-                    applySort();
                     endResetModel();
                 }
                 if (onDone)
@@ -73,21 +81,15 @@ void PanelTableModel::sort(int column, Qt::SortOrder order) {
     endResetModel();
 }
 
-void PanelTableModel::applySort() {
-    QVector<DirectoryEntry> entries = m_listing.entries();
+void PanelTableModel::sortEntries(QVector<DirectoryEntry>& entries) const {
     if (entries.isEmpty())
         return;
-
-    // The synthetic ".." row (if present) is always entries[0] -- see
-    // addParentEntryIfApplicable() -- and stays pinned there, untouched by sorting.
+    // The synthetic ".." row (if present) is always entries[0] -- see addParentEntryIfApplicable() --
+    // and stays pinned there, untouched by sorting.
     const bool hasParent = entries.first().isParentDir;
-    DirectoryEntry parent;
-    if (hasParent)
-        parent = entries.takeFirst();
-
     const int column = m_sortColumn;
     const bool ascending = m_sortOrder == Qt::AscendingOrder;
-    std::stable_sort(entries.begin(), entries.end(), [column, ascending](const DirectoryEntry& a, const DirectoryEntry& b) {
+    std::stable_sort(entries.begin() + (hasParent ? 1 : 0), entries.end(), [column, ascending](const DirectoryEntry& a, const DirectoryEntry& b) {
         // Directories always grouped before files regardless of column/direction --
         // matches Explorer/Total Commander's own default "carpetas primero" behavior.
         if (a.isDir != b.isDir)
@@ -112,8 +114,11 @@ void PanelTableModel::applySort() {
         return ascending ? relative < 0 : relative > 0;
     });
 
-    if (hasParent)
-        entries.prepend(std::move(parent));
+}
+
+void PanelTableModel::applySort() {
+    QVector<DirectoryEntry> entries = m_listing.entries(); // one copy, only for a user-initiated re-sort
+    sortEntries(entries);
     m_listing.setEntries(m_listing.path(), std::move(entries));
 }
 

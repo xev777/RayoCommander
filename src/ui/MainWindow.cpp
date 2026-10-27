@@ -84,7 +84,9 @@
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
 #include <shellapi.h>
+#include <psapi.h>
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "psapi.lib")
 // windows.h #defines CreateDirectory to CreateDirectoryW, which collides with the
 // rc::core::CommandId::CreateDirectory enumerator used throughout this file -- the app
 // never calls the Win32 function directly, so it's safe to just undefine the macro.
@@ -458,6 +460,18 @@ void MainWindow::addTab(PanelSide side, const QString& path, QString label) {
     // resolves the owning tab by model pointer, not index, so this is safe even if more
     // tabs are opened/closed before the scan finishes).
     navigateTo(side, path);
+}
+
+void MainWindow::changeEvent(QEvent* event) {
+    QMainWindow::changeEvent(event);
+#ifdef Q_OS_WIN
+    if (event->type() == QEvent::WindowStateChange && isMinimized()) {
+        QTimer::singleShot(1500, this, [this]() {
+            if (isMinimized()) // still minimized after the pause: nobody is looking at the window
+                EmptyWorkingSet(GetCurrentProcess());
+        });
+    }
+#endif
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {

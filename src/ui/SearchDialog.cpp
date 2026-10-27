@@ -144,7 +144,7 @@ void SearchDialog::updateIndexStatus() {
     if (!m_index)
         return;
     if (m_index->isBuilding()) {
-        m_statusLabel->setText(tr("Indexando los discos locales…"));
+        m_statusLabel->setText(tr("Preparando el índice (cargándolo o indexando los discos locales)…"));
     } else if (m_index->hasData()) {
         m_statusLabel->setText(tr("Índice de %1: %2 elementos.")
                                    .arg(m_index->builtAt().toString(QStringLiteral("yyyy-MM-dd HH:mm")))
@@ -162,6 +162,7 @@ void SearchDialog::runInstantSearch() {
         updateIndexStatus();
         return;
     }
+    m_index->touch(); // in use: postpones the automatic unload of the in-memory index
     const QString pattern = m_patternEdit->text().trimmed();
     m_results.clear();
     m_resultsList->clear();

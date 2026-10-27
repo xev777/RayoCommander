@@ -69,7 +69,7 @@ private:
     Theme m_theme;
     bool m_compact = false;
     bool m_thumbnails = false;
-    mutable QCache<QString, QPixmap> m_thumbCache{ 600 };
+    mutable QCache<QString, QPixmap> m_thumbCache{ 16 * 1024 }; // cost in KB: at most ~16 MB of thumbnails
     mutable QSet<QString> m_thumbPending;
     mutable QFileIconProvider m_iconProvider;
     /// QFileIconProvider::icon() hits the shell on every call, and paint() runs for every

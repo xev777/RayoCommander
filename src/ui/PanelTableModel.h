@@ -61,6 +61,9 @@ private:
     /// reloadAsync so a freshly-loaded directory respects whatever the panel was already
     /// sorted by instead of resetting to insertion order.
     void applySort();
+    /// Sorts `entries` in place (a leading ".." row, if present, stays first). Used on the freshly scanned
+    /// vector so a folder with hundreds of thousands of entries is never copied just to be ordered.
+    void sortEntries(QVector<filesystem::DirectoryEntry>& entries) const;
     /// Prepends a synthetic ".." row (filesystem::DirectoryEntry::isParentDir) to
     /// m_listing's entries when the just-loaded path has a parent directory to go up to
     /// (i.e. isn't a filesystem root). Called after every successful reload/reloadAsync,
