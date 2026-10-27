@@ -30,6 +30,7 @@ class QMenu;
 class QStackedWidget;
 class QTabBar;
 class QTimer;
+class QAbstractItemView;
 class QToolBar;
 namespace rc::filesystem { class FileIndex; }
 class QCloseEvent;
@@ -47,6 +48,7 @@ class PanelTableModel;
 class TerminalPanel;
 class TransferQueueDialog;
 class PanelTableView;
+class PanelBriefView;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -66,7 +68,10 @@ public:
         QLabel* pathLabel;
         QLabel* activeLight;
         DriveBar* driveBar;
-        PanelTableView* view;
+        PanelTableView* table;     // detailed view (Completa/Media/Miniaturas)
+        PanelBriefView* brief;     // names in several columns (Breve) -- same model, same selection
+        QStackedWidget* views;     // holds the two; only one is visible
+        QAbstractItemView* view;   // the one currently shown: what the rest of the window talks to
         PanelTableModel* model;
         PanelItemDelegate* delegate;
         // Coalesces bursts of QFileSystemWatcher::directoryChanged (e.g. every file

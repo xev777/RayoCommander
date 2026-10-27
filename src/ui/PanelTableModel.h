@@ -5,6 +5,7 @@
 #include "filesystem/DirectoryScanner.h"
 
 #include <QAbstractTableModel>
+#include <QMimeData>
 #include <QSet>
 
 #include <functional>
@@ -47,6 +48,22 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
+    // ---- Drag & drop: rows can be dragged out (to the other panel, to Explorer, to any app that takes
+    // files) and files dropped in -- onto a folder row to put them inside it, anywhere else to put them in
+    // the folder shown. The model never touches the files: it reports the drop through filesDropped() and
+    // the window runs the transfer through the normal queue (conflicts, free-space check, undo...).
+    Qt::ItemFlags flags(const QModelIndex& index) const override;
+    QStringList mimeTypes() const override;
+    QMimeData* mimeData(const QModelIndexList& indexes) const override;
+    /// File URLs of exactly these rows (".." is skipped). Ownership passes to the caller.
+    QMimeData* mimeDataForRows(const QVector<int>& rows) const;
+    Qt::DropActions supportedDropActions() const override { return Qt::CopyAction | Qt::MoveAction; }
+    Qt::DropActions supportedDragActions() const override { return Qt::CopyAction | Qt::MoveAction; }
+    bool canDropMimeData(const QMimeData* data, Qt::DropAction action, int row, int column, const QModelIndex& parent) const override;
+    bool dropMimeData(const QMimeData* data, Qt::DropAction action, int row, int column, const QModelIndex& parent) override;
+    /// The folder a drop at `parent` (invalid = empty area) would land in.
+    QString dropTargetDirectory(const QModelIndex& parent) const;
+
     /// Wired up automatically by QTableView::setSortingEnabled(true) -- clicking a column
     /// header calls this directly. Directories always sort before files regardless of
     /// column/direction (matching Explorer/Total Commander's default), and the synthetic
@@ -54,6 +71,10 @@ public:
     /// row 0. Marks are cleared: they're stored by row index (see m_markedRows), which a
     /// re-sort invalidates the same way a navigation already does.
     void sort(int column, Qt::SortOrder order = Qt::AscendingOrder) override;
+
+signals:
+    /// Files were dropped on the panel. `move` is true for a Move drop action.
+    void filesDropped(const QStringList& paths, const QString& destinationDir, bool move);
 
 private:
     /// Re-orders m_listing's entries according to m_sortColumn/m_sortOrder -- the actual

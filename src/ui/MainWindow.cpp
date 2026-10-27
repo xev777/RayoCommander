@@ -27,6 +27,7 @@
 #include "ui/QuickViewWidget.h"
 #include "ui/RemoteCopyDialog.h"
 #include "ui/SyncDirsDialog.h"
+#include "ui/PanelBriefView.h"
 #include "ui/PanelTableView.h"
 #include "ui/PropertiesDialog.h"
 #include "ui/SearchDialog.h"
@@ -189,17 +190,25 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
         QObject::tr("Indica cuál panel está activo -- Tab cambia entre izquierdo y derecho"));
     p.driveBar = new DriveBar(p.frame);
     p.model = new PanelTableModel(p.frame);
-    p.view = new PanelTableView(p.frame);
-    p.view->setModel(p.model);
+    p.views = new QStackedWidget(p.frame);
+    p.table = new PanelTableView(p.views);
+    p.table->setModel(p.model);
     p.delegate = new PanelItemDelegate(p.frame);
-    p.view->setItemDelegate(p.delegate);
-    p.view->horizontalHeader()->setSectionResizeMode(PanelTableModel::NameColumn, QHeaderView::Stretch);
+    p.table->setItemDelegate(p.delegate);
+    p.brief = new PanelBriefView(p.views);
+    p.brief->setModel(p.model);
+    p.brief->setSelectionModel(p.table->selectionModel()); // one cursor for both views
+    p.brief->setItemDelegate(p.delegate);
+    p.views->addWidget(p.table);
+    p.views->addWidget(p.brief);
+    p.view = p.table;
+    p.table->horizontalHeader()->setSectionResizeMode(PanelTableModel::NameColumn, QHeaderView::Stretch);
     // Compact defaults for the other columns (Qt's 100 px each left the Name column ~60 px wide, so
     // names came out as "[addins" ...). Still draggable, and double-click on a divider fits content.
-    p.view->setColumnWidth(PanelTableModel::ExtensionColumn, 52);
-    p.view->setColumnWidth(PanelTableModel::SizeColumn, 84);
-    p.view->setColumnWidth(PanelTableModel::ModifiedColumn, 132);
-    p.view->setColumnWidth(PanelTableModel::AttributesColumn, 48);
+    p.table->setColumnWidth(PanelTableModel::ExtensionColumn, 52);
+    p.table->setColumnWidth(PanelTableModel::SizeColumn, 84);
+    p.table->setColumnWidth(PanelTableModel::ModifiedColumn, 132);
+    p.table->setColumnWidth(PanelTableModel::AttributesColumn, 48);
     // Clicking a column header sorts by it (PanelTableModel::sort() does the actual
     // reordering; QTableView wires the click/indicator/toggle-direction machinery
     // automatically once this is on). The other columns stay QHeaderView's default
@@ -208,8 +217,8 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     // QHeaderView's default sort-indicator order is *Descending*, and setSortingEnabled(true)
     // immediately sorts by whatever the indicator says -- so without this the very first
     // listing came out Z..A.
-    p.view->horizontalHeader()->setSortIndicator(PanelTableModel::NameColumn, Qt::AscendingOrder);
-    p.view->setSortingEnabled(true);
+    p.table->horizontalHeader()->setSortIndicator(PanelTableModel::NameColumn, Qt::AscendingOrder);
+    p.table->setSortingEnabled(true);
 
     p.watchDebounce = new QTimer(p.frame);
     p.watchDebounce->setSingleShot(true);
@@ -224,7 +233,7 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     layout->setContentsMargins(2, 2, 2, 2);
     layout->addLayout(topRow);
     layout->addWidget(p.pathLabel);
-    layout->addWidget(p.view, 1);
+    layout->addWidget(p.views, 1);
 
     return p;
 }
@@ -393,26 +402,44 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
     // Factored out of buildUi() so a tab opened later via addTab() behaves identically to
     // the two tabs created at startup -- every Panel, whichever tab/side it belongs to,
     // needs exactly this same set of connections.
-    connect(p.view, &PanelTableView::commandRequested, this, [this, side](CommandId cmd) { execute(cmd, side); });
-    connect(p.view, &PanelTableView::focusReceived, this, [this, side]() {
+    // Both views (detailed table and the multi-column "Breve" list) speak the same four signals.
+    const auto onFocus = [this, side]() {
         m_activeSide = side;
         applyTheme(); // re-paint borders to reflect the newly active panel
         m_commandLine->setPrompt(panel(side).model->currentPath());
         m_terminalPanel->syncPath(panel(side).model->currentPath());
         updateStatusBar();
-    });
-    connect(p.view->selectionModel(), &QItemSelectionModel::currentRowChanged, this, [this, side]() {
+    };
+    const auto onCommand = [this, side](CommandId cmd) { execute(cmd, side); };
+    const auto onContext = [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); };
+    const auto onTyped = [this](const QString& typed) { statusBar()->showMessage(tr("Ir a: %1").arg(typed), 1500); };
+    connect(p.table, &PanelTableView::commandRequested, this, onCommand);
+    connect(p.brief, &PanelBriefView::commandRequested, this, onCommand);
+    connect(p.table, &PanelTableView::focusReceived, this, onFocus);
+    connect(p.brief, &PanelBriefView::focusReceived, this, onFocus);
+    connect(p.table, &PanelTableView::contextMenuRequested, this, onContext);
+    connect(p.brief, &PanelBriefView::contextMenuRequested, this, onContext);
+    connect(p.table, &PanelTableView::typeAheadChanged, this, onTyped);
+    connect(p.brief, &PanelBriefView::typeAheadChanged, this, onTyped);
+    connect(p.table->selectionModel(), &QItemSelectionModel::currentRowChanged, this, [this, side]() {
         if (side == m_activeSide && m_quickViewOn)
             updateQuickView();
     });
     applyViewMode(p, side);
-    connect(p.view, &QTableView::doubleClicked, this,
+    connect(p.table, &QTableView::doubleClicked, this,
             [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
-    connect(p.view, &PanelTableView::contextMenuRequested, this,
-            [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); });
-    connect(p.view, &PanelTableView::typeAheadChanged, this,
-            [this](const QString& typed) { statusBar()->showMessage(tr("Ir a: %1").arg(typed), 1500); });
-    connect(p.delegate, &PanelItemDelegate::thumbnailReady, p.view->viewport(), QOverload<>::of(&QWidget::update));
+    connect(p.brief, &QListView::doubleClicked, this,
+            [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
+    connect(p.model, &PanelTableModel::filesDropped, this,
+            [this, side](const QStringList& paths, const QString& destinationDir, bool move) {
+                const QString description = move ? tr("Mover %1 elemento(s) a %2").arg(paths.size()).arg(destinationDir)
+                                                 : tr("Copiar %1 elemento(s) a %2").arg(paths.size()).arg(destinationDir);
+                // Same path as F5/F6/paste: conflict dialog, free-space check, protections, queue, undo.
+                // Source unknown (it may be the other panel or another application): both panels refresh.
+                startTransfer(QVector<QString>(paths.begin(), paths.end()), destinationDir, move, side, std::nullopt, description);
+            });
+    connect(p.delegate, &PanelItemDelegate::thumbnailReady, p.table->viewport(), QOverload<>::of(&QWidget::update));
+    connect(p.delegate, &PanelItemDelegate::thumbnailReady, p.brief->viewport(), QOverload<>::of(&QWidget::update));
     connect(p.driveBar, &DriveBar::usageClicked, this, [this, side]() {
         m_activeSide = side; // the bar belongs to this side: analyze *its* current folder's drive
         openDiskUsageAnalyzer(panel(side).model->currentPath());
@@ -657,7 +684,7 @@ void MainWindow::buildAppMenu() {
                              [this]() { execute(CommandId::Bookmarks, m_activeSide); });
     commandsMenu->addAction(tr("Comparar directorios"), this,
                              [this]() { execute(CommandId::CompareDirectories, m_activeSide); });
-    commandsMenu->addAction(tr("Vista breve (solo nombres)	Ctrl+F1"), this,
+    commandsMenu->addAction(tr("Vista breve (nombres en columnas)	Ctrl+F1"), this,
                              [this]() { execute(CommandId::ViewBrief, m_activeSide); });
     commandsMenu->addAction(tr("Vista media (nombre, tamaño, fecha)	Ctrl+F2"), this,
                              [this]() { execute(CommandId::ViewMedium, m_activeSide); });
@@ -885,7 +912,8 @@ void MainWindow::applyTheme() {
                 QStringLiteral("background-color: %1; border-radius: 6px; border: 1px solid %2;")
                     .arg(active ? QStringLiteral("#2ECC40") : QStringLiteral("#777777"), theme.menuBackground.name()));
             p.driveBar->setTheme(theme);
-            p.view->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
+            p.table->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
+            p.brief->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
             p.delegate->setTheme(theme);
             p.delegate->setCompact(m_settings.compactPanels());
             // Row heights are cached from the delegate's sizeHint() the first time each
@@ -894,10 +922,12 @@ void MainWindow::applyTheme() {
             // on screen instead of just the text getting smaller inside the old rows.
             // Fixed height from the delegate, not per-row resize-to-contents: rows added by a
             // later reload/sort otherwise kept Qt's 30 px default and the list came out uneven.
-            p.view->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
-            p.view->verticalHeader()->setDefaultSectionSize(
+            p.table->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+            p.table->verticalHeader()->setDefaultSectionSize(
                 p.delegate->sizeHint(QStyleOptionViewItem(), QModelIndex()).height());
-            p.view->viewport()->update();
+            p.brief->setCellSize(m_settings.compactPanels() ? 190 : 230, p.delegate->sizeHint(QStyleOptionViewItem(), QModelIndex()).height());
+            p.table->viewport()->update();
+            p.brief->viewport()->update();
         }
     }
 
@@ -925,8 +955,10 @@ void MainWindow::retranslateUi() {
     // Panel headers/menus re-query tr() the next time they paint; PanelTableModel's
     // headerData() already calls tr() live, so a viewport update is enough here.
     for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
-        for (Panel& p : panelTabs(side).tabs)
-            p.view->viewport()->update();
+        for (Panel& p : panelTabs(side).tabs) {
+            p.table->viewport()->update();
+            p.brief->viewport()->update();
+        }
     }
 }
 
@@ -1118,7 +1150,7 @@ void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pat
     // What to restore once the new listing is in: for a refresh of the *same* folder, the cursor row
     // and the marked items (by name -- a refresh must not throw away a selection in progress); for
     // going *up*, the cursor lands on the folder we just left, as in any file manager.
-    PanelTableView* viewForModel = nullptr;
+    QAbstractItemView* viewForModel = nullptr;
     for (Panel& tab : panelTabs(side).tabs) {
         if (tab.model == model)
             viewForModel = tab.view;
@@ -1142,7 +1174,7 @@ void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pat
             keepName = QFileInfo(previousPath).fileName();
         }
     }
-    QPointer<PanelTableView> viewGuard(viewForModel);
+    QPointer<QAbstractItemView> viewGuard(viewForModel);
 
     model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone, failedPath = path, viewGuard, keepName, keepRow, keepMarks](bool ok) {
         if (ok) {
@@ -1954,14 +1986,29 @@ void MainWindow::openNetworkPath() {
 
 void MainWindow::applyViewMode(Panel& p, PanelSide side) {
     const int mode = m_settings.viewMode(side);
-    p.view->setColumnHidden(PanelTableModel::ExtensionColumn, mode != 0);
-    p.view->setColumnHidden(PanelTableModel::AttributesColumn, mode != 0);
-    p.view->setColumnHidden(PanelTableModel::SizeColumn, mode == 2);
-    p.view->setColumnHidden(PanelTableModel::ModifiedColumn, mode == 2);
+    p.table->setColumnHidden(PanelTableModel::ExtensionColumn, mode != 0);
+    p.table->setColumnHidden(PanelTableModel::AttributesColumn, mode != 0);
+    p.table->setColumnHidden(PanelTableModel::SizeColumn, mode == 2);
+    p.table->setColumnHidden(PanelTableModel::ModifiedColumn, mode == 2);
     // "Miniaturas": same columns as Media, but tall rows with a thumbnail/large icon in the Name cell.
     p.delegate->setThumbnails(mode == 3);
-    p.view->verticalHeader()->setDefaultSectionSize(p.delegate->sizeHint(QStyleOptionViewItem(), QModelIndex()).height());
-    p.view->viewport()->update();
+    const int rowHeight = p.delegate->sizeHint(QStyleOptionViewItem(), QModelIndex()).height();
+    p.table->verticalHeader()->setDefaultSectionSize(rowHeight);
+    p.brief->setCellSize(m_settings.compactPanels() ? 190 : 230, rowHeight);
+
+    // "Breve" swaps the table for the multi-column list of names. Same model and the same selection model,
+    // so the cursor, the marks and every command carry over untouched; only the widget on screen changes.
+    QAbstractItemView* wanted = mode == 2 ? static_cast<QAbstractItemView*>(p.brief) : static_cast<QAbstractItemView*>(p.table);
+    if (p.view != wanted) {
+        const bool hadFocus = p.view->hasFocus();
+        p.view = wanted;
+        p.views->setCurrentWidget(mode == 2 ? static_cast<QWidget*>(p.brief) : static_cast<QWidget*>(p.table));
+        if (hadFocus)
+            p.view->setFocus();
+        p.view->scrollTo(p.view->currentIndex());
+    }
+    p.table->viewport()->update();
+    p.brief->viewport()->update();
 }
 
 void MainWindow::setViewMode(PanelSide side, int mode) {
@@ -2770,7 +2817,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::CopyName, tr("Copiar nombre"), {} },
         { CommandId::ViewFull, tr("Vista completa del panel (Ctrl+F3)"), {} },
         { CommandId::ViewMedium, tr("Vista media del panel: nombre, tamaño, fecha (Ctrl+F2)"), {} },
-        { CommandId::ViewBrief, tr("Vista breve del panel: solo nombres (Ctrl+F1)"), {} },
+        { CommandId::ViewBrief, tr("Vista breve del panel: nombres en columnas (Ctrl+F1)"), {} },
         { CommandId::ViewThumbnails, tr("Vista de miniaturas del panel (Ctrl+F4)"), {} },
         { CommandId::UserMenu, tr("Menú de usuario..."), {} },
         { CommandId::DiskUsageAnalyzer, tr("Espacio en disco..."), {} },

@@ -2,6 +2,7 @@
 // Windows-style selection on the panel view: plain click starts over, Ctrl+click toggles one row,
 // Shift+click and Shift+arrows mark a run. Driven with QTest's synthetic events, offscreen.
 #include "ui/PanelTableModel.h"
+#include "ui/PanelBriefView.h"
 #include "ui/PanelTableView.h"
 
 #include <QApplication>
@@ -165,4 +166,119 @@ TEST_CASE("Typing letters jumps to the entry starting with them, folders include
     CHECK(currentName().startsWith('a'));
     CHECK(currentName() != first);
     CHECK(markedRows(model).isEmpty()); // typing never marks or triggers anything else
+}
+
+TEST_CASE("Drag and drop: rows are carried as file URLs and drops are reported, not performed", "[DragDrop]") {
+    Fixture fixture;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    REQUIRE(QDir(dir.path()).mkdir("folder"));
+    for (const char* name : { "a.txt", "b.txt" }) {
+        QFile f(dir.filePath(QString::fromLatin1(name)));
+        REQUIRE(f.open(QIODevice::WriteOnly));
+    }
+    PanelTableModel model;
+    REQUIRE(model.reload(dir.path(), true)); // rows: 0 "..", 1 "folder", 2 "a.txt", 3 "b.txt"
+    PanelTableView view;
+    view.setModel(&model);
+    view.resize(500, 400);
+    view.show();
+    QApplication::processEvents();
+
+    // ".." can never be dragged away; real rows can.
+    CHECK_FALSE(model.flags(model.index(0, 0)) & Qt::ItemIsDragEnabled);
+    CHECK(model.flags(model.index(2, 0)) & Qt::ItemIsDragEnabled);
+    // Folders (and "..") accept drops; plain files do not; neither does the free area... except the free area
+    // itself, which means "into the folder shown".
+    CHECK(model.flags(model.index(1, 0)) & Qt::ItemIsDropEnabled);
+    CHECK_FALSE(model.flags(model.index(2, 0)) & Qt::ItemIsDropEnabled);
+    CHECK(model.flags(QModelIndex()) & Qt::ItemIsDropEnabled);
+
+    std::unique_ptr<QMimeData> carried(model.mimeDataForRows({ 0, 2, 3 }));
+    REQUIRE(carried);
+    REQUIRE(carried->urls().size() == 2); // ".." skipped
+    CHECK(carried->urls().at(0).toLocalFile() == QDir(dir.path()).filePath("a.txt"));
+
+    QStringList droppedPaths;
+    QString droppedInto;
+    bool droppedMove = false;
+    QObject::connect(&model, &PanelTableModel::filesDropped, [&](const QStringList& p, const QString& d, bool m) {
+        droppedPaths = p;
+        droppedInto = d;
+        droppedMove = m;
+    });
+
+    // Dropping onto the folder row targets that folder; onto a plain file it is refused.
+    QMimeData external;
+    external.setUrls({ QUrl::fromLocalFile(QStringLiteral("C:/somewhere/else.txt")) });
+    CHECK_FALSE(model.canDropMimeData(&external, Qt::CopyAction, -1, -1, model.index(2, 0)));
+    REQUIRE(model.dropMimeData(&external, Qt::MoveAction, -1, -1, model.index(1, 0)));
+    CHECK(droppedInto == QDir(dir.path()).filePath("folder"));
+    CHECK(droppedMove);
+    REQUIRE(model.dropMimeData(&external, Qt::CopyAction, -1, -1, QModelIndex()));
+    CHECK(droppedInto == model.currentPath());
+    CHECK_FALSE(droppedMove);
+
+    // Web links are not files: nothing to do.
+    QMimeData web;
+    web.setUrls({ QUrl(QStringLiteral("https://example.com/x.zip")) });
+    CHECK_FALSE(model.canDropMimeData(&web, Qt::CopyAction, -1, -1, QModelIndex()));
+
+    // A real drop event on the view (from "another drive"/application) ends in the same signal.
+    droppedPaths.clear();
+    // (A real drag always announces itself first: enter, then move over the row, then drop.)
+    const QPoint over = rowCenter(view, 1);
+    QDragEnterEvent enter(over, Qt::CopyAction | Qt::MoveAction, &external, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(view.viewport(), &enter);
+    QDragMoveEvent hover(over, Qt::CopyAction | Qt::MoveAction, &external, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(view.viewport(), &hover);
+    QDropEvent drop(QPointF(over), Qt::CopyAction | Qt::MoveAction, &external, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(view.viewport(), &drop);
+    CHECK(droppedPaths == QStringList({ QStringLiteral("C:/somewhere/else.txt") }));
+    CHECK(droppedInto == QDir(dir.path()).filePath("folder"));
+}
+
+TEST_CASE("Brief view: names flow into columns, Left/Right change column, marking works like the table", "[BriefView]") {
+    Fixture fixture;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    for (int i = 1; i <= 60; ++i) {
+        QFile f(dir.filePath(QStringLiteral("file%1.txt").arg(i, 2, 10, QLatin1Char('0'))));
+        REQUIRE(f.open(QIODevice::WriteOnly));
+    }
+    PanelTableModel model;
+    REQUIRE(model.reload(dir.path(), true));
+    PanelBriefView view;
+    view.setModel(&model);
+    view.setCellSize(150, 20);
+    view.resize(450, 200); // ~10 rows per column, 3 columns visible, more to the right
+    view.show();
+    QApplication::processEvents();
+
+    // First rows of the first column and the first row of the second column sit side by side.
+    const QRect first = view.visualRect(model.index(1, 0));
+    const QRect rowBelow = view.visualRect(model.index(2, 0));
+    const QRect nextColumn = view.visualRect(model.index(30, 0)); // far enough to be in another column
+    CHECK(rowBelow.top() > first.top());
+    CHECK(rowBelow.left() == first.left());
+    CHECK(nextColumn.left() > first.left());
+
+    QTest::mouseClick(view.viewport(), Qt::LeftButton, Qt::NoModifier, first.center());
+    REQUIRE(view.currentIndex().row() == 1);
+    QTest::keyClick(&view, Qt::Key_Down);
+    CHECK(view.currentIndex().row() == 2);
+    QTest::keyClick(&view, Qt::Key_Right); // moves into the next column, not "a command"
+    CHECK(view.currentIndex().row() > 3);
+
+    // Marking is the shared logic: Ctrl+click toggles, Shift+click marks a run, ".." never.
+    QTest::mouseClick(view.viewport(), Qt::LeftButton, Qt::NoModifier, first.center());
+    QTest::mouseClick(view.viewport(), Qt::LeftButton, Qt::ControlModifier, rowBelow.center());
+    CHECK(markedRows(model) == QVector<int>({ 2 }));
+    QTest::keyClick(&view, Qt::Key_Down, Qt::ShiftModifier);
+    CHECK(markedRows(model).size() >= 2);
+
+    // Type-ahead works here too.
+    QTest::qWait(1100);
+    QTest::keyClicks(&view, "file4");
+    CHECK(model.entryAt(view.currentIndex().row()).name.startsWith("file4"));
 }

@@ -2,29 +2,27 @@
 #pragma once
 
 #include "core/CommandId.h"
-#include "input/KeyDispatcher.h"
+#include "ui/PanelViewLogic.h"
 
 #include <QPoint>
 #include <QSet>
-#include <QElapsedTimer>
 #include <QTableView>
 
 class QRubberBand;
+class QDragMoveEvent;
+class QDropEvent;
 
 namespace rc::ui {
 
-/// Routes every key press through input::KeyDispatcher instead of hardcoding
-/// `if (event->key() == Qt::Key_F5)` checks, so the keymap stays centrally defined and
-/// testable. Emits commandRequested for MainWindow to actually execute -- this view
-/// never runs a copy/navigation command itself, it only recognizes what was asked for.
+/// The detailed panel view. Keys go through input::KeyDispatcher (via PanelViewLogic, shared with the
+/// multi-column "Breve" view) instead of hardcoding `if (event->key() == Qt::Key_F5)` checks, so the
+/// keymap stays centrally defined and testable. Emits commandRequested for MainWindow to execute.
 ///
-/// Also owns mouse-drag rubber-band marking: dragging beyond the platform's drag
-/// threshold marks every row the rectangle spans (Ctrl+drag adds to the existing marks
-/// instead of replacing them), writing directly into the model's own `marked` bitset --
-/// deliberately not Qt's built-in QItemSelectionModel, which is reserved for the
-/// single "cursor row" (painted via PanelItemDelegate's `isCursorRow`), so the
-/// yellow-marked-files look Norton Commander used stays intact.
-class PanelTableView : public QTableView {
+/// Also owns the marquee: dragging from the *empty area* beyond the platform's drag threshold marks every
+/// row the rectangle spans (Ctrl+drag adds to the existing marks), writing directly into the model's own
+/// `marked` bitset -- deliberately not Qt's QItemSelectionModel, which is reserved for the single "cursor
+/// row". A press on a row, by contrast, starts a file drag (see PanelViewLogic::startDrag).
+class PanelTableView : public QTableView, public PanelViewHost {
     Q_OBJECT
 public:
     explicit PanelTableView(QWidget* parent = nullptr);
@@ -43,30 +41,25 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void contextMenuEvent(QContextMenuEvent* event) override;
+    void startDrag(Qt::DropActions supportedActions) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+
+    // PanelViewHost
+    QAbstractItemView* itemView() override { return this; }
+    void baseKeyPress(QKeyEvent* event) override { QTableView::keyPressEvent(event); }
+    void emitCommand(core::CommandId command) override { emit commandRequested(command); }
+    void emitTypeAhead(const QString& typed) override { emit typeAheadChanged(typed); }
+    bool horizontalMovesCursor() const override { return false; }
 
 private:
     void updateMarksForRubberBand(const QRect& rect, bool addToExisting);
 
-    input::KeyDispatcher m_dispatcher;
+    PanelViewLogic m_logic{ *this };
     QRubberBand* m_rubberBand = nullptr;
     QPoint m_dragOrigin;
     bool m_dragging = false;
     QSet<int> m_marksBeforeDrag;
-
-    /// Windows-style selection on top of the marks: Ctrl+click toggles one row, Shift+click (and
-    /// Shift+arrows/Page/Home/End) marks the run between the anchor row and the target, a plain
-    /// click on a row starts over. `m_anchorRow` is where the next Shift-range starts.
-    void markRange(int fromRow, int toRow, bool keepExisting);
-
-    /// Type-ahead: typing letters moves the cursor to the first entry whose name starts with them, like
-    /// Explorer -- "a" jumps to the first "a...", "ab" refines it, pressing the same letter again cycles
-    /// through the entries with that initial. The typed text resets after a second of silence.
-    bool handleTypeAhead(QKeyEvent* event);
-    QString m_typeAhead;
-    QElapsedTimer m_typeAheadClock;
-    int m_anchorRow = -1;
-    int m_pressRow = -1;
-    Qt::KeyboardModifiers m_pressModifiers;
 };
 
 } // namespace rc::ui

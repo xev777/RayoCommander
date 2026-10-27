@@ -420,12 +420,21 @@ lado / más nuevo) con filtros, y copia en la dirección de la flecha (→ / ←
 nuevo". **Nunca borra nada**: lo que solo existe de un lado se copia al otro. Los conflictos
 (archivo vs. carpeta, o mismo sello de tiempo con distinto tamaño) se muestran pero no se tocan.
 
-## Vistas del panel (Ctrl+F1 / F2 / F3)
+## Vistas del panel (Ctrl+F1 / F2 / F3 / F4)
 
-Por panel (se recuerda al reiniciar): **Breve** (solo nombres), **Media** (nombre, tamaño,
-fecha) y **Completa** (además extensión y atributos). Aplica a todas las pestañas de ese
-lado. No es el flujo multi-columna de nombres de la vista "Breve" de Total Commander: es
-una sola columna más limpia.
+Por panel (se recuerda al reiniciar): **Breve** (Ctrl+F1: solo nombres, repartidos en varias columnas
+como la vista breve de Total Commander, con desplazamiento horizontal), **Media** (Ctrl+F2: nombre, tamaño,
+fecha), **Completa** (Ctrl+F3: además extensión y atributos) y **Miniaturas** (Ctrl+F4). Las vistas
+comparten modelo y cursor, así que cambiar de una a otra no pierde la posición ni lo marcado; las flechas
+Izquierda/Derecha cambian de columna en Breve.
+
+## Arrastrar y soltar
+
+Arrastra archivos desde un panel al otro, a una carpeta concreta (se resalta), al Explorador o a otra
+aplicación, y suelta archivos de fuera sobre un panel. Como en el Explorador: **Ctrl** copia, **Mayús**
+mueve y, sin teclas, mueve dentro del mismo disco y copia entre discos. Lo soltado pasa por la misma cola
+que F5/F6 (ventana "Ya existe", comprobación de espacio, protecciones, deshacer). Arrastrar una fila
+arrastra todo lo marcado si esa fila está marcada; el recuadro de selección empieza en el área vacía.
 
 ## Navegar dentro de un archivo comprimido
 

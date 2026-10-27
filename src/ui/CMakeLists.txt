@@ -3,6 +3,8 @@ set(RC_UI_SOURCES
     MainWindow.cpp
     PanelTableModel.cpp
     PanelTableView.cpp
+    PanelViewLogic.cpp
+    PanelBriefView.cpp
     PanelItemDelegate.cpp
     FunctionKeyBar.cpp
     CommandLineWidget.cpp

@@ -2,6 +2,7 @@
 #include "ui/PanelTableModel.h"
 
 #include <QDir>
+#include <QUrl>
 #include <QFileInfo>
 #include <QLocale>
 
@@ -120,6 +121,87 @@ void PanelTableModel::applySort() {
     QVector<DirectoryEntry> entries = m_listing.entries(); // one copy, only for a user-initiated re-sort
     sortEntries(entries);
     m_listing.setEntries(m_listing.path(), std::move(entries));
+}
+
+Qt::ItemFlags PanelTableModel::flags(const QModelIndex& index) const {
+    if (!index.isValid())
+        return Qt::ItemIsDropEnabled; // the empty area under the rows: drop into the current folder
+    Qt::ItemFlags f = QAbstractTableModel::flags(index);
+    if (index.row() >= m_listing.entries().size())
+        return f;
+    const DirectoryEntry& entry = m_listing.entries().at(index.row());
+    if (!entry.isParentDir)
+        f |= Qt::ItemIsDragEnabled; // ".." is a way out of the folder, not something to carry away
+    if (entry.isDir)
+        f |= Qt::ItemIsDropEnabled; // a folder row (".." included: that means "into the parent folder")
+    return f;
+}
+
+QStringList PanelTableModel::mimeTypes() const {
+    return { QStringLiteral("text/uri-list") };
+}
+
+QMimeData* PanelTableModel::mimeDataForRows(const QVector<int>& rows) const {
+    QList<QUrl> urls;
+    for (int row : rows) {
+        if (row < 0 || row >= m_listing.entries().size() || m_listing.entries().at(row).isParentDir)
+            continue;
+        urls << QUrl::fromLocalFile(QDir(m_listing.path()).filePath(m_listing.entries().at(row).name));
+    }
+    if (urls.isEmpty())
+        return nullptr;
+    auto* mime = new QMimeData;
+    mime->setUrls(urls);
+    return mime;
+}
+
+QMimeData* PanelTableModel::mimeData(const QModelIndexList& indexes) const {
+    QSet<int> seen;
+    QVector<int> rows;
+    for (const QModelIndex& index : indexes) {
+        if (index.isValid() && !seen.contains(index.row())) {
+            seen.insert(index.row());
+            rows.push_back(index.row());
+        }
+    }
+    return mimeDataForRows(rows);
+}
+
+QString PanelTableModel::dropTargetDirectory(const QModelIndex& parent) const {
+    if (parent.isValid() && parent.row() < m_listing.entries().size()) {
+        const DirectoryEntry& entry = m_listing.entries().at(parent.row());
+        if (entry.isDir)
+            return entry.isParentDir ? QFileInfo(m_listing.path()).absolutePath()
+                                     : QDir(m_listing.path()).filePath(entry.name);
+    }
+    return m_listing.path();
+}
+
+bool PanelTableModel::canDropMimeData(const QMimeData* data, Qt::DropAction action, int, int, const QModelIndex& parent) const {
+    if (!data || !data->hasUrls() || (action != Qt::CopyAction && action != Qt::MoveAction))
+        return false;
+    if (parent.isValid() && parent.row() < m_listing.entries().size() && !m_listing.entries().at(parent.row()).isDir)
+        return false; // dropping onto a plain file means nothing
+    for (const QUrl& url : data->urls()) {
+        if (url.isLocalFile())
+            return true; // at least one real file/folder (web links and the like are not ours to handle)
+    }
+    return false;
+}
+
+bool PanelTableModel::dropMimeData(const QMimeData* data, Qt::DropAction action, int row, int column, const QModelIndex& parent) {
+    if (!canDropMimeData(data, action, row, column, parent))
+        return false;
+    QStringList paths;
+    for (const QUrl& url : data->urls()) {
+        if (url.isLocalFile())
+            paths << url.toLocalFile();
+    }
+    const QString destination = dropTargetDirectory(parent);
+    if (paths.isEmpty() || destination.isEmpty())
+        return false;
+    emit filesDropped(paths, destination, action == Qt::MoveAction);
+    return true;
 }
 
 bool PanelTableModel::isMarked(int row) const {
