@@ -34,6 +34,11 @@ public:
 
     /// Loads a previously saved index (if any) on a background thread; emits `ready()`.
     void loadFromDisk();
+    /// Makes the index usable: nothing to do if it already is (or is being built); otherwise loads the
+    /// saved snapshot, or -- when there is none, or it could not be loaded -- builds a new one over `roots`.
+    /// Called lazily when the instant search is first used, so the ~400 MB index is not held in memory
+    /// (nor read from disk at startup) by anyone who never uses it.
+    void ensureAvailable(const QStringList& roots);
     /// (Re)builds from scratch over `roots`; a build already running is cancelled first.
     void rebuild(const QStringList& roots);
     void cancelBuild();
@@ -83,6 +88,7 @@ private:
     std::unique_ptr<QThread> m_thread;
     std::atomic<bool> m_cancel{ false };
     std::atomic<bool> m_building{ false };
+    std::atomic<bool> m_loadFailed{ false };
 };
 
 } // namespace rc::filesystem

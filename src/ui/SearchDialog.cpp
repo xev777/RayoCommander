@@ -158,8 +158,7 @@ void SearchDialog::runInstantSearch() {
     if (!m_index || m_scopeCombo->currentIndex() != kScopeInstantIndex)
         return;
     if (!m_index->hasData()) {
-        if (!m_index->isBuilding())
-            m_index->rebuild(filesystem::FileIndex::defaultRoots()); // first use: build it now
+        m_index->ensureAvailable(filesystem::FileIndex::defaultRoots()); // first use: load the saved one, or build
         updateIndexStatus();
         return;
     }
@@ -194,8 +193,8 @@ void SearchDialog::updateScopeLabel() {
         m_scopeInfoLabel->setText(tr("Buscando en: índice instantáneo (nombres de archivo de los discos locales) — escribe para buscar"));
         m_scopeInfoLabel->setToolTip(QString());
         updateIndexStatus();
-        if (m_index && !m_index->hasData() && !m_index->isBuilding())
-            m_index->rebuild(filesystem::FileIndex::defaultRoots());
+        if (m_index)
+            m_index->ensureAvailable(filesystem::FileIndex::defaultRoots());
         return;
     }
     QString text;

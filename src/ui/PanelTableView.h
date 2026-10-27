@@ -6,6 +6,7 @@
 
 #include <QPoint>
 #include <QSet>
+#include <QElapsedTimer>
 #include <QTableView>
 
 class QRubberBand;
@@ -29,6 +30,8 @@ public:
     explicit PanelTableView(QWidget* parent = nullptr);
 
 signals:
+    /// What has been typed so far for "jump to the file starting with ..." (shown in the status bar).
+    void typeAheadChanged(const QString& typed);
     void commandRequested(rc::core::CommandId command);
     void focusReceived();
     void contextMenuRequested(const QPoint& globalPos);
@@ -54,6 +57,13 @@ private:
     /// Shift+arrows/Page/Home/End) marks the run between the anchor row and the target, a plain
     /// click on a row starts over. `m_anchorRow` is where the next Shift-range starts.
     void markRange(int fromRow, int toRow, bool keepExisting);
+
+    /// Type-ahead: typing letters moves the cursor to the first entry whose name starts with them, like
+    /// Explorer -- "a" jumps to the first "a...", "ab" refines it, pressing the same letter again cycles
+    /// through the entries with that initial. The typed text resets after a second of silence.
+    bool handleTypeAhead(QKeyEvent* event);
+    QString m_typeAhead;
+    QElapsedTimer m_typeAheadClock;
     int m_anchorRow = -1;
     int m_pressRow = -1;
     Qt::KeyboardModifiers m_pressModifiers;

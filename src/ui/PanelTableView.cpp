@@ -34,7 +34,54 @@ void PanelTableView::markRange(int fromRow, int toRow, bool keepExisting) {
     }
 }
 
+bool PanelTableView::handleTypeAhead(QKeyEvent* event) {
+    auto* model = qobject_cast<PanelTableModel*>(this->model());
+    if (!model || model->rowCount() == 0)
+        return false;
+    const Qt::KeyboardModifiers mods = event->modifiers() & ~Qt::KeypadModifier;
+    if (mods != Qt::NoModifier && mods != Qt::ShiftModifier)
+        return false; // Ctrl/Alt combinations are shortcuts, not text
+    const QString text = event->text();
+    if (text.size() != 1 || !text.at(0).isPrint())
+        return false;
+
+    const bool active = m_typeAheadClock.isValid() && m_typeAheadClock.elapsed() <= 1000 && !m_typeAhead.isEmpty();
+    if (text.at(0) == QLatin1Char(' ') && !active)
+        return false; // a lone Space is the "mark" key, not the start of a name
+    if (!active)
+        m_typeAhead.clear();
+    m_typeAhead += text;
+    m_typeAheadClock.restart();
+    emit typeAheadChanged(m_typeAhead);
+
+    // Same letter pressed repeatedly ("aaa") cycles through the entries starting with it.
+    bool allSame = m_typeAhead.size() > 1;
+    for (const QChar c : m_typeAhead)
+        allSame = allSame && c.toLower() == m_typeAhead.at(0).toLower();
+    const QString needle = allSame ? m_typeAhead.left(1) : m_typeAhead;
+    const int count = model->rowCount();
+    const int current = currentIndex().row();
+    const int begin = current < 0 ? 0 : (allSame ? current + 1 : current);
+    for (int i = 0; i < count; ++i) {
+        const int row = (begin + i) % count;
+        const auto& entry = model->entryAt(row);
+        if (entry.isParentDir)
+            continue;
+        if (entry.name.startsWith(needle, Qt::CaseInsensitive)) {
+            setCurrentIndex(model->index(row, 0));
+            scrollTo(model->index(row, 0));
+            m_anchorRow = row;
+            break;
+        }
+    }
+    return true; // consumed even when nothing matched, so stray letters never trigger anything else
+}
+
 void PanelTableView::keyPressEvent(QKeyEvent* event) {
+    if (handleTypeAhead(event)) {
+        event->accept();
+        return;
+    }
     // Shift + movement key extends the marked run from the anchor, like Explorer.
     const int key = event->key();
     const bool isMovementKey = key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_PageUp || key == Qt::Key_PageDown

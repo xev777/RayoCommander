@@ -123,3 +123,46 @@ TEST_CASE("Shift+arrows extend the marked run from the anchor", "[Selection]") {
     QTest::keyClick(&view, Qt::Key_Up, Qt::ShiftModifier); // shrinking works too
     CHECK(markedRows(model) == QVector<int>({ 2, 3 }));
 }
+
+TEST_CASE("Typing letters jumps to the entry starting with them, folders included", "[Selection]") {
+    Fixture fixture;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    for (const char* name : { "alpha.txt", "apple.txt", "banana.txt", "cherry.txt" }) {
+        QFile f(dir.filePath(QString::fromLatin1(name)));
+        REQUIRE(f.open(QIODevice::WriteOnly));
+    }
+    REQUIRE(QDir(dir.path()).mkdir("Documents"));
+
+    PanelTableModel model;
+    REQUIRE(model.reload(dir.path(), true));
+    PanelTableView view;
+    view.setModel(&model);
+    view.resize(500, 400);
+    view.show();
+    QApplication::processEvents();
+
+    const auto currentName = [&]() { return model.entryAt(view.currentIndex().row()).name; };
+
+    QTest::keyClicks(&view, "b");
+    CHECK(currentName() == "banana.txt");
+    QTest::keyClicks(&view, "a"); // "ba" refines within the same second
+    CHECK(currentName() == "banana.txt");
+
+    QTest::qWait(1100); // the typed text resets after a pause
+    QTest::keyClicks(&view, "ch");
+    CHECK(currentName() == "cherry.txt");
+
+    QTest::qWait(1100);
+    QTest::keyClicks(&view, "doc"); // a folder, found by its real name (not "[Documents]")
+    CHECK(currentName() == "Documents");
+
+    QTest::qWait(1100);
+    QTest::keyClicks(&view, "a");
+    const QString first = currentName();
+    CHECK(first.startsWith('a'));
+    QTest::keyClicks(&view, "a"); // the same letter again cycles to the next "a..."
+    CHECK(currentName().startsWith('a'));
+    CHECK(currentName() != first);
+    CHECK(markedRows(model).isEmpty()); // typing never marks or triggers anything else
+}

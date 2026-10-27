@@ -39,6 +39,15 @@ public:
     void setThumbnails(bool on) { m_thumbnails = on; }
     bool thumbnails() const { return m_thumbnails; }
 
+    /// Forget every cached icon and thumbnail (used by "Refrescar": picks up changed icons/images).
+    void clearCaches() {
+        m_iconCache.clear();
+        m_iconQueue.clear();
+        m_iconPending.clear();
+        m_thumbCache.clear();
+        m_thumbPending.clear();
+    }
+
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 

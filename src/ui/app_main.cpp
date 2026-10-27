@@ -18,6 +18,9 @@
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
+#include <csignal>
+#include <dbghelp.h>
+#pragma comment(lib, "dbghelp.lib")
 #endif
 
 namespace {
@@ -55,6 +58,31 @@ void messageHandler(QtMsgType type, const QMessageLogContext&, const QString& me
 }
 
 #ifdef Q_OS_WIN
+/// Writes the call stack (function names when a .pdb sits next to the exe) to the log.
+void logStackTrace(const QString& heading) {
+    appendLog(heading);
+    HANDLE process = GetCurrentProcess();
+    SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+    SymInitialize(process, nullptr, TRUE);
+    void* frames[48];
+    const USHORT count = CaptureStackBackTrace(0, 48, frames, nullptr);
+    alignas(SYMBOL_INFO) char buffer[sizeof(SYMBOL_INFO) + 256] = {};
+    auto* symbol = reinterpret_cast<SYMBOL_INFO*>(buffer);
+    symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+    symbol->MaxNameLen = 255;
+    for (USHORT i = 0; i < count; ++i) {
+        const DWORD64 address = reinterpret_cast<DWORD64>(frames[i]);
+        DWORD64 displacement = 0;
+        const bool ok = SymFromAddr(process, address, &displacement, symbol);
+        appendLog(QStringLiteral("    #%1 %2").arg(i).arg(ok ? QString::fromLatin1(symbol->Name) : QStringLiteral("0x%1").arg(address, 0, 16)));
+    }
+}
+
+void abortHandler(int) {
+    logStackTrace(QStringLiteral("[CRASH] abort() llamado; pila:"));
+    _exit(3);
+}
+
 LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* info) {
     // Leave a trace of *what* crashed, then let Windows' own error reporting proceed as usual.
     appendLog(QStringLiteral("[CRASH] excepcion 0x%1 en la direccion 0x%2")
@@ -70,6 +98,10 @@ int main(int argc, char* argv[]) {
     qInstallMessageHandler(messageHandler);
 #ifdef Q_OS_WIN
     SetUnhandledExceptionFilter(unhandledExceptionFilter);
+    std::signal(SIGABRT, abortHandler);
+#ifdef _DEBUG
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT); // no modal "Debug Error!" box: log and exit
+#endif
 #endif
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("RayoCommander"));

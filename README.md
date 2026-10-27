@@ -523,6 +523,19 @@ errores internos van a `%APPDATA%\RayoCommander\RayoCommanderayocommander.log`.
   discos en el hilo de la interfaz cada 2 s) y los iconos del Shell se cargan sin bloquear la ventana.
   Si algo bloquea la interfaz más de 250 ms queda una línea `[LAG]` en `rayocommander.log`.
 
+## Escribir para ir a un archivo y refrescar
+
+- **Escribir para buscar en la lista**: con el foco en un panel, teclear letras mueve el cursor al primer
+  elemento (carpetas incluidas) cuyo nombre empieza así: `a` salta al primero, `ab` afina, repetir la
+  misma letra recorre los que empiezan por ella. El texto se reinicia tras un segundo sin teclear y la
+  barra de estado muestra "Ir a: ...". Las combinaciones con Ctrl/Alt siguen siendo atajos.
+- **Refrescar** (botón de la barra, **Ctrl+R**; **Ctrl+Shift+R** refresca ambos paneles): vuelve a leer la
+  carpeta *sin perder el cursor ni lo marcado*, descarta los iconos y miniaturas en caché y vuelve a
+  consultar el espacio libre. Lo mismo ocurre en los refrescos automáticos al cambiar algo fuera de la app.
+  Al subir de carpeta el cursor cae sobre la carpeta de la que vienes.
+- El índice de búsqueda instantánea ya no se carga al arrancar (ocupaba ~400 MB): se carga la primera vez
+  que se usa, y un fallo de memoria al cargarlo ya no cierra la aplicación.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),

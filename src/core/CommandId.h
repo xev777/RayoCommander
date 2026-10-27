@@ -100,6 +100,7 @@ enum class CommandId {
     ViewBrief,
     ViewThumbnails,
     SelectAll,
+    RefreshAll,
 
     /// Shift+F6 (Total Commander's binding): rename the current row in place, immediately
     /// -- see MultiRename (Ctrl+M) for renaming many files at once by pattern instead.

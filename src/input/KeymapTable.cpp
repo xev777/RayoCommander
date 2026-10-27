@@ -28,6 +28,7 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::ALT | Qt::Key_F2), CommandId::SelectRightPanelLocation },
         { QKeySequence(Qt::ALT | Qt::Key_F7), CommandId::Search }, // classic NC "Find File"
         { QKeySequence(Qt::CTRL | Qt::Key_R), CommandId::RefreshPanel },
+        { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R), CommandId::RefreshAll },
         { QKeySequence(Qt::CTRL | Qt::Key_D), CommandId::Bookmarks },
         { QKeySequence(Qt::CTRL | Qt::Key_M), CommandId::MultiRename },
         { QKeySequence(Qt::CTRL | Qt::Key_Z), CommandId::Undo },

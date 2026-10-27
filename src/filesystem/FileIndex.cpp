@@ -148,8 +148,38 @@ void FileIndex::joinThread() {
 
 void FileIndex::startThread(std::function<void()> work) {
     joinThread();
-    m_thread.reset(QThread::create(std::move(work)));
+    // An index of millions of names needs hundreds of MB: on a machine that is short of memory the
+    // allocation throws. An exception escaping a thread would call std::terminate and abort the whole
+    // application, so every worker body is guarded -- a failure just leaves "no index" and is logged.
+    m_thread.reset(QThread::create([this, work = std::move(work)]() {
+        try {
+            work();
+        } catch (const std::bad_alloc&) {
+            qWarning("FileIndex: sin memoria suficiente para el indice de busqueda");
+            m_loadFailed = true;
+            m_building = false;
+            QMetaObject::invokeMethod(this, [this]() { emit ready(); }, Qt::QueuedConnection);
+        } catch (const std::exception& e) {
+            qWarning("FileIndex: error inesperado: %s", e.what());
+            m_loadFailed = true;
+            m_building = false;
+            QMetaObject::invokeMethod(this, [this]() { emit ready(); }, Qt::QueuedConnection);
+        } catch (...) {
+            qWarning("FileIndex: error desconocido");
+            m_loadFailed = true;
+            m_building = false;
+        }
+    }));
     m_thread->start();
+}
+
+void FileIndex::ensureAvailable(const QStringList& roots) {
+    if (hasData() || m_building.load())
+        return;
+    if (!m_loadFailed.load() && QFileInfo::exists(m_persistPath))
+        loadFromDisk();
+    else
+        rebuild(roots);
 }
 
 bool FileIndex::hasData() const {
@@ -244,6 +274,15 @@ void FileIndex::loadFromDisk() {
     if (m_building.load() || !QFileInfo::exists(m_persistPath))
         return;
     startThread([this]() {
+        // However this load ends, tell the listeners when nothing usable came out of it, so a waiting
+        // search can fall back to building a fresh index instead of waiting forever.
+        struct NotifyIfEmpty {
+            FileIndex* self;
+            ~NotifyIfEmpty() {
+                if (!self->hasData())
+                    QMetaObject::invokeMethod(self, [s = self]() { emit s->ready(); }, Qt::QueuedConnection);
+            }
+        } notifyIfEmpty{ this };
         QFile file(m_persistPath);
         if (!file.open(QIODevice::ReadOnly))
             return;
@@ -252,17 +291,23 @@ void FileIndex::loadFromDisk() {
         quint32 magic = 0, version = 0;
         QByteArray compressed;
         head >> magic >> version >> compressed;
-        if (head.status() != QDataStream::Ok || magic != kMagic || version != kVersion)
-            return; // unknown/old format: ignore it, it will be rebuilt on demand
-        const QByteArray raw = qUncompress(compressed);
-        if (raw.isEmpty())
+        if (head.status() != QDataStream::Ok || magic != kMagic || version != kVersion) {
+            m_loadFailed = true; // unknown/old format: ignore it, it will be rebuilt on demand
             return;
+        }
+        const QByteArray raw = qUncompress(compressed);
+        if (raw.isEmpty()) {
+            m_loadFailed = true;
+            return;
+        }
         QDataStream in(raw);
         in.setVersion(QDataStream::Qt_6_0);
         auto data = std::make_shared<Data>();
         in >> data->roots >> data->builtAt >> data->dirs >> data->dirIndex >> data->names;
-        if (in.status() != QDataStream::Ok)
+        if (in.status() != QDataStream::Ok) {
+            m_loadFailed = true;
             return;
+        }
         data->offsets.reserve(data->dirIndex.size());
         int start = 0;
         for (int i = 0; i < data->names.size(); ++i) {
@@ -271,8 +316,10 @@ void FileIndex::loadFromDisk() {
                 start = i + 1;
             }
         }
-        if (data->offsets.size() != data->dirIndex.size())
-            return; // inconsistent file
+        if (data->offsets.size() != data->dirIndex.size()) {
+            m_loadFailed = true; // inconsistent file
+            return;
+        }
         data->finishLower();
         {
             std::lock_guard<std::mutex> lock(m_mutex);

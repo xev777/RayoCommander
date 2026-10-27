@@ -235,7 +235,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     // Instant-search index: reloaded from its last snapshot in the background; built on first use.
     m_fileIndex = new filesystem::FileIndex(
         QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("name-index.bin")), this);
-    m_fileIndex->loadFromDisk();
+    // Not loaded here: SearchDialog loads it on first use (FileIndex::ensureAvailable).
 
     connect(&m_themeManager, &ThemeManager::themeChanged, this, [this](const Theme&) { applyTheme(); });
     connect(&m_translationManager, &i18n::TranslationManager::languageChanged, this,
@@ -408,6 +408,8 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
             [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
     connect(p.view, &PanelTableView::contextMenuRequested, this,
             [this, side](const QPoint& globalPos) { showPanelContextMenu(side, globalPos); });
+    connect(p.view, &PanelTableView::typeAheadChanged, this,
+            [this](const QString& typed) { statusBar()->showMessage(tr("Ir a: %1").arg(typed), 1500); });
     connect(p.delegate, &PanelItemDelegate::thumbnailReady, p.view->viewport(), QOverload<>::of(&QWidget::update));
     connect(p.driveBar, &DriveBar::usageClicked, this, [this, side]() {
         m_activeSide = side; // the bar belongs to this side: analyze *its* current folder's drive
@@ -741,7 +743,7 @@ void MainWindow::buildToolBar() {
         });
     }
     addTool(QStyle::SP_FileDialogToParent, tr("Subir un nivel (Retroceso)"), CommandId::ParentDirectory);
-    addTool(QStyle::SP_BrowserReload, tr("Refrescar panel (Ctrl+R)"), CommandId::RefreshPanel);
+    addTool(QStyle::SP_BrowserReload, tr("Refrescar (Ctrl+R) -- vuelve a leer la carpeta, sin perder el cursor ni lo marcado; Ctrl+Shift+R refresca ambos paneles"), CommandId::RefreshPanel);
     toolBar->addSeparator();
     addTool(QStyle::SP_FileDialogNewFolder, tr("Crear directorio... (F7)"), CommandId::CreateDirectory);
     addTool(QStyle::SP_TrashIcon, tr("Borrar (F8)"), CommandId::DeleteSelected);
@@ -1098,7 +1100,58 @@ void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pat
     // this is what tells the user their click/Enter actually registered instead of the
     // panel just sitting there looking unresponsive.
     pathLabel->setText(tr("%1 (cargando…)").arg(displayPathFor(path)));
-    model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone, failedPath = path](bool ok) {
+
+    // What to restore once the new listing is in: for a refresh of the *same* folder, the cursor row
+    // and the marked items (by name -- a refresh must not throw away a selection in progress); for
+    // going *up*, the cursor lands on the folder we just left, as in any file manager.
+    PanelTableView* viewForModel = nullptr;
+    for (Panel& tab : panelTabs(side).tabs) {
+        if (tab.model == model)
+            viewForModel = tab.view;
+    }
+    QString keepName;
+    int keepRow = -1;
+    QSet<QString> keepMarks;
+    const QString previousPath = model->currentPath();
+    if (viewForModel && !previousPath.isEmpty()) {
+        if (QDir::cleanPath(previousPath) == QDir::cleanPath(path)) {
+            const int r = viewForModel->currentIndex().row();
+            if (r >= 0 && r < model->rowCount()) {
+                keepName = model->entryAt(r).name;
+                keepRow = r;
+            }
+            for (int row = 0; row < model->rowCount(); ++row) {
+                if (model->isMarked(row))
+                    keepMarks.insert(model->entryAt(row).name);
+            }
+        } else if (QFileInfo(previousPath).absolutePath() == QDir::cleanPath(path)) {
+            keepName = QFileInfo(previousPath).fileName();
+        }
+    }
+    QPointer<PanelTableView> viewGuard(viewForModel);
+
+    model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone, failedPath = path, viewGuard, keepName, keepRow, keepMarks](bool ok) {
+        if (ok && viewGuard) {
+            int target = -1;
+            for (int row = 0; row < model->rowCount() && !keepName.isEmpty(); ++row) {
+                if (model->entryAt(row).name == keepName) {
+                    target = row;
+                    break;
+                }
+            }
+            if (target < 0 && keepRow >= 0 && model->rowCount() > 0)
+                target = qMin(keepRow, model->rowCount() - 1); // the item vanished (deleted/moved): stay near it
+            if (target >= 0) {
+                viewGuard->setCurrentIndex(model->index(target, 0));
+                viewGuard->scrollTo(model->index(target, 0));
+            }
+            if (!keepMarks.isEmpty()) {
+                for (int row = 0; row < model->rowCount(); ++row) {
+                    if (keepMarks.contains(model->entryAt(row).name) && !model->entryAt(row).isParentDir)
+                        model->setMarked(row, true);
+                }
+            }
+        }
         if (ok) {
             pathLabel->setText(displayPathFor(model->currentPath()));
             // Chrome shared by the whole side (command line, terminal) only reflects
@@ -1202,8 +1255,20 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     }
     case CommandId::RefreshPanel:
-        navigateTo(requestingSide, panel(requestingSide).model->currentPath());
+    case CommandId::RefreshAll: {
+        // A full refresh: re-read the folder(s) (cursor and marks are kept -- see reloadPanel()), drop the
+        // cached icons/thumbnails so changed ones show up, and re-poll the drives' free space.
+        const QVector<PanelSide> sides = command == CommandId::RefreshAll ? QVector<PanelSide>{ PanelSide::Left, PanelSide::Right }
+                                                                           : QVector<PanelSide>{ requestingSide };
+        for (PanelSide s : sides) {
+            for (Panel& tab : panelTabs(s).tabs)
+                tab.delegate->clearCaches();
+            navigateTo(s, panel(s).model->currentPath());
+        }
+        VolumeMonitor::instance().refreshNow();
+        statusBar()->showMessage(tr("Actualizado."), 2500);
         break;
+    }
     case CommandId::SelectLeftPanelLocation:
     case CommandId::SelectRightPanelLocation: {
         const PanelSide target =
@@ -2700,6 +2765,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::OpenOptions, tr("Configuración..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
+        { CommandId::RefreshAll, tr("Refrescar ambos paneles (Ctrl+Shift+R)"), {} },
         { CommandId::EnterDirectory, tr("Entrar a la carpeta"), {} },
         { CommandId::ParentDirectory, tr("Subir a la carpeta padre"), {} },
         { CommandId::SwitchPanel, tr("Cambiar de panel"), {} },
