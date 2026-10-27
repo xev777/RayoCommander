@@ -95,6 +95,14 @@ LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* info) {
 } // namespace
 
 int main(int argc, char* argv[]) {
+#if defined(Q_OS_WIN) && defined(NDEBUG)
+    // DLL planting: by default Windows may resolve a DLL by name from the *current directory* -- e.g. the
+    // Downloads folder the program was launched from, where an attacker can drop a look-alike. Restrict
+    // runtime DLL loading to the application folder and System32. (Release only: development builds find
+    // Qt through PATH, which this would also exclude.)
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    SetDllDirectoryW(L"");
+#endif
     qInstallMessageHandler(messageHandler);
 #ifdef Q_OS_WIN
     SetUnhandledExceptionFilter(unhandledExceptionFilter);

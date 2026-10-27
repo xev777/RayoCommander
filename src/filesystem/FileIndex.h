@@ -91,6 +91,9 @@ public:
         QString pathOf(int entry) const;
         QString nameOf(int entry) const;
     };
+    /// True when every offset/index in `d` is in range and folders form a proper tree. Checked on every
+    /// load: the file lives in a user-writable folder, and a corrupt or tampered one must not crash us.
+    static bool isConsistent(const Data& d);
 
 private:
     void startThread(std::function<void()> work);

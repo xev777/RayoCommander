@@ -197,9 +197,12 @@ QPixmap PanelItemDelegate::thumbnailFor(const QString& fullPath, const QDateTime
 
 const QPixmap& PanelItemDelegate::iconPixmap(const QString& fullPath, bool isDir, int logicalSize, qreal dpr) const {
     // Types whose icon lives inside the file itself (the real icon of an .exe, a shortcut's target...).
-    static const QSet<QString> perFileIconTypes = { QStringLiteral("exe"), QStringLiteral("lnk"), QStringLiteral("ico"),
-                                                     QStringLiteral("cur"), QStringLiteral("ani"), QStringLiteral("scr"),
-                                                     QStringLiteral("msi"), QStringLiteral("url"), QStringLiteral("appref-ms") };
+    // Deliberately NOT .lnk / .url / .appref-ms: resolving a shortcut's own icon follows its target and icon
+    // path, which can point at a network share (\\attacker\share\x.ico) -- merely *listing* such a folder
+    // would then make Windows contact that host and send the user's NTLM credentials. Shortcuts get the
+    // generic shortcut icon instead; .exe/.ico/.cur/.ani/.scr/.msi carry their icon inside the local file.
+    static const QSet<QString> perFileIconTypes = { QStringLiteral("exe"), QStringLiteral("ico"), QStringLiteral("cur"),
+                                                     QStringLiteral("ani"), QStringLiteral("scr"), QStringLiteral("msi") };
     const QString sizeTag = QLatin1Char('@') + QString::number(logicalSize) + QLatin1Char('x') + QString::number(dpr);
     if (m_iconCache.size() > 4000)
         m_iconCache.clear();

@@ -159,3 +159,30 @@ TEST_CASE("FileIndex memory and speed on the real drives", "[.][bench]") {
     std::cout << "after unload: " << privateMegabytes() - baseline << " MB above baseline" << std::endl;
 }
 #endif
+
+TEST_CASE("FileIndex refuses a corrupt or tampered snapshot", "[FileIndex]") {
+    FileIndex::Data good;
+    good.names = "a.txt\nb.txt\n";
+    good.offsets = { 0, 6 };
+    good.dirIndex = { 0, 1 };
+    good.dirNames = "C:/\nusers\n";
+    good.dirNameOffset = { 0, 4 };
+    good.dirParent = { -1, 0 };
+    REQUIRE(FileIndex::isConsistent(good));
+
+    auto bad = good;
+    bad.dirParent = { -1, 1 };       // a folder that is its own parent: dirPath() would never end
+    CHECK_FALSE(FileIndex::isConsistent(bad));
+    bad = good;
+    bad.offsets = { 0, 999 };        // offset past the end of the names buffer
+    CHECK_FALSE(FileIndex::isConsistent(bad));
+    bad = good;
+    bad.dirIndex = { 0, 7 };         // entry pointing at a folder that does not exist
+    CHECK_FALSE(FileIndex::isConsistent(bad));
+    bad = good;
+    bad.offsets = { 6, 0 };          // offsets must increase
+    CHECK_FALSE(FileIndex::isConsistent(bad));
+    bad = good;
+    bad.names = "a.txt\nb.txt";      // missing the final terminator
+    CHECK_FALSE(FileIndex::isConsistent(bad));
+}

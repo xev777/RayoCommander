@@ -92,6 +92,31 @@ int foldedIndexOf(const QByteArray& hay, const QByteArray& needle, int from) {
 
 } // namespace
 
+bool FileIndex::isConsistent(const Data& d) {
+    const int entries = int(d.offsets.size());
+    const int dirs = int(d.dirParent.size());
+    if (d.dirIndex.size() != entries || d.dirNameOffset.size() != dirs)
+        return false;
+    if ((!d.names.isEmpty() && d.names.back() != '\n') || (!d.dirNames.isEmpty() && d.dirNames.back() != '\n'))
+        return false;
+    // Every index must stay inside its table, entry offsets must increase (so each entry owns a distinct
+    // name) and a folder's parent must be an *earlier* folder -- which also rules out parent cycles that
+    // would make dirPath() loop forever.
+    int previous = -1;
+    for (int i = 0; i < entries; ++i) {
+        const int offset = d.offsets.at(i);
+        if (offset <= previous || offset >= d.names.size() || d.dirIndex.at(i) < 0 || d.dirIndex.at(i) >= dirs)
+            return false;
+        previous = offset;
+    }
+    for (int i = 0; i < dirs; ++i) {
+        if (d.dirParent.at(i) < -1 || d.dirParent.at(i) >= i || d.dirNameOffset.at(i) < 0
+            || d.dirNameOffset.at(i) >= d.dirNames.size())
+            return false;
+    }
+    return true;
+}
+
 QString FileIndex::Data::dirPath(int dir) const {
     QStringList parts;
     for (int d = dir; d >= 0; d = dirParent.at(d)) {
@@ -422,8 +447,8 @@ void FileIndex::loadFromDisk() {
             in >> data->roots >> data->builtAt >> data->names >> data->offsets >> data->dirIndex >> data->dirNames
                 >> data->dirNameOffset >> data->dirParent;
             if (in.status() != QDataStream::Ok || data->offsets.size() != data->dirIndex.size()
-                || data->dirNameOffset.size() != data->dirParent.size()) {
-                m_loadFailed = true; // truncated or inconsistent file
+                || data->dirNameOffset.size() != data->dirParent.size() || !isConsistent(*data)) {
+                m_loadFailed = true; // truncated, inconsistent or tampered file: never index into it blindly
                 return;
             }
         }

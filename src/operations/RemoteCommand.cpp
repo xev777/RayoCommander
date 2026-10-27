@@ -42,6 +42,7 @@ QByteArray commonConfig(RemoteProtocol protocol, const QString& url, const QStri
     // speed-limit/speed-time: abort a transfer that stalls (<1 B/s for 30 s) instead of hanging.
     cfg += QStringLiteral("silent\nshow-error\nfail\nconnect-timeout = 20\nspeed-limit = 1\nspeed-time = 30\n");
     cfg += QStringLiteral("url = %1\n").arg(q(url));
+    cfg += QStringLiteral("proto = \"=ftp\"\n"); // never follow a redirect or switch to another protocol
     if (!user.isEmpty())
         cfg += QStringLiteral("user = %1\n").arg(q(user + QLatin1Char(':') + password));
     else

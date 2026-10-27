@@ -39,6 +39,7 @@ TEST_CASE("curl config escapes quotes and refuses newline injection", "[RemoteCo
     REQUIRE(ok);
     const QString text = QString::fromUtf8(*ok);
     CHECK(text.contains("ssl-reqd"));
+    CHECK(text.contains("proto = \"=ftp\"")); // curl must never leave the FTP protocol
     CHECK(text.contains("user = \"bob:p\\\"w\\\\d\""));
     CHECK(text.contains("output = \"C:/tmp/a.txt\""));
 
