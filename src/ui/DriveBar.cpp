@@ -7,6 +7,7 @@
 #include <QHBoxLayout>
 #include <QLocale>
 #include <QMouseEvent>
+#include <QSignalBlocker>
 #include <QPainter>
 #include <QTimer>
 #include <QToolTip>
@@ -119,6 +120,19 @@ void DriveBar::setTheme(const Theme& theme) {
     m_capacity->setTheme(theme);
 }
 
+void DriveBar::setCurrentPath(const QString& path) {
+    m_currentPath = path;
+    const VolumeInfo* volume = VolumeMonitor::instance().volumeFor(path);
+    if (!volume)
+        return;
+    const int index = m_combo->findData(volume->rootPath);
+    if (index >= 0 && index != m_combo->currentIndex()) {
+        const QSignalBlocker blocker(m_combo); // programmatic: must not look like the user choosing a drive
+        m_combo->setCurrentIndex(index);
+    }
+    updateCapacityIndicator();
+}
+
 void DriveBar::refresh() {
     if (m_combo->view()->isVisible())
         return; // don't rebuild out from under an open dropdown
@@ -156,6 +170,8 @@ void DriveBar::refresh() {
     const int previousIndex = m_combo->findData(previousPath);
     if (previousIndex >= 0)
         m_combo->setCurrentIndex(previousIndex);
+    if (!m_currentPath.isEmpty())
+        setCurrentPath(m_currentPath); // the panel's real location wins over whatever was selected before
     updateCapacityIndicator();
 }
 

@@ -51,6 +51,12 @@ public:
 
     void setTheme(const Theme& theme);
 
+    /// Points the drive selector (and the capacity bar) at the drive that holds `path` -- called whenever
+    /// the panel navigates, so the combo never shows C: while the panel is listing D:. Does not emit
+    /// driveSelected (that is only for the user picking a drive). Paths on no known drive (network
+    /// shares) leave the selection as it is.
+    void setCurrentPath(const QString& path);
+
 signals:
     void driveSelected(const QString& rootPath);
     /// The green/yellow/red capacity bar was clicked: the owner opens the disk-space analyzer.
@@ -62,6 +68,7 @@ private:
 
     QComboBox* m_combo;
     CapacityIndicator* m_capacity;
+    QString m_currentPath; // last location the panel reported; re-applied when the drive list is rebuilt
 };
 
 } // namespace rc::ui

@@ -1131,6 +1131,12 @@ void MainWindow::reloadPanel(PanelSide side, PanelTableModel* model, QLabel* pat
     QPointer<PanelTableView> viewGuard(viewForModel);
 
     model->reloadAsync(path, m_settings.showHiddenFiles(), [this, side, model, pathLabel, onDone, failedPath = path, viewGuard, keepName, keepRow, keepMarks](bool ok) {
+        if (ok) {
+            for (Panel& tab : panelTabs(side).tabs) {
+                if (tab.model == model)
+                    tab.driveBar->setCurrentPath(model->currentPath()); // the drive selector follows the panel
+            }
+        }
         if (ok && viewGuard) {
             int target = -1;
             for (int row = 0; row < model->rowCount() && !keepName.isEmpty(); ++row) {
