@@ -114,10 +114,28 @@ int main(int argc, char* argv[]) {
     if (QStyle* fusion = QStyleFactory::create(QStringLiteral("Fusion")))
         QApplication::setStyle(fusion);
 
+    QElapsedTimer startup;
+    startup.start();
     rc::ui::MainWindow window;
+    appendLog(QStringLiteral("[ARRANQUE] ventana construida en %1 ms").arg(startup.elapsed()));
 
+    // The first show() of the main window (style/polish, layout, first paint of both panels) blocks for
+    // ~300 ms. It used to happen the instant the splash closed, as a visible freeze right when the user
+    // starts working. Now the window is shown *invisibly* (opacity 0) while the splash is already on
+    // screen, so that cost is paid under the splash; when the splash ends it is just faded in.
     auto* splash = new rc::ui::SplashWindow();
-    splash->showThenClose([&window]() { window.show(); });
+    splash->showThenClose([&window, &startup]() {
+        window.setWindowOpacity(1.0);
+        window.raise();
+        window.activateWindow();
+        appendLog(QStringLiteral("[ARRANQUE] ventana visible a los %1 ms").arg(startup.elapsed()));
+    });
+    QApplication::processEvents(); // let the splash paint before the expensive first show()
+    QElapsedTimer showTimer;
+    showTimer.start();
+    window.setWindowOpacity(0.0);
+    window.show();
+    appendLog(QStringLiteral("[ARRANQUE] primer show() (oculto bajo el splash): %1 ms").arg(showTimer.elapsed()));
 
     // Diagnostic: when the UI thread is blocked for a noticeable time (default 250 ms; override with the
     // RC_STALL_MS environment variable) leave a line in the log, so "it lags when I open folders" can be

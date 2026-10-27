@@ -72,7 +72,7 @@ void SplashWindow::showThenClose(std::function<void()> onDone) {
 
     auto* group = new QSequentialAnimationGroup(this);
     group->addAnimation(fadeIn);
-    group->addPause(2600); // fade-in + hold + fade-out totals ~3.25s, matching RayoCopy's splash
+    group->addPause(700); // fade-in + hold + fade-out ~1.35 s: long enough to read, short enough not to delay work
     group->addAnimation(fadeOut);
 
     connect(group, &QSequentialAnimationGroup::finished, this, [this, onDone]() {
