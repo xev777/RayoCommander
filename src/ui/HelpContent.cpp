@@ -271,6 +271,7 @@ QList<HelpTopic> build() {
             "tema (Automático, Clásico retro DOS, Oscuro, Claro), idioma (Español/English o un paquete .qm propio), nivel de compresión ZIP,\n"
             "mostrar archivos ocultos, restaurar pestañas al iniciar y modo compacto (letra pequeña, más filas).</p>\n"
             "<p>La terminal integrada (Ctrl+`) abre una línea de comandos en la carpeta del panel activo.</p>\n"
+            "<p><b>Ayuda → Buscar actualizaciones…</b> pregunta a GitHub (solo cuando tú lo pides) si hay una versión nueva; nunca descarga ni instala nada por sí sola: como mucho abre la página de descargas.</p>\n"
             "<p><b>Archivo de registro</b> (para soporte): <code>%APPDATA%\\RayoCommander\\RayoCommander\\rayocommander.log</code>.</p>"));
 
     add(t, "safety",

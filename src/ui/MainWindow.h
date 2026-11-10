@@ -222,6 +222,7 @@ private:
     void deleteSelected();
     void openFileProperties();
     void openHelp(int tabIndex = 0);
+    void checkForUpdates();
     void openUserMenu();
     void openJumpToDirectory();
     void compareDirectories();

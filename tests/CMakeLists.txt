@@ -21,6 +21,7 @@ add_executable(rc_tests
     operations/RateLimiterTest.cpp
     operations/ConflictScanTest.cpp
     operations/RemoteCommandTest.cpp
+    operations/UpdateCheckTest.cpp
     operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp

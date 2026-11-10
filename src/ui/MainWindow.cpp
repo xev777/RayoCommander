@@ -21,6 +21,7 @@
 #include "filesystem/PathSafety.h"
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
+#include "operations/UpdateCheck.h"
 #include "ui/ConflictDialog.h"
 #include "ui/VolumeMonitor.h"
 #include "ui/ImageFormats.h"
@@ -728,6 +729,7 @@ void MainWindow::buildAppMenu() {
 
     auto* helpMenu = menu->addMenu(tr("Ayuda"));
     helpMenu->addAction(tr("Ayuda\tF1"), this, [this]() { execute(CommandId::OpenHelp, m_activeSide); });
+    helpMenu->addAction(tr("Buscar actualizaciones..."), this, [this]() { execute(CommandId::CheckUpdates, m_activeSide); });
     helpMenu->addAction(tr("Acerca de..."), this, [this]() { openHelp(1); });
 }
 
@@ -1348,6 +1350,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::OpenHelp:
         openHelp();
+        break;
+    case CommandId::CheckUpdates:
+        checkForUpdates();
         break;
     case CommandId::CompressToZip:
         compressSelected();
@@ -2504,6 +2509,53 @@ void MainWindow::openHelp(int tabIndex) {
     dialog.exec();
 }
 
+// Help > "Buscar actualizaciones...": one HTTPS request to GitHub's "latest release" endpoint through the
+// system curl. Manual only; it never downloads or runs anything -- at most it opens the release page.
+void MainWindow::checkForUpdates() {
+    const QString curl = operations::systemCurlPath();
+    if (curl.isEmpty()) {
+        QMessageBox::warning(this, tr("Actualizaciones"), tr("No se encontró curl en el sistema."));
+        return;
+    }
+    statusBar()->showMessage(tr("Buscando actualizaciones…"));
+    auto* process = new QProcess(this);
+    const auto fail = [this](const QString& why) {
+        statusBar()->clearMessage();
+        QMessageBox::warning(this, tr("Actualizaciones"), tr("No se pudo comprobar: %1").arg(why));
+    };
+    connect(process, &QProcess::errorOccurred, this, [process, fail](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        process->deleteLater();
+        fail(process->errorString());
+    });
+    connect(process, &QProcess::finished, this, [this, process, fail](int exitCode, QProcess::ExitStatus status) {
+        process->deleteLater();
+        if (status != QProcess::NormalExit || exitCode != 0) {
+            fail(filesystem::explainCurlExit(exitCode));
+            return;
+        }
+        statusBar()->clearMessage();
+        const auto release = operations::parseLatestRelease(process->readAllStandardOutput());
+        if (!release) {
+            QMessageBox::information(this, tr("Actualizaciones"),
+                                     tr("Todavía no hay versiones publicadas en GitHub, o no se pudo consultar el repositorio."));
+            return;
+        }
+        const QString current = operations::currentVersion();
+        if (!operations::isNewerVersion(release->version, current)) {
+            QMessageBox::information(this, tr("Actualizaciones"), tr("Tienes la última versión (%1).").arg(current));
+            return;
+        }
+        const auto answer = QMessageBox::question(
+            this, tr("Actualizaciones"),
+            tr("Hay una versión nueva: %1 (tienes la %2).\n\n¿Abrir la página de descargas?").arg(release->version, current));
+        if (answer == QMessageBox::Yes)
+            QDesktopServices::openUrl(release->pageUrl);
+    });
+    process->start(curl, operations::latestReleaseCurlArgs());
+}
+
 void MainWindow::updateQuickView() {
     PanelTabs& inactive = panelTabs(core::otherPanel(m_activeSide));
     panelTabs(m_activeSide).container->setVisible(true);
@@ -2831,6 +2883,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::NavigateForward, tr("Adelante"), {} },
         { CommandId::OpenOptions, tr("Configuración..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
+        { CommandId::CheckUpdates, tr("Buscar actualizaciones..."), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
         { CommandId::RefreshAll, tr("Refrescar ambos paneles (Ctrl+Shift+R)"), {} },
         { CommandId::EnterDirectory, tr("Entrar a la carpeta"), {} },
