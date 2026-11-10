@@ -22,6 +22,7 @@ add_executable(rc_tests
     operations/ConflictScanTest.cpp
     operations/RemoteCommandTest.cpp
     operations/UpdateCheckTest.cpp
+    operations/ArchiveCreateTest.cpp
     operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp

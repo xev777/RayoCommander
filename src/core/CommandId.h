@@ -52,6 +52,7 @@ enum class CommandId {
     OpenHelp,         // F1
     CheckUpdates,     // Help menu: ask GitHub whether a newer release exists (manual, never downloads)
     CompressToZip,
+    CompressToArchive, // 7z / tar.gz through the system tar
     ExtractHere,
 
     // Robustness pass: visual disk-usage map, "open a command prompt right here" (normal

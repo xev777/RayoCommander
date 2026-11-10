@@ -223,6 +223,7 @@ private:
     void openFileProperties();
     void openHelp(int tabIndex = 0);
     void checkForUpdates();
+    void compressSelectedToArchive();
     void openUserMenu();
     void openJumpToDirectory();
     void compareDirectories();

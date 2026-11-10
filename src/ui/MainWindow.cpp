@@ -21,6 +21,7 @@
 #include "filesystem/PathSafety.h"
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
+#include "operations/ArchiveCreate.h"
 #include "operations/UpdateCheck.h"
 #include "ui/ConflictDialog.h"
 #include "ui/VolumeMonitor.h"
@@ -669,6 +670,8 @@ void MainWindow::buildAppMenu() {
     filesMenu
         ->addAction(tr("Comprimir a ZIP..."), this, [this]() { execute(CommandId::CompressToZip, m_activeSide); })
         ->setStatusTip(tr("Crea un archivo .zip con los elementos marcados (o el actual)"));
+    filesMenu->addAction(tr("Comprimir a 7z / tar.gz..."), this,
+                         [this]() { execute(CommandId::CompressToArchive, m_activeSide); });
     filesMenu->addAction(tr("Extraer aquí"), this, [this]() { execute(CommandId::ExtractHere, m_activeSide); })
         ->setStatusTip(tr("Extrae el .zip seleccionado a una subcarpeta con su mismo nombre"));
     filesMenu->addSeparator();
@@ -1353,6 +1356,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::CheckUpdates:
         checkForUpdates();
+        break;
+    case CommandId::CompressToArchive:
+        compressSelectedToArchive();
         break;
     case CommandId::CompressToZip:
         compressSelected();
@@ -2396,6 +2402,85 @@ void MainWindow::compressSelected() {
     navigateTo(m_activeSide, p.model->currentPath());
 }
 
+// 7z / tar.gz through the system tar (bsdtar). Runs asynchronously; the name is validated like any other.
+void MainWindow::compressSelectedToArchive() {
+    Panel& p = panel(m_activeSide);
+    const QVector<QString> paths = selectedPaths(p);
+    if (paths.isEmpty())
+        return;
+    const QString title = tr("Comprimir a 7z / tar.gz");
+    if (!archivePathFor(p.model->currentPath()).isEmpty()) {
+        QMessageBox::warning(this, title,
+                              tr("Estás dentro de un archivo comprimido abierto (copia de solo lectura): el archivo creado aquí se perdería al cerrar el programa."));
+        return;
+    }
+    const QString tar = systemTarPath();
+    if (tar.isEmpty()) {
+        QMessageBox::warning(this, title, tr("No se encontró la herramienta \"tar\" del sistema, necesaria para este formato."));
+        return;
+    }
+
+    bool ok = false;
+    const QString choice = QInputDialog::getItem(this, title, tr("Formato:"),
+                                                  {QStringLiteral("7z"), QStringLiteral("tar.gz")}, 0, false, &ok);
+    if (!ok)
+        return;
+    const operations::ArchiveFormat format =
+        choice == QLatin1String("7z") ? operations::ArchiveFormat::SevenZip : operations::ArchiveFormat::TarGz;
+
+    const QString defaultName =
+        paths.size() == 1 ? QFileInfo(paths.first()).completeBaseName() : QFileInfo(p.model->currentPath()).fileName();
+    const QString name = QInputDialog::getText(this, title, tr("Nombre del archivo %1:").arg(operations::archiveExtension(format)),
+                                                QLineEdit::Normal,
+                                                (defaultName.isEmpty() ? QStringLiteral("archivo") : defaultName)
+                                                    + operations::archiveExtension(format),
+                                                &ok).trimmed();
+    if (!ok || name.isEmpty())
+        return;
+    if (const QString reason = filesystem::invalidNameReason(name); !reason.isEmpty()) {
+        QMessageBox::warning(this, title, tr("\"%1\" no es un nombre válido.\n\n%2").arg(name, reason));
+        return;
+    }
+    const QString outPath = QDir(p.model->currentPath()).filePath(name);
+    if (QFile::exists(outPath) && QMessageBox::question(this, title, tr("%1 ya existe. ¿Sobrescribir?").arg(name)) != QMessageBox::Yes)
+        return;
+
+    QStringList names;
+    for (const QString& path : paths)
+        names << QFileInfo(path).fileName();
+
+    auto* process = new QProcess(this);
+    auto* progress = new QProgressDialog(tr("Comprimiendo..."), tr("Cancelar"), 0, 0, this);
+    progress->setWindowModality(Qt::WindowModal);
+    progress->setMinimumDuration(0);
+    connect(progress, &QProgressDialog::canceled, process, &QProcess::kill);
+    const auto side = m_activeSide;
+    connect(process, &QProcess::finished, this, [this, process, progress, outPath, title, side](int exitCode, QProcess::ExitStatus status) {
+        progress->close();
+        progress->deleteLater();
+        process->deleteLater();
+        const QString errorText = QString::fromLocal8Bit(process->readAllStandardError()).trimmed().left(300);
+        if (status != QProcess::NormalExit || exitCode != 0) {
+            QFile::remove(outPath); // never leave a half-written archive behind
+            if (!progress->wasCanceled())
+                QMessageBox::warning(this, title, tr("No se pudo crear el archivo: %1").arg(errorText));
+        } else {
+            statusBar()->showMessage(tr("Archivo creado: %1").arg(QDir::toNativeSeparators(outPath)), 4000);
+        }
+        navigateTo(side, panel(side).model->currentPath());
+    });
+    connect(process, &QProcess::errorOccurred, this, [this, process, progress, title](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        progress->close();
+        progress->deleteLater();
+        process->deleteLater();
+        QMessageBox::warning(this, title, tr("No se pudo crear el archivo: %1").arg(process->errorString()));
+    });
+    process->setWorkingDirectory(p.model->currentPath());
+    process->start(tar, operations::tarCreateArgs(format, outPath, p.model->currentPath(), names));
+}
+
 void MainWindow::extractSelectedZip() {
     Panel& p = panel(m_activeSide);
     const int row = p.view->currentIndex().row();
@@ -2856,6 +2941,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::SplitFile, tr("Dividir archivo..."), {} },
         { CommandId::JoinFiles, tr("Unir archivos..."), {} },
         { CommandId::CompressToZip, tr("Comprimir a ZIP..."), {} },
+        { CommandId::CompressToArchive, tr("Comprimir a 7z / tar.gz..."), {} },
         { CommandId::ExtractHere, tr("Extraer aquí"), {} },
         { CommandId::Undo, tr("Deshacer"), {} },
         { CommandId::Search, tr("Buscar archivos..."), {} },
@@ -3076,6 +3162,7 @@ void MainWindow::showPanelContextMenu(PanelSide side, const QPoint& globalPos) {
     addCmd(tr("Copiar nombre"), CommandId::CopyName, canOperateOnSelection);
     menu.addSeparator();
     addCmd(tr("Comprimir a ZIP..."), CommandId::CompressToZip, canOperateOnSelection);
+    addCmd(tr("Comprimir a 7z / tar.gz..."), CommandId::CompressToArchive, canOperateOnSelection);
     addCmd(tr("Extraer aquí"), CommandId::ExtractHere, isZip);
     menu.addSeparator();
     addCmd(tr("Crear directorio..."), CommandId::CreateDirectory);

@@ -216,7 +216,7 @@ QList<HelpTopic> build() {
             "<li>El contenido se extrae a una carpeta temporal que se limpia al cerrar.</li>\n"
             "<li>Se descarta cualquier enlace simbólico extraído por seguridad.</li>\n"
             "</ul>\n"
-            "<p>Menú <b>Archivos</b>: «Comprimir a ZIP…» crea un .zip con lo marcado (el nivel de compresión se ajusta en Configuración) y «Extraer aquí» lo descomprime.</p>"));
+            "<p>Menú <b>Archivos</b>: «Comprimir a ZIP…» crea un .zip con lo marcado (el nivel de compresión se ajusta en Configuración) y «Extraer aquí» lo descomprime. «Comprimir a 7z / tar.gz…» crea esos formatos con la herramienta <code>tar</code> de Windows.</p>"));
 
     add(t, "diskusage",
         QT_TRANSLATE_NOOP("HelpContent", "Espacio en disco"),
