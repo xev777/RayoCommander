@@ -565,6 +565,19 @@ devuelven las páginas inactivas al sistema).
   las imágenes grandes ya reducidas.
 - **Selector de unidad**: ahora sigue la ubicación real del panel (mostraba C: estando en D:).
 
+## Inglés, atajos, 7z/tar.gz y actualizaciones
+
+- **Inglés completo**: *Opciones → Configuración → Idioma*. El catálogo `translations/rayocommander_en.ts`
+  (≈770 textos) está al 100 % y una prueba falla si queda algo sin traducir; la ayuda (F1) también cambia
+  de idioma. Al añadir textos: `scripts\update_translations.cmd` y traducir lo nuevo.
+- **Atajos personalizables** (*Opciones → Atajos de teclado…*): cambia la tecla de cada comando de la paleta;
+  no deja guardar teclas repetidas ni letras sueltas (chocarían con la escritura rápida). Se guardan por
+  la tecla original, así que no se rompen al añadir comandos nuevos.
+- **Comprimir a 7z / tar.gz** (menú Archivos y clic derecho) con el `tar` de Windows; si falla no deja un
+  archivo a medias.
+- **Buscar actualizaciones** (*Ayuda*): consulta manualmente a GitHub (solo `https://api.github.com`, con el
+  `curl` de Windows) y, si hay versión nueva, ofrece abrir la página de descargas. No descarga ni instala nada.
+
 ## Instalador de Windows
 
 `RayoCommander-Setup.exe`: instalador por usuario (sin privilegios de administrador),
