@@ -27,6 +27,7 @@ add_executable(rc_tests
     ui/ImageFormatsTest.cpp
     ui/SelectionTest.cpp
     ui/HelpContentTest.cpp
+    ui/TranslationCatalogTest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/HelpContent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelTableView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelViewLogic.cpp
@@ -35,6 +36,7 @@ add_executable(rc_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ZipOperations.cpp
 )
 target_include_directories(rc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+target_compile_definitions(rc_tests PRIVATE RC_TRANSLATIONS_DIR="${CMAKE_SOURCE_DIR}/translations" RC_BUILD_QM_DIR="${CMAKE_BINARY_DIR}/src/ui")
 target_link_libraries(rc_tests PRIVATE
     rc_core
     rc_filesystem

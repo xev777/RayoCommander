@@ -35,3 +35,31 @@ TEST_CASE("the exported guide lists every topic", "[help]") {
     for (const HelpTopic& t : helpTopics())
         CHECK(html.contains(QStringLiteral("id=\"%1\"").arg(t.id)));
 }
+
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QTranslator>
+
+TEST_CASE("the help follows the UI language", "[help][i18n]") {
+    const QString qm = QStringLiteral(RC_BUILD_QM_DIR "/rayocommander_en.qm");
+    if (!QFileInfo::exists(qm))
+        SKIP("English catalog not compiled yet");
+    int argc = 1;
+    char argv0[8] = "rc_test";
+    char* argv[1] = { argv0 };
+    QCoreApplication app{ argc, argv }; // translators need an application instance
+    const QString spanishTitle = helpTopic(QStringLiteral("intro")).title;
+
+    QTranslator translator;
+    REQUIRE(translator.load(qm));
+    QCoreApplication::installTranslator(&translator);
+    const HelpTopic english = helpTopic(QStringLiteral("intro"));
+    CHECK(english.title == QStringLiteral("What is RayoCommander?"));
+    CHECK(english.html.contains(QStringLiteral("two-panel")));
+    CHECK(english.title != spanishTitle);
+    // every topic is translated: no Spanish accents-only words left in titles
+    for (const HelpTopic& t : helpTopics())
+        CHECK_FALSE(t.title.contains(QStringLiteral("¿")));
+    QCoreApplication::removeTranslator(&translator);
+    CHECK(helpTopic(QStringLiteral("intro")).title == spanishTitle); // and back to Spanish
+}
