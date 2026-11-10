@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/SyncDirsDialog.h"
+#include "ui/HelpDialog.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -93,6 +94,7 @@ SyncDirsDialog::SyncDirsDialog(const QString& leftRoot, const QString& rightRoot
     auto* recompare = buttons->addButton(tr("Volver a comparar"), QDialogButtonBox::ActionRole);
     m_syncButton = buttons->addButton(tr("Sincronizar"), QDialogButtonBox::AcceptRole);
     buttons->addButton(QDialogButtonBox::Cancel);
+    buttons->addButton(HelpDialog::addHelpButton(this, QStringLiteral("sync")), QDialogButtonBox::HelpRole);
     m_syncButton->setEnabled(false);
     m_syncButton->setToolTip(tr("Copia los archivos visibles en la dirección de la flecha. Nunca borra nada."));
     connect(recompare, &QPushButton::clicked, this, &SyncDirsDialog::startCompare);

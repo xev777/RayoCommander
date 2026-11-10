@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "ui/HelpContent.h"
 #include "ui/MainWindow.h"
 #include "ui/SplashWindow.h"
 
@@ -112,6 +113,20 @@ int main(int argc, char* argv[]) {
 #endif
 #endif
     QApplication app(argc, argv);
+
+    // `RayoCommander --export-guide guia.html`: writes the same help the F1 window shows as a web page
+    // (docs/guia.html is produced this way, so the app and the docs never diverge).
+    if (app.arguments().size() == 3 && app.arguments().at(1) == QLatin1String("--export-guide")) {
+        QFile out(app.arguments().at(2));
+        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return 1;
+        out.write("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>RayoCommander - Guia</title>"
+                  "<style>body{font-family:Segoe UI,sans-serif;max-width:860px;margin:2em auto;padding:0 1em;line-height:1.5}"
+                  "code{background:#eee;padding:0 3px}td{padding:2px 10px 2px 0}</style></head><body>");
+        out.write(rc::ui::helpGuideHtml().toUtf8());
+        out.write("</body></html>");
+        return 0;
+    }
     QApplication::setApplicationName(QStringLiteral("RayoCommander"));
     QApplication::setOrganizationName(QStringLiteral("RayoCommander"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/app.png")));

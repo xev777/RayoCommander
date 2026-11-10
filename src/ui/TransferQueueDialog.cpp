@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/TransferQueueDialog.h"
+#include "ui/HelpDialog.h"
 #include "operations/CopyJob.h"
 
 #include <QFrame>
@@ -196,6 +197,7 @@ TransferQueueDialog::TransferQueueDialog(QWidget* parent) : QDialog(parent) {
         }
     });
     speedRow->addWidget(clearButton);
+    speedRow->addWidget(HelpDialog::addHelpButton(this, QStringLiteral("transfers")));
 
     auto* scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);

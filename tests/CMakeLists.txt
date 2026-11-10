@@ -26,6 +26,8 @@ add_executable(rc_tests
     ui/ZipOperationsTest.cpp
     ui/ImageFormatsTest.cpp
     ui/SelectionTest.cpp
+    ui/HelpContentTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/HelpContent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelTableView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelViewLogic.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelBriefView.cpp

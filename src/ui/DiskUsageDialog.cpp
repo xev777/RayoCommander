@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/DiskUsageDialog.h"
+#include "ui/HelpDialog.h"
 #include "filesystem/PathUtils.h"
 #include "ui/PropertiesDialog.h"
 #include "ui/TreemapWidget.h"
@@ -170,6 +171,7 @@ DiskUsageDialog::DiskUsageDialog(QString startDirectory, QWidget* parent)
     connect(m_deleteButton, &QPushButton::clicked, this, &DiskUsageDialog::deleteSelection);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+    buttons->addButton(HelpDialog::addHelpButton(this, QStringLiteral("diskusage")), QDialogButtonBox::HelpRole);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     auto* bottomRow = new QHBoxLayout;

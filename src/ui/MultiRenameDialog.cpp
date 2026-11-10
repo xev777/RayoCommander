@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/MultiRenameDialog.h"
+#include "ui/HelpDialog.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -48,6 +49,7 @@ MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, Q
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     buttons->button(QDialogButtonBox::Ok)->setText(tr("Renombrar"));
+    buttons->addButton(HelpDialog::addHelpButton(this, QStringLiteral("rename")), QDialogButtonBox::HelpRole);
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
         performRename();
     });

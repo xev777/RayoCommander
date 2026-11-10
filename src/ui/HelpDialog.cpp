@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/HelpDialog.h"
 
+#include "ui/HelpContent.h"
+#include <QHBoxLayout>
+#include <QListWidget>
+#include <QPushButton>
+#include <QShortcut>
+
 #include <QApplication>
 #include <QDialogButtonBox>
 #include <QIcon>
@@ -13,55 +19,6 @@
 namespace rc::ui {
 
 namespace {
-
-QWidget* buildAyudaTab(QWidget* parent) {
-    auto* browser = new QTextBrowser(parent);
-    browser->setOpenExternalLinks(true);
-    browser->setHtml(QStringLiteral(R"(
-        <h3>Teclas de función</h3>
-        <table cellpadding="4">
-        <tr><td><b>F1</b></td><td>Ayuda (esta ventana)</td></tr>
-        <tr><td><b>F2</b></td><td>Menú de usuario</td></tr>
-        <tr><td><b>F3</b></td><td>Ver (visor de solo lectura, texto/hex)</td></tr>
-        <tr><td><b>F4</b></td><td>Editar</td></tr>
-        <tr><td><b>F5</b></td><td>Copiar</td></tr>
-        <tr><td><b>F6</b></td><td>Mover</td></tr>
-        <tr><td><b>F7</b></td><td>Crear directorio</td></tr>
-        <tr><td><b>F8</b></td><td>Borrar (a la papelera)</td></tr>
-        <tr><td><b>F9</b></td><td>Menú de la aplicación (mostrar/ocultar)</td></tr>
-        <tr><td><b>F10</b></td><td>Salir</td></tr>
-        </table>
-        <h3>Navegación</h3>
-        <table cellpadding="4">
-        <tr><td><b>Tab</b></td><td>Cambiar de panel activo</td></tr>
-        <tr><td><b>Flechas / Home / End / RePág / AvPág</b></td><td>Mover la selección</td></tr>
-        <tr><td><b>Enter</b></td><td>Entrar a la carpeta seleccionada</td></tr>
-        <tr><td><b>Retroceso</b></td><td>Subir a la carpeta padre</td></tr>
-        <tr><td><b>Insert</b></td><td>Marcar/desmarcar el archivo actual</td></tr>
-        <tr><td><b>Esc</b></td><td>Cancelar la operación en curso</td></tr>
-        <tr><td><b>Alt+Enter</b></td><td>Propiedades del archivo/carpeta seleccionado</td></tr>
-        <tr><td><b>Alt+F1 / Alt+F2</b></td><td>Cambiar la carpeta del panel izquierdo/derecho</td></tr>
-        </table>
-        <h3>Atajos adicionales</h3>
-        <table cellpadding="4">
-        <tr><td><b>Alt+F7</b></td><td>Buscar archivos</td></tr>
-        <tr><td><b>Ctrl+D</b></td><td>Marcadores</td></tr>
-        <tr><td><b>Ctrl+M</b></td><td>Renombrado múltiple</td></tr>
-        <tr><td><b>Ctrl+R</b></td><td>Refrescar el panel activo</td></tr>
-        </table>
-        <h3>En el editor (F4)</h3>
-        <table cellpadding="4">
-        <tr><td><b>Ctrl+S</b></td><td>Guardar</td></tr>
-        <tr><td><b>Ctrl+F</b></td><td>Buscar</td></tr>
-        <tr><td><b>Ctrl+H</b></td><td>Buscar y reemplazar</td></tr>
-        <tr><td><b>Ctrl+G</b></td><td>Ir a la línea...</td></tr>
-        <tr><td><b>F3</b> (dentro del editor)</td><td>Buscar siguiente</td></tr>
-        </table>
-    )"));
-    auto* layout = new QVBoxLayout(parent);
-    layout->addWidget(browser);
-    return parent;
-}
 
 QWidget* buildAcercaDeTab(QWidget* parent) {
     auto* layout = new QVBoxLayout(parent);
@@ -108,10 +65,33 @@ QWidget* buildAcercaDeTab(QWidget* parent) {
 
 HelpDialog::HelpDialog(QWidget* parent) : QDialog(parent) {
     setWindowTitle(tr("Ayuda"));
-    setFixedSize(560, 520);
+    resize(780, 560);
+
+    // "Ayuda" tab: topic list on the left, text on the right. Content lives in HelpContent.cpp.
+    auto* helpPage = new QWidget(this);
+    m_topicList = new QListWidget(helpPage);
+    m_topicList->setMaximumWidth(230);
+    m_browser = new QTextBrowser(helpPage);
+    m_browser->setOpenExternalLinks(true);
+    for (const HelpTopic& topic : helpTopics()) {
+        auto* item = new QListWidgetItem(topic.title, m_topicList);
+        item->setData(Qt::UserRole, topic.id);
+        item->setToolTip(topic.summary);
+    }
+    connect(m_topicList, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row < 0)
+            return;
+        const HelpTopic topic = helpTopic(m_topicList->item(row)->data(Qt::UserRole).toString());
+        m_browser->setHtml(QStringLiteral("<h2>%1</h2><p><i>%2</i></p>%3")
+                               .arg(topic.title.toHtmlEscaped(), topic.summary.toHtmlEscaped(), topic.html));
+    });
+    auto* helpLayout = new QHBoxLayout(helpPage);
+    helpLayout->addWidget(m_topicList);
+    helpLayout->addWidget(m_browser, 1);
+    m_topicList->setCurrentRow(0);
 
     m_tabs = new QTabWidget(this);
-    m_tabs->addTab(buildAyudaTab(new QWidget(m_tabs)), tr("Ayuda"));
+    m_tabs->addTab(helpPage, tr("Ayuda"));
     m_tabs->addTab(buildAcercaDeTab(new QWidget(m_tabs)), tr("Acerca de"));
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
@@ -124,6 +104,34 @@ HelpDialog::HelpDialog(QWidget* parent) : QDialog(parent) {
 
 void HelpDialog::showTab(Tab tab) {
     m_tabs->setCurrentIndex(static_cast<int>(tab));
+}
+
+void HelpDialog::showTopic(const QString& id) {
+    m_tabs->setCurrentIndex(AyudaTab);
+    for (int row = 0; row < m_topicList->count(); ++row) {
+        if (m_topicList->item(row)->data(Qt::UserRole).toString() == id) {
+            m_topicList->setCurrentRow(row);
+            return;
+        }
+    }
+}
+
+void HelpDialog::openTopic(QWidget* parent, const QString& id) {
+    HelpDialog dialog(parent);
+    dialog.showTopic(id);
+    dialog.exec();
+}
+
+QPushButton* HelpDialog::addHelpButton(QDialog* owner, const QString& topicId) {
+    auto* button = new QPushButton(tr("?"), owner);
+    button->setFixedWidth(30);
+    button->setAutoDefault(false);
+    button->setToolTip(tr("Ayuda sobre esta ventana (F1)"));
+    const auto open = [owner, topicId]() { openTopic(owner, topicId); };
+    connect(button, &QPushButton::clicked, owner, open);
+    auto* shortcut = new QShortcut(QKeySequence(Qt::Key_F1), owner);
+    connect(shortcut, &QShortcut::activated, owner, open);
+    return button;
 }
 
 } // namespace rc::ui

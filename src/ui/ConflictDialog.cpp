@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/ConflictDialog.h"
+#include "ui/HelpDialog.h"
 
 #include <QGridLayout>
 #include <QFileIconProvider>
@@ -251,6 +252,7 @@ ConflictDialog::ConflictDialog(const QVector<Conflict>& conflicts, bool truncate
     cancel->setAutoDefault(false);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     auto* bottom = new QHBoxLayout;
+    bottom->addWidget(HelpDialog::addHelpButton(this, QStringLiteral("copy")));
     bottom->addStretch();
     bottom->addWidget(cancel);
     layout->addLayout(bottom);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/BookmarksDialog.h"
+#include "ui/HelpDialog.h"
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -32,6 +33,7 @@ BookmarksDialog::BookmarksDialog(settings::AppSettings& settings, QString curren
     buttonsRow->addWidget(jumpButton);
 
     auto* dialogButtons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+    dialogButtons->addButton(HelpDialog::addHelpButton(this, QStringLiteral("panels")), QDialogButtonBox::HelpRole);
     connect(dialogButtons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(dialogButtons, &QDialogButtonBox::clicked, this, &QDialog::reject);
 

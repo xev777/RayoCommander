@@ -3,7 +3,10 @@
 
 #include <QDialog>
 
+class QListWidget;
+class QPushButton;
 class QTabWidget;
+class QTextBrowser;
 
 namespace rc::ui {
 
@@ -19,9 +22,18 @@ public:
     explicit HelpDialog(QWidget* parent = nullptr);
 
     void showTab(Tab tab);
+    void showTopic(const QString& id); ///< select a help topic by its HelpContent id
+
+    /// Opens the help window at a topic (modal).
+    static void openTopic(QWidget* parent, const QString& topicId);
+    /// A small "?" button (and the F1 key) for `owner` that opens the help at `topicId`.
+    /// The caller puts the returned button wherever fits the dialog's layout.
+    static QPushButton* addHelpButton(QDialog* owner, const QString& topicId);
 
 private:
     QTabWidget* m_tabs;
+    QListWidget* m_topicList;
+    QTextBrowser* m_browser;
 };
 
 } // namespace rc::ui

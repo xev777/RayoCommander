@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/SearchDialog.h"
+#include "ui/HelpDialog.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -98,6 +99,7 @@ SearchDialog::SearchDialog(QString startDirectory, filesystem::FileIndex* index,
             [this](int row) { m_openLocationButton->setEnabled(row >= 0); });
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+    buttons->addButton(HelpDialog::addHelpButton(this, QStringLiteral("search")), QDialogButtonBox::HelpRole);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     m_rebuildIndexButton = new QPushButton(tr("Reconstruir índice"), this);

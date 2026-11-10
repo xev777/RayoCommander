@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/OptionsDialog.h"
+#include "ui/HelpDialog.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -98,6 +99,7 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
     form->addRow(QString(), m_restoreSessionCheck);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    buttons->addButton(HelpDialog::addHelpButton(this, QStringLiteral("settings")), QDialogButtonBox::HelpRole);
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
         save();
         accept();

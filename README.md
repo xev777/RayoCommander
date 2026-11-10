@@ -599,6 +599,10 @@ instalado y `QT_DIR` apuntando a su ubicación. `ninja` debe estar instalado apa
 `PATH` — en Windows lo puso ahí winget, pero en Linux/macOS hay que instalarlo a mano,
 ej. `apt install ninja-build` / `brew install ninja`.)
 
+## Ayuda
+
+F1 dentro de la aplicación (un tema por función, con ejemplos) y cada diálogo tiene un botón «?». La misma guía está en [docs/guia.html](docs/guia.html), generada con `RayoCommander --export-guide docs/guia.html`.
+
 ## Créditos
 
 **Autor y dirección del proyecto:** Fernando Erazo ([@xev777](https://github.com/xev777)).

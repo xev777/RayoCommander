@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/RemoteCopyDialog.h"
+#include "ui/HelpDialog.h"
 
 #include "filesystem/ErrorMessages.h"
 
@@ -99,6 +100,7 @@ RemoteCopyDialog::RemoteCopyDialog(const QString& localDir, const QStringList& u
     m_cancelButton = new QPushButton(tr("Cerrar"), this);
     m_cancelButton->setAutoDefault(false);
     auto* buttons = new QHBoxLayout;
+    buttons->addWidget(HelpDialog::addHelpButton(this, QStringLiteral("remote")));
     buttons->addStretch();
     buttons->addWidget(m_startButton);
     buttons->addWidget(m_cancelButton);

@@ -19,6 +19,7 @@ set(RC_UI_SOURCES
     SearchDialog.cpp
     MultiRenameDialog.cpp
     PropertiesDialog.cpp
+    HelpContent.cpp
     HelpDialog.cpp
     DriveBar.cpp
     ZipOperations.cpp
