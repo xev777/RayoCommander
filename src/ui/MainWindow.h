@@ -41,6 +41,7 @@ class QToolButton;
 namespace rc::ui {
 
 class CommandLineWidget;
+struct CommandPaletteEntry;
 class DriveBar;
 class FunctionKeyBar;
 class PanelItemDelegate;
@@ -223,6 +224,8 @@ private:
     void openFileProperties();
     void openHelp(int tabIndex = 0);
     void checkForUpdates();
+    void openShortcuts();
+    QVector<CommandPaletteEntry> paletteEntries();
     void compressSelectedToArchive();
     void openUserMenu();
     void openJumpToDirectory();

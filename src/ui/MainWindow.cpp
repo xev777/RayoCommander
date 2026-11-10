@@ -22,6 +22,7 @@
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
 #include "operations/ArchiveCreate.h"
+#include "ui/ShortcutsDialog.h"
 #include "operations/UpdateCheck.h"
 #include "ui/ConflictDialog.h"
 #include "ui/VolumeMonitor.h"
@@ -261,6 +262,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             m_themeManager.setTheme(themeById(m_settings.themeId()));
     });
 
+    input::setKeyRemaps(m_settings.keyRemaps());
     m_themeManager.setTheme(themeById(m_settings.themeId()));
     m_translationManager.setLanguage(m_settings.languageId());
     connect(&VolumeMonitor::instance(), &VolumeMonitor::changed, this, [this]() { updateStatusBar(); });
@@ -729,6 +731,7 @@ void MainWindow::buildAppMenu() {
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
+    optionsMenu->addAction(tr("Atajos de teclado..."), this, [this]() { execute(CommandId::EditShortcuts, m_activeSide); });
 
     auto* helpMenu = menu->addMenu(tr("Ayuda"));
     helpMenu->addAction(tr("Ayuda\tF1"), this, [this]() { execute(CommandId::OpenHelp, m_activeSide); });
@@ -1353,6 +1356,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::OpenHelp:
         openHelp();
+        break;
+    case CommandId::EditShortcuts:
+        openShortcuts();
         break;
     case CommandId::CheckUpdates:
         checkForUpdates();
@@ -2916,7 +2922,7 @@ void MainWindow::openCommandPromptHere(bool elevated, QString startPath) {
 #endif
 }
 
-void MainWindow::openCommandPalette() {
+QVector<CommandPaletteEntry> MainWindow::paletteEntries() {
     // Same labels the menus already use (minus their "\tShortcut" suffix, since the
     // palette shows the shortcut separately) -- one source of truth for the wording, two
     // ways to reach the same command. Deliberately only the meaningful, discrete actions
@@ -2968,6 +2974,7 @@ void MainWindow::openCommandPalette() {
         { CommandId::NavigateBack, tr("Atrás"), {} },
         { CommandId::NavigateForward, tr("Adelante"), {} },
         { CommandId::OpenOptions, tr("Configuración..."), {} },
+        { CommandId::EditShortcuts, tr("Atajos de teclado..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::CheckUpdates, tr("Buscar actualizaciones..."), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
@@ -2986,13 +2993,26 @@ void MainWindow::openCommandPalette() {
     for (CommandPaletteEntry& entry : entries) {
         for (const input::KeyBinding& binding : input::defaultBindings()) {
             if (binding.command == entry.command) {
-                entry.shortcutHint = binding.sequence.toString(QKeySequence::NativeText);
+                entry.shortcutHint = input::effectiveSequence(binding).toString(QKeySequence::NativeText);
                 break;
             }
         }
     }
+    return entries;
+}
 
-    CommandPaletteDialog dialog(entries, this);
+void MainWindow::openShortcuts() {
+    ShortcutsDialog dialog(paletteEntries(), input::keyRemaps(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const input::KeyRemap remaps = dialog.remaps();
+    m_settings.setKeyRemaps(remaps);
+    input::setKeyRemaps(remaps);
+    statusBar()->showMessage(tr("Atajos actualizados."), 3000);
+}
+
+void MainWindow::openCommandPalette() {
+    CommandPaletteDialog dialog(paletteEntries(), this);
     if (dialog.exec() == QDialog::Accepted)
         execute(dialog.chosenCommand(), m_activeSide);
 }

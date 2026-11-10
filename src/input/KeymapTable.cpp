@@ -69,4 +69,26 @@ const QVector<KeyBinding>& defaultBindings() {
     return table;
 }
 
+namespace {
+KeyRemap& remapStore() {
+    static KeyRemap remaps;
+    return remaps;
+}
+} // namespace
+
+void setKeyRemaps(const KeyRemap& remaps) {
+    remapStore() = remaps;
+}
+
+const KeyRemap& keyRemaps() {
+    return remapStore();
+}
+
+QKeySequence effectiveSequence(const KeyBinding& binding) {
+    const auto it = remapStore().constFind(binding.sequence.toString(QKeySequence::PortableText));
+    if (it == remapStore().constEnd())
+        return binding.sequence;
+    return QKeySequence(it.value(), QKeySequence::PortableText); // empty text -> empty (unbound) sequence
+}
+
 } // namespace rc::input

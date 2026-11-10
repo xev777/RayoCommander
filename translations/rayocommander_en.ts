@@ -434,7 +434,7 @@ recent version is copied over the old one) and &lt;i&gt;identical / in conflict&
 &lt;li&gt;The contents are extracted to a temporary folder that is cleaned up on close.&lt;/li&gt;
 &lt;li&gt;Any extracted symbolic link is discarded for safety.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;&lt;b&gt;Files&lt;/b&gt; menu: "Compress to ZIP…" creates a .zip from what is marked (the compression level is set in Settings) and "Extract here" unpacks it. "Compress to 7z / tar.gz…" creates those formats with the &lt;code&gt;tar&lt;/code&gt; tool of Windows.&lt;/p&gt;</translation>
+&lt;p&gt;&lt;b&gt;Files&lt;/b&gt; menu: &quot;Compress to ZIP…&quot; creates a .zip from what is marked (the compression level is set in Settings) and &quot;Extract here&quot; unpacks it. &quot;Compress to 7z / tar.gz…&quot; creates those formats with the &lt;code&gt;tar&lt;/code&gt; tool of Windows.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../src/ui/HelpContent.cpp" line="222"/>
@@ -565,16 +565,45 @@ show hidden files, restore tabs on start and compact mode (small font, more rows
     </message>
     <message>
         <location filename="../src/ui/HelpContent.cpp" line="278"/>
+        <source>Atajos personalizables</source>
+        <translation>Customizable shortcuts</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/HelpContent.cpp" line="279"/>
+        <source>Cambiar las teclas de los comandos.</source>
+        <translation>Change the keys of the commands.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/HelpContent.cpp" line="280"/>
+        <source>&lt;p&gt;&lt;b&gt;Opciones → Atajos de teclado…&lt;/b&gt; muestra cada comando con su tecla original y la actual.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Haz clic en la columna &lt;b&gt;Atajo&lt;/b&gt; y pulsa la combinación nueva. &lt;b&gt;Supr&lt;/b&gt; o &lt;b&gt;Retroceso&lt;/b&gt; la quitan.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Restaurar originales&lt;/b&gt; devuelve todo a como venía.&lt;/li&gt;
+&lt;li&gt;No deja guardar si una tecla queda asignada a dos comandos (contando las teclas fijas del panel: flechas, Tab, Enter…) ni si usas una letra, número o signo suelto, porque chocaría con la escritura rápida de nombres.&lt;/li&gt;
+&lt;li&gt;Los textos de los menús siguen mostrando el atajo original; la paleta de comandos (Ctrl+Mayús+P) sí muestra el actual.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;b&gt;Ejemplo:&lt;/b&gt; cambia «Vista rápida» de Ctrl+Q a Ctrl+Mayús+V si Ctrl+Q te resulta incómodo.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;&lt;b&gt;Options → Keyboard shortcuts…&lt;/b&gt; shows every command with its original key and its current one.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Click the &lt;b&gt;Shortcut&lt;/b&gt; column and press the new combination. &lt;b&gt;Del&lt;/b&gt; or &lt;b&gt;Backspace&lt;/b&gt; removes it.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Restore originals&lt;/b&gt; puts everything back as it came.&lt;/li&gt;
+&lt;li&gt;It will not let you save if a key ends up assigned to two commands (counting the panel's fixed keys: arrows, Tab, Enter…) or if you use a bare letter, number or symbol, because it would clash with typing a name to jump to it.&lt;/li&gt;
+&lt;li&gt;The menu texts still show the original shortcut; the command palette (Ctrl+Shift+P) does show the current one.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;b&gt;Example:&lt;/b&gt; change "Quick view" from Ctrl+Q to Ctrl+Shift+V if Ctrl+Q is awkward for you.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/HelpContent.cpp" line="291"/>
         <source>Seguridad y errores</source>
         <translation>Safety and errors</translation>
     </message>
     <message>
-        <location filename="../src/ui/HelpContent.cpp" line="279"/>
+        <location filename="../src/ui/HelpContent.cpp" line="292"/>
         <source>Cómo te protege la aplicación.</source>
         <translation>How the application protects you.</translation>
     </message>
     <message>
-        <location filename="../src/ui/HelpContent.cpp" line="280"/>
+        <location filename="../src/ui/HelpContent.cpp" line="293"/>
         <source>&lt;ul&gt;
 &lt;li&gt;El borrado va a la &lt;b&gt;Papelera&lt;/b&gt; y se puede deshacer (Ctrl+Z).&lt;/li&gt;
 &lt;li&gt;Antes de copiar se comprueba el &lt;b&gt;espacio libre&lt;/b&gt;; antes de sobrescribir se &lt;b&gt;pregunta&lt;/b&gt;.&lt;/li&gt;
@@ -591,7 +620,7 @@ show hidden files, restore tabs on start and compact mode (small font, more rows
 &lt;/ul&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/HelpContent.cpp" line="298"/>
+        <location filename="../src/ui/HelpContent.cpp" line="311"/>
         <source>es</source>
         <translation>en</translation>
     </message>
@@ -694,12 +723,12 @@ show hidden files, restore tabs on start and compact mode (small font, more rows
         <translation>&lt;p&gt;Version 1.0.0&lt;/p&gt;&lt;p&gt;Dual-panel file manager, inspired by Norton Commander 5.51.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Author and project lead:&lt;/b&gt; Fernando Erazo&lt;br&gt;&lt;b&gt;AI-assisted development:&lt;/b&gt; Claude (Anthropic)&lt;br&gt;© 2026 Fernando Erazo&lt;/p&gt;&lt;p&gt;License &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GPLv3&lt;/a&gt; — &lt;a href=&quot;https://github.com/xev777/RayoCommander&quot;&gt;github.com/xev777/RayoCommander&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Built with Qt %1.&lt;/p&gt;&lt;p&gt;Classic theme: font &lt;a href=&quot;https://int10h.org/oldschool-pc-fonts/&quot;&gt;Px437 IBM VGA 8x16&lt;/a&gt; (VileR / int10h.org, CC BY-SA 4.0).&lt;/p&gt;&lt;p&gt;Thanks to: &lt;a href=&quot;https://www.qt.io/&quot;&gt;Qt&lt;/a&gt; (interface), &lt;a href=&quot;https://curl.se/&quot;&gt;curl&lt;/a&gt; (FTP/FTPS), &lt;a href=&quot;https://www.libarchive.org/&quot;&gt;libarchive/bsdtar&lt;/a&gt; (7z, tar, rar), &lt;a href=&quot;https://www.openssh.com/&quot;&gt;OpenSSH&lt;/a&gt; (SFTP) and &lt;a href=&quot;https://github.com/catchorg/Catch2&quot;&gt;Catch2&lt;/a&gt; (tests).&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="184"/>
+        <location filename="../src/ui/MainWindow.cpp" line="185"/>
         <source>Ruta actual de este panel</source>
         <translation>Current path of this panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="192"/>
+        <location filename="../src/ui/MainWindow.cpp" line="193"/>
         <source>Indica cuál panel está activo -- Tab cambia entre izquierdo y derecho</source>
         <translation>Shows which panel is active -- Tab switches between left and right</translation>
     </message>
@@ -1703,666 +1732,672 @@ Click to analyze disk space</translation>
 <context>
     <name>rc::ui::MainWindow</name>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="306"/>
-        <location filename="../src/ui/MainWindow.cpp" line="959"/>
+        <location filename="../src/ui/MainWindow.cpp" line="308"/>
+        <location filename="../src/ui/MainWindow.cpp" line="962"/>
         <source>RayoCommander</source>
         <translation>RayoCommander</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="318"/>
+        <location filename="../src/ui/MainWindow.cpp" line="320"/>
         <source>Ctrl+T abre una pestaña nueva en este panel; Ctrl+W cierra la actual; Ctrl+Tab / Ctrl+Shift+Tab cambia entre pestañas.</source>
         <translation>Ctrl+T opens a new tab in this panel; Ctrl+W closes the current one; Ctrl+Tab / Ctrl+Shift+Tab switches between tabs.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="331"/>
+        <location filename="../src/ui/MainWindow.cpp" line="333"/>
         <source>Nueva pestaña (duplica la carpeta actual) -- máximo %1 por panel</source>
         <translation>New tab (duplicates the current folder) -- maximum %1 per panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="371"/>
+        <location filename="../src/ui/MainWindow.cpp" line="373"/>
         <source>Escribe un comando y presiona Enter: se ejecuta en la terminal del sistema, en la carpeta del panel activo (cmd en Windows, Terminal en macOS, la terminal disponible en Linux). También sirve como barra de direcciones: escribe una ruta (&quot;cd C:\datos&quot;, &quot;D:\proyectos&quot; o una ruta de red como &quot;\\servidor\recurso&quot;) y el panel activo salta directamente ahí en vez de ejecutarla como comando.</source>
         <translation>Type a command and press Enter: it runs in the system terminal, in the active panel&apos;s folder (cmd on Windows, Terminal on macOS, the available terminal on Linux). It also works as an address bar: type a path (&quot;cd C:\data&quot;, &quot;D:\projects&quot; or a network path such as &quot;\\server\share&quot;) and the active panel jumps straight there instead of running it as a command.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="398"/>
+        <location filename="../src/ui/MainWindow.cpp" line="400"/>
         <source>Espacio libre en la unidad del panel activo</source>
         <translation>Free space on the active panel&apos;s drive</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="417"/>
+        <location filename="../src/ui/MainWindow.cpp" line="419"/>
         <source>Ir a: %1</source>
         <translation>Go to: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="437"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1543"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1772"/>
+        <location filename="../src/ui/MainWindow.cpp" line="439"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1549"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1778"/>
         <source>Mover %1 elemento(s) a %2</source>
         <translation>Move %1 item(s) to %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="438"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1544"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1773"/>
+        <location filename="../src/ui/MainWindow.cpp" line="440"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1550"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1779"/>
         <source>Copiar %1 elemento(s) a %2</source>
         <translation>Copy %1 item(s) to %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="478"/>
+        <location filename="../src/ui/MainWindow.cpp" line="480"/>
         <source>(nueva)</source>
         <translation>(new)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="532"/>
+        <location filename="../src/ui/MainWindow.cpp" line="534"/>
         <source>Duplicar pestaña</source>
         <translation>Duplicate tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="535"/>
+        <location filename="../src/ui/MainWindow.cpp" line="537"/>
         <source>Máximo %1 pestañas por panel</source>
         <translation>Maximum %1 tabs per panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="536"/>
+        <location filename="../src/ui/MainWindow.cpp" line="538"/>
         <source>Abrir esta carpeta en el otro panel</source>
         <translation>Open this folder in the other panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="538"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2965"/>
+        <location filename="../src/ui/MainWindow.cpp" line="540"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2971"/>
         <source>Cerrar pestaña</source>
         <translation>Close tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="540"/>
+        <location filename="../src/ui/MainWindow.cpp" line="542"/>
         <source>Cerrar las demás pestañas</source>
         <translation>Close the other tabs</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="543"/>
+        <location filename="../src/ui/MainWindow.cpp" line="545"/>
         <source>Copiar ruta</source>
         <translation>Copy path</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="620"/>
+        <location filename="../src/ui/MainWindow.cpp" line="622"/>
         <source>Archivos</source>
         <translation>Files</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="621"/>
+        <location filename="../src/ui/MainWindow.cpp" line="623"/>
         <source>Deshacer	Ctrl+Z</source>
         <translation>Undo	Ctrl+Z</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="623"/>
+        <location filename="../src/ui/MainWindow.cpp" line="625"/>
         <source>Revierte la última copia, movimiento, renombrado o carpeta creada (no aplica a Borrar: restaura ese archivo desde la papelera del sistema)</source>
         <translation>Reverts the last copy, move, rename or created folder (does not apply to Delete: it restores that file from the system Recycle Bin)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="627"/>
+        <location filename="../src/ui/MainWindow.cpp" line="629"/>
         <source>Ver	F3</source>
         <translation>View	F3</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="628"/>
+        <location filename="../src/ui/MainWindow.cpp" line="630"/>
         <source>Editar	F4</source>
         <translation>Edit	F4</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="630"/>
+        <location filename="../src/ui/MainWindow.cpp" line="632"/>
         <source>Copiar	F5</source>
         <translation>Copy	F5</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="631"/>
+        <location filename="../src/ui/MainWindow.cpp" line="633"/>
         <source>Copia los archivos marcados (o el actual) al otro panel</source>
         <translation>Copies the marked files (or the current one) to the other panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="632"/>
+        <location filename="../src/ui/MainWindow.cpp" line="634"/>
         <source>Mover	F6</source>
         <translation>Move	F6</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="633"/>
+        <location filename="../src/ui/MainWindow.cpp" line="635"/>
         <source>Mueve los archivos marcados (o el actual) al otro panel</source>
         <translation>Moves the marked files (or the current one) to the other panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="636"/>
+        <location filename="../src/ui/MainWindow.cpp" line="638"/>
         <source>Copiar al portapapeles	Ctrl+C</source>
         <translation>Copy to clipboard	Ctrl+C</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="638"/>
+        <location filename="../src/ui/MainWindow.cpp" line="640"/>
         <source>Copia los archivos marcados (o el actual) al portapapeles del sistema -- interoperable con el Explorador/Finder</source>
         <translation>Copies the marked files (or the current one) to the system clipboard -- interoperable with Explorer/Finder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="641"/>
+        <location filename="../src/ui/MainWindow.cpp" line="643"/>
         <source>Cortar al portapapeles	Ctrl+X</source>
         <translation>Cut to clipboard	Ctrl+X</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="643"/>
+        <location filename="../src/ui/MainWindow.cpp" line="645"/>
         <source>Como copiar, pero al pegar mueve en vez de copiar</source>
         <translation>Like copy, but pasting moves instead of copying</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="644"/>
+        <location filename="../src/ui/MainWindow.cpp" line="646"/>
         <source>Pegar	Ctrl+V</source>
         <translation>Paste	Ctrl+V</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="645"/>
+        <location filename="../src/ui/MainWindow.cpp" line="647"/>
         <source>Copia (o mueve, si se cortó) lo que haya en el portapapeles a la carpeta actual</source>
         <translation>Copies (or moves, if cut) whatever is on the clipboard to the current folder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="647"/>
+        <location filename="../src/ui/MainWindow.cpp" line="649"/>
         <source>Renombrar	Shift+F6</source>
         <translation>Rename	Shift+F6</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="648"/>
+        <location filename="../src/ui/MainWindow.cpp" line="650"/>
         <source>Renombra el elemento actual de inmediato</source>
         <translation>Renames the current item right away</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="651"/>
+        <location filename="../src/ui/MainWindow.cpp" line="653"/>
         <source>Crear directorio	F7</source>
         <translation>Create directory	F7</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="653"/>
+        <location filename="../src/ui/MainWindow.cpp" line="655"/>
         <source>Crea una carpeta nueva en el panel activo</source>
         <translation>Creates a new folder in the active panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="654"/>
+        <location filename="../src/ui/MainWindow.cpp" line="656"/>
         <source>Borrar	F8</source>
         <translation>Delete	F8</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="655"/>
+        <location filename="../src/ui/MainWindow.cpp" line="657"/>
         <source>Envía los archivos marcados (o el actual) a la papelera</source>
         <translation>Sends the marked files (or the current one) to the Recycle Bin</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="657"/>
+        <location filename="../src/ui/MainWindow.cpp" line="659"/>
         <source>Propiedades...	Alt+Enter</source>
         <translation>Properties...	Alt+Enter</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="659"/>
+        <location filename="../src/ui/MainWindow.cpp" line="661"/>
         <source>Nombre, fechas y atributos del archivo/carpeta actual</source>
         <translation>Name, dates and attributes of the current file/folder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="661"/>
+        <location filename="../src/ui/MainWindow.cpp" line="663"/>
         <source>Renombrado múltiple...	Ctrl+M</source>
         <translation>Multi-rename...	Ctrl+M</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="663"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2939"/>
+        <location filename="../src/ui/MainWindow.cpp" line="665"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2945"/>
         <source>Comparar archivos...</source>
         <translation>Compare files...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="665"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2940"/>
+        <location filename="../src/ui/MainWindow.cpp" line="667"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2946"/>
         <source>Sumas de verificación (MD5/SHA-256)...</source>
         <translation>Checksums (MD5/SHA-256)...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="667"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2941"/>
+        <location filename="../src/ui/MainWindow.cpp" line="669"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2947"/>
         <source>Dividir archivo...</source>
         <translation>Split file...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="668"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2942"/>
+        <location filename="../src/ui/MainWindow.cpp" line="670"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2948"/>
         <source>Unir archivos...</source>
         <translation>Join files...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="671"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2943"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3164"/>
+        <location filename="../src/ui/MainWindow.cpp" line="673"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2949"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3184"/>
         <source>Comprimir a ZIP...</source>
         <translation>Compress to ZIP...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="672"/>
+        <location filename="../src/ui/MainWindow.cpp" line="674"/>
         <source>Crea un archivo .zip con los elementos marcados (o el actual)</source>
         <translation>Creates a .zip file with the marked items (or the current one)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="673"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2944"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3165"/>
+        <location filename="../src/ui/MainWindow.cpp" line="675"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2950"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3185"/>
         <source>Comprimir a 7z / tar.gz...</source>
         <translation>Compress to 7z / tar.gz...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="675"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2489"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2509"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2945"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3166"/>
+        <location filename="../src/ui/MainWindow.cpp" line="677"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2495"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2515"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2951"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3186"/>
         <source>Extraer aquí</source>
         <translation>Extract here</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="676"/>
+        <location filename="../src/ui/MainWindow.cpp" line="678"/>
         <source>Extrae el .zip seleccionado a una subcarpeta con su mismo nombre</source>
         <translation>Extracts the selected .zip into a subfolder with the same name</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="678"/>
+        <location filename="../src/ui/MainWindow.cpp" line="680"/>
         <source>Salir	F10</source>
         <translation>Quit	F10</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="680"/>
+        <location filename="../src/ui/MainWindow.cpp" line="682"/>
         <source>Comandos</source>
         <translation>Commands</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="681"/>
+        <location filename="../src/ui/MainWindow.cpp" line="683"/>
         <source>Buscar archivos...	Alt+F7</source>
         <translation>Search for files...	Alt+F7</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="683"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2948"/>
+        <location filename="../src/ui/MainWindow.cpp" line="685"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2954"/>
         <source>Saltar a directorio (NCD)...</source>
         <translation>Jump to directory (NCD)...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="685"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2949"/>
+        <location filename="../src/ui/MainWindow.cpp" line="687"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2955"/>
         <source>Abrir ruta de red...</source>
         <translation>Open network path...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="687"/>
+        <location filename="../src/ui/MainWindow.cpp" line="689"/>
         <source>Marcadores...	Ctrl+D</source>
         <translation>Bookmarks...	Ctrl+D</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="689"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2115"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2951"/>
+        <location filename="../src/ui/MainWindow.cpp" line="691"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2121"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2957"/>
         <source>Comparar directorios</source>
         <translation>Compare directories</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="691"/>
+        <location filename="../src/ui/MainWindow.cpp" line="693"/>
         <source>Vista breve (nombres en columnas)	Ctrl+F1</source>
         <translation>Brief view (names in columns)	Ctrl+F1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="693"/>
+        <location filename="../src/ui/MainWindow.cpp" line="695"/>
         <source>Vista media (nombre, tamaño, fecha)	Ctrl+F2</source>
         <translation>Medium view (name, size, date)	Ctrl+F2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="695"/>
+        <location filename="../src/ui/MainWindow.cpp" line="697"/>
         <source>Vista de miniaturas	Ctrl+F4</source>
         <translation>Thumbnails view	Ctrl+F4</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="697"/>
+        <location filename="../src/ui/MainWindow.cpp" line="699"/>
         <source>Vista completa	Ctrl+F3</source>
         <translation>Full view	Ctrl+F3</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="699"/>
+        <location filename="../src/ui/MainWindow.cpp" line="701"/>
         <source>Copiar desde/hacia servidor FTP/SFTP...	Ctrl+Shift+F</source>
         <translation>Copy from/to FTP/SFTP server...	Ctrl+Shift+F</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="701"/>
+        <location filename="../src/ui/MainWindow.cpp" line="703"/>
         <source>Sincronizar directorios...	Ctrl+Shift+S</source>
         <translation>Synchronize directories...	Ctrl+Shift+S</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="703"/>
+        <location filename="../src/ui/MainWindow.cpp" line="705"/>
         <source>Menú de usuario...	F2</source>
         <translation>User menu...	F2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="706"/>
-        <location filename="../src/ui/MainWindow.cpp" line="799"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2961"/>
+        <location filename="../src/ui/MainWindow.cpp" line="708"/>
+        <location filename="../src/ui/MainWindow.cpp" line="802"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2967"/>
         <source>Espacio en disco...</source>
         <translation>Disk space...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="708"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2962"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3184"/>
+        <location filename="../src/ui/MainWindow.cpp" line="710"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2968"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3204"/>
         <source>Símbolo del sistema aquí</source>
         <translation>Command prompt here</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="711"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2981"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3187"/>
+        <location filename="../src/ui/MainWindow.cpp" line="713"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2988"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3207"/>
         <source>Símbolo del sistema aquí (administrador)</source>
         <translation>Command prompt here (administrator)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="714"/>
+        <location filename="../src/ui/MainWindow.cpp" line="716"/>
         <source>Terminal integrado	Ctrl+`</source>
         <translation>Built-in terminal	Ctrl+`</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="717"/>
+        <location filename="../src/ui/MainWindow.cpp" line="719"/>
         <source>Nueva pestaña	Ctrl+T</source>
         <translation>New tab	Ctrl+T</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="718"/>
+        <location filename="../src/ui/MainWindow.cpp" line="720"/>
         <source>Cerrar pestaña	Ctrl+W</source>
         <translation>Close tab	Ctrl+W</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="720"/>
+        <location filename="../src/ui/MainWindow.cpp" line="722"/>
         <source>Pestaña siguiente	Ctrl+Tab</source>
         <translation>Next tab	Ctrl+Tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="722"/>
+        <location filename="../src/ui/MainWindow.cpp" line="724"/>
         <source>Pestaña anterior	Ctrl+Shift+Tab</source>
         <translation>Previous tab	Ctrl+Shift+Tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="725"/>
+        <location filename="../src/ui/MainWindow.cpp" line="727"/>
         <source>Atrás	Alt+Izquierda</source>
         <translation>Back	Alt+Left</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="727"/>
+        <location filename="../src/ui/MainWindow.cpp" line="729"/>
         <source>Adelante	Alt+Derecha</source>
         <translation>Forward	Alt+Right</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="730"/>
-        <location filename="../src/ui/MainWindow.cpp" line="818"/>
+        <location filename="../src/ui/MainWindow.cpp" line="732"/>
+        <location filename="../src/ui/MainWindow.cpp" line="821"/>
         <source>Opciones</source>
         <translation>Options</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="731"/>
-        <location filename="../src/ui/MainWindow.cpp" line="809"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2970"/>
+        <location filename="../src/ui/MainWindow.cpp" line="733"/>
+        <location filename="../src/ui/MainWindow.cpp" line="812"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2976"/>
         <source>Configuración...</source>
         <translation>Settings...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="733"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2971"/>
+        <location filename="../src/ui/MainWindow.cpp" line="734"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2977"/>
+        <source>Atajos de teclado...</source>
+        <translation>Keyboard shortcuts...</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp" line="736"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2978"/>
         <source>Ayuda</source>
         <translation>Help</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="734"/>
+        <location filename="../src/ui/MainWindow.cpp" line="737"/>
         <source>Ayuda	F1</source>
         <translation>Help	F1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="735"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2972"/>
+        <location filename="../src/ui/MainWindow.cpp" line="738"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2979"/>
         <source>Buscar actualizaciones...</source>
         <translation>Check for updates...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="736"/>
+        <location filename="../src/ui/MainWindow.cpp" line="739"/>
         <source>Acerca de...</source>
         <translation>About...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="745"/>
+        <location filename="../src/ui/MainWindow.cpp" line="748"/>
         <source>Barra de herramientas</source>
         <translation>Toolbar</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="759"/>
+        <location filename="../src/ui/MainWindow.cpp" line="762"/>
         <source>Atrás (Alt+Izquierda)</source>
         <translation>Back (Alt+Left)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="760"/>
+        <location filename="../src/ui/MainWindow.cpp" line="763"/>
         <source>Adelante (Alt+Derecha)</source>
         <translation>Forward (Alt+Right)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="775"/>
+        <location filename="../src/ui/MainWindow.cpp" line="778"/>
         <source>(vacío)</source>
         <translation>(empty)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="791"/>
+        <location filename="../src/ui/MainWindow.cpp" line="794"/>
         <source>Subir un nivel (Retroceso)</source>
         <translation>Up one level (Backspace)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="792"/>
+        <location filename="../src/ui/MainWindow.cpp" line="795"/>
         <source>Refrescar (Ctrl+R) -- vuelve a leer la carpeta, sin perder el cursor ni lo marcado; Ctrl+Shift+R refresca ambos paneles</source>
         <translation>Refresh (Ctrl+R) -- rereads the folder without losing the cursor or the marks; Ctrl+Shift+R refreshes both panels</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="794"/>
+        <location filename="../src/ui/MainWindow.cpp" line="797"/>
         <source>Crear directorio... (F7)</source>
         <translation>Create directory... (F7)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="795"/>
+        <location filename="../src/ui/MainWindow.cpp" line="798"/>
         <source>Borrar (F8)</source>
         <translation>Delete (F8)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="797"/>
+        <location filename="../src/ui/MainWindow.cpp" line="800"/>
         <source>Buscar archivos... (Alt+F7)</source>
         <translation>Search for files... (Alt+F7)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="798"/>
+        <location filename="../src/ui/MainWindow.cpp" line="801"/>
         <source>Marcadores... (Ctrl+D)</source>
         <translation>Bookmarks... (Ctrl+D)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="800"/>
+        <location filename="../src/ui/MainWindow.cpp" line="803"/>
         <source>Terminal integrado (Ctrl+`)</source>
         <translation>Built-in terminal (Ctrl+`)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="806"/>
-        <location filename="../src/ui/MainWindow.cpp" line="808"/>
+        <location filename="../src/ui/MainWindow.cpp" line="809"/>
+        <location filename="../src/ui/MainWindow.cpp" line="811"/>
         <source>Paleta de comandos (Ctrl+Shift+P)</source>
         <translation>Command palette (Ctrl+Shift+P)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="813"/>
+        <location filename="../src/ui/MainWindow.cpp" line="816"/>
         <source>Barra de marcadores</source>
         <translation>Bookmarks bar</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="831"/>
+        <location filename="../src/ui/MainWindow.cpp" line="834"/>
         <source>★ Marcadores:</source>
         <translation>★ Bookmarks:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="832"/>
+        <location filename="../src/ui/MainWindow.cpp" line="835"/>
         <source>Carpetas favoritas: clic para ir a ellas en el panel activo; clic derecho para más opciones.</source>
         <translation>Favorite folders: click to go to them in the active panel; right-click for more options.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="844"/>
+        <location filename="../src/ui/MainWindow.cpp" line="847"/>
         <source>%1
 Clic: abrir en el panel activo — clic derecho: más opciones</source>
         <translation>%1
 Click: open in the active panel — right-click: more options</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="849"/>
+        <location filename="../src/ui/MainWindow.cpp" line="852"/>
         <source>La carpeta ya no existe: %1</source>
         <translation>The folder no longer exists: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="857"/>
+        <location filename="../src/ui/MainWindow.cpp" line="860"/>
         <source>Abrir en el panel activo</source>
         <translation>Open in the active panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="858"/>
+        <location filename="../src/ui/MainWindow.cpp" line="861"/>
         <source>Abrir en el otro panel</source>
         <translation>Open in the other panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="859"/>
+        <location filename="../src/ui/MainWindow.cpp" line="862"/>
         <source>Abrir en una pestaña nueva</source>
         <translation>Open in a new tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="861"/>
+        <location filename="../src/ui/MainWindow.cpp" line="864"/>
         <source>Quitar de marcadores</source>
         <translation>Remove from bookmarks</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="877"/>
+        <location filename="../src/ui/MainWindow.cpp" line="880"/>
         <source> Sin marcadores todavía — pulsa ＋ para guardar la carpeta actual</source>
         <translation> No bookmarks yet — press ＋ to save the current folder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="882"/>
+        <location filename="../src/ui/MainWindow.cpp" line="885"/>
         <source>＋ Agregar</source>
         <translation>＋ Add</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="883"/>
+        <location filename="../src/ui/MainWindow.cpp" line="886"/>
         <source>Agregar la carpeta del panel activo a marcadores</source>
         <translation>Add the active panel&apos;s folder to bookmarks</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="891"/>
+        <location filename="../src/ui/MainWindow.cpp" line="894"/>
         <source>⚙ Administrar</source>
         <translation>⚙ Manage</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="892"/>
+        <location filename="../src/ui/MainWindow.cpp" line="895"/>
         <source>Administrar marcadores (Ctrl+D)</source>
         <translation>Manage bookmarks (Ctrl+D)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="986"/>
+        <location filename="../src/ui/MainWindow.cpp" line="989"/>
         <source>solo lectura: los cambios no se guardan en el archivo</source>
         <translation>read-only: changes are not saved to the file</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1010"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1013"/>
         <source>Abriendo %1...</source>
         <translation>Opening %1...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1010"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2387"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2453"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2496"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1013"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2393"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2459"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2502"/>
         <source>Cancelar</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1024"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2419"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1027"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2425"/>
         <source>No se encontró la herramienta &quot;tar&quot; del sistema, necesaria para este formato.</source>
         <translation>The system&apos;s &quot;tar&quot; tool, required for this format, was not found.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1045"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1048"/>
         <source>No se pudo abrir el archivo:
 %1</source>
         <translation>The file could not be opened:
 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1056"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1059"/>
         <source>Abrir archivo comprimido</source>
         <translation>Open archive</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1153"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1156"/>
         <source>%1 (cargando…)</source>
         <translation>%1 (loading…)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1232"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1235"/>
         <source>No se puede abrir &quot;%1&quot;: acceso denegado o la unidad no está lista.</source>
         <translation>Cannot open &quot;%1&quot;: access denied or the drive is not ready.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1234"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1237"/>
         <source>No se puede abrir &quot;%1&quot;: la carpeta ya no existe o no está disponible.</source>
         <translation>Cannot open &quot;%1&quot;: the folder no longer exists or is not available.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1326"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1329"/>
         <source>Actualizado.</source>
         <translation>Refreshed.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1333"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1336"/>
         <source>Seleccionar carpeta</source>
         <translation>Select folder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1567"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1573"/>
         <source>%1 elemento(s) omitido(s): origen y destino son la misma carpeta.</source>
         <translation>%1 item(s) skipped: source and destination are the same folder.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1573"/>
         <location filename="../src/ui/MainWindow.cpp" line="1579"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1586"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2929"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3154"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1585"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1592"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2935"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3174"/>
         <source>Mover</source>
         <translation>Move</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1573"/>
         <location filename="../src/ui/MainWindow.cpp" line="1579"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2928"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3153"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1585"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2934"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3173"/>
         <source>Copiar</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1574"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1580"/>
         <source>El destino está dentro de un archivo comprimido abierto (copia de solo lectura): lo que pongas ahí se perdería al cerrar el programa.</source>
         <translation>The destination is inside an open archive (read-only copy): whatever you put there would be lost when you close the program.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1580"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1586"/>
         <source>No puedes %1 la carpeta &quot;%2&quot; dentro de sí misma: se copiaría a sí misma sin fin hasta llenar el disco.</source>
         <translation>You cannot %1 the folder &quot;%2&quot; into itself: it would copy itself endlessly until the disk is full.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1581"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1587"/>
         <source>mover</source>
         <translation>move</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1581"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1587"/>
         <source>copiar</source>
         <translation>copy</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1587"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1593"/>
         <source>No se movió nada. &quot;%1&quot;:
 
 %2</source>
@@ -2371,47 +2406,47 @@ Click: open in the active panel — right-click: more options</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1645"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1712"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1651"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1718"/>
         <source>Mover %1 elemento(s)</source>
         <translation>Move %1 item(s)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1648"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1654"/>
         <source>%1 elemento(s) movido(s) al instante (mismo disco).</source>
         <translation>%1 item(s) moved instantly (same drive).</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1713"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1719"/>
         <source>Copiar %1 elemento(s)</source>
         <translation>Copy %1 item(s)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1788"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1796"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1801"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1805"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1794"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1802"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1807"/>
         <location filename="../src/ui/MainWindow.cpp" line="1811"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1816"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2934"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3156"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1817"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1822"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2940"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3176"/>
         <source>Renombrar</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1788"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1794"/>
         <source>Nuevo nombre:</source>
         <translation>New name:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1797"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1803"/>
         <source>Estás dentro de un archivo comprimido abierto (copia de solo lectura): los cambios no se guardarían en el archivo.</source>
         <translation>You are inside an open archive (read-only copy): changes would not be saved to the archive.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1801"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1845"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2441"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1807"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1851"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2447"/>
         <source>&quot;%1&quot; no es un nombre válido.
 
 %2</source>
@@ -2420,7 +2455,7 @@ Click: open in the active panel — right-click: more options</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1805"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1811"/>
         <source>No se puede renombrar &quot;%1&quot;.
 
 %2</source>
@@ -2429,75 +2464,75 @@ Click: open in the active panel — right-click: more options</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1811"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1849"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1817"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1855"/>
         <source>Ya existe un elemento llamado &quot;%1&quot;.</source>
         <translation>An item named &quot;%1&quot; already exists.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1817"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1823"/>
         <source>No se pudo renombrar &quot;%1&quot;.</source>
         <translation>&quot;%1&quot; could not be renamed.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1824"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2583"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1830"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2589"/>
         <source>Renombrar &quot;%1&quot;</source>
         <translation>Rename &quot;%1&quot;</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1835"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1840"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1845"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1849"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1841"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1846"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1851"/>
         <location filename="../src/ui/MainWindow.cpp" line="1855"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2935"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1861"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2941"/>
         <source>Crear directorio</source>
         <translation>Create directory</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1835"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1841"/>
         <source>Nombre:</source>
         <translation>Name:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1841"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1847"/>
         <source>Estás dentro de un archivo comprimido abierto (copia de solo lectura): la carpeta no se guardaría en el archivo.</source>
         <translation>You are inside an open archive (read-only copy): the folder would not be saved in the archive.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1856"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1862"/>
         <source>No se pudo crear &quot;%1&quot;.</source>
         <translation>&quot;%1&quot; could not be created.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1866"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1872"/>
         <source>Crear directorio &quot;%1&quot;</source>
         <translation>Create directory &quot;%1&quot;</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1908"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1917"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1914"/>
         <location filename="../src/ui/MainWindow.cpp" line="1923"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1941"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1964"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2936"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3155"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1929"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1947"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1970"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2942"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3175"/>
         <source>Borrar</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1909"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1915"/>
         <source>%1 archivo(s) de sistema protegido(s) no se pueden borrar desde aquí: %2</source>
         <translation>%1 protected system file(s) cannot be deleted from here: %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1918"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1924"/>
         <source>Estás dentro de un archivo comprimido abierto (copia de solo lectura): borrar aquí no cambiaría el archivo original.</source>
         <translation>You are inside an open archive (read-only copy): deleting here would not change the original archive.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1924"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1930"/>
         <source>No se borró nada. &quot;%1&quot;:
 
 %2</source>
@@ -2506,17 +2541,17 @@ Click: open in the active panel — right-click: more options</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1934"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1940"/>
         <source>  … y %1 más</source>
         <translation>  … and %1 more</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1938"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1944"/>
         <source>¿Enviar %1 elemento(s) a la papelera?</source>
         <translation>Send %1 item(s) to the Recycle Bin?</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1940"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1946"/>
         <source>
 
 ⚠ Esto está dentro de una carpeta del sistema o de programas instalados: borrarlo puede romper Windows o alguna aplicación.</source>
@@ -2525,12 +2560,12 @@ Click: open in the active panel — right-click: more options</translation>
 ⚠ This is inside a system or installed-programs folder: deleting it may break Windows or an application.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1959"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1965"/>
         <source>Borrar %1 elemento(s)</source>
         <translation>Delete %1 item(s)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1965"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1971"/>
         <source>No se pudo enviar a la papelera:
 
 %1</source>
@@ -2539,98 +2574,98 @@ Click: open in the active panel — right-click: more options</translation>
 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1984"/>
-        <location filename="../src/ui/MainWindow.cpp" line="1991"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1990"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1997"/>
         <source>Abrir ruta de red</source>
         <translation>Open network path</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1984"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1990"/>
         <source>Ruta UNC (\\servidor\recurso):</source>
         <translation>UNC path (\\server\share):</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="1992"/>
+        <location filename="../src/ui/MainWindow.cpp" line="1998"/>
         <source>No se pudo acceder a &quot;%1&quot;. Verifica que el servidor y el recurso compartido existan y que tengas permiso para acceder.</source>
         <translation>&quot;%1&quot; could not be accessed. Check that the server and the shared resource exist and that you have permission to access them.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2040"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2046"/>
         <source>Ruta copiada al portapapeles (%1 elemento(s))</source>
         <translation>Path copied to the clipboard (%1 item(s))</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2041"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2047"/>
         <source>Nombre copiado al portapapeles (%1 elemento(s))</source>
         <translation>Name copied to the clipboard (%1 item(s))</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2065"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2071"/>
         <source>Sincronizar (%1 archivo(s))</source>
         <translation>Synchronize (%1 file(s))</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2116"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2122"/>
         <source>%1 archivo(s) distinto(s) o faltante(s), marcados en ambos paneles.</source>
         <translation>%1 file(s) different or missing, marked in both panels.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2127"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2134"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2139"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2154"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2161"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2133"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2140"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2145"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2160"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2167"/>
         <source>Comparar archivos</source>
         <translation>Compare files</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2127"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2133"/>
         <source>Selecciona un archivo en cada panel.</source>
         <translation>Select one file in each panel.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2134"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2140"/>
         <source>No se pudieron abrir los archivos.</source>
         <translation>The files could not be opened.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2140"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2146"/>
         <source>Los archivos difieren: tamaños distintos (%1 y %2 bytes).</source>
         <translation>The files differ: different sizes (%1 and %2 bytes).</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2155"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2161"/>
         <source>Los archivos difieren a partir del byte %1.</source>
         <translation>The files differ starting at byte %1.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2161"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2167"/>
         <source>Los archivos son idénticos.</source>
         <translation>The files are identical.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2168"/>
         <location filename="../src/ui/MainWindow.cpp" line="2174"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2186"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2180"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2192"/>
         <source>Sumas de verificación</source>
         <translation>Checksums</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2168"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2211"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2222"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2233"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2174"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2217"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2228"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2239"/>
         <source>Selecciona un archivo.</source>
         <translation>Select a file.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2174"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2247"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2180"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2253"/>
         <source>No se pudo abrir el archivo.</source>
         <translation>The file could not be opened.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2187"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2193"/>
         <source>%1
 
 MD5:
@@ -2647,223 +2682,223 @@ SHA-256:
 %3</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2211"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2926"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3150"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2217"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2932"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3170"/>
         <source>Ver</source>
         <translation>View</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2222"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2927"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3151"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2228"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2933"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3171"/>
         <source>Editar</source>
         <translation>Edit</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2233"/>
         <location filename="../src/ui/MainWindow.cpp" line="2239"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2246"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2260"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2273"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2284"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2245"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2252"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2266"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2279"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2290"/>
         <source>Dividir archivo</source>
         <translation>Split file</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2239"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2245"/>
         <source>Tamaño de cada parte (MB):</source>
         <translation>Size of each part (MB):</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2261"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2267"/>
         <source>No se pudo crear la parte %1.</source>
         <translation>Part %1 could not be created.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2274"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2280"/>
         <source>Se interrumpió al escribir la parte %1.</source>
         <translation>Writing part %1 was interrupted.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2276"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2349"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2282"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2355"/>
         <source>Comprueba que hay espacio libre en el disco.</source>
         <translation>Check that there is free space on the disk.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2284"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2290"/>
         <source>Archivo dividido en %1 parte(s).</source>
         <translation>File split into %1 part(s).</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2292"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2299"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2319"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2326"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2339"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2352"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2359"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2298"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2305"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2325"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2332"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2345"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2358"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2365"/>
         <source>Unir archivos</source>
         <translation>Join files</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2292"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2298"/>
         <source>Selecciona la primera parte (ej: archivo.zip.001).</source>
         <translation>Select the first part (e.g.: file.zip.001).</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2300"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2306"/>
         <source>Selecciona la primera parte de una serie dividida (termina en .001).</source>
         <translation>Select the first part of a split series (ends in .001).</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2319"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2382"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2445"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2325"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2388"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2451"/>
         <source>%1 ya existe. ¿Sobrescribir?</source>
         <translation>%1 already exists. Overwrite?</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2327"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2333"/>
         <source>No se pudo crear %1.</source>
         <translation>%1 could not be created.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2340"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2346"/>
         <source>No se pudo leer la parte &quot;%1&quot;; no se creó el archivo unido.</source>
         <translation>Part &quot;%1&quot; could not be read; the joined file was not created.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2352"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2358"/>
         <source>Se interrumpió al escribir el archivo unido.</source>
         <translation>Writing the joined file was interrupted.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2359"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2365"/>
         <source>%1 parte(s) unidas en %2.</source>
         <translation>%1 part(s) joined into %2.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2372"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2382"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2401"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2378"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2388"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2407"/>
         <source>Comprimir a ZIP</source>
         <translation>Compress to ZIP</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2372"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2378"/>
         <source>Nombre del archivo .zip:</source>
         <translation>Name of the .zip file:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2387"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2453"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2393"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2459"/>
         <source>Comprimiendo...</source>
         <translation>Compressing...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2411"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2417"/>
         <source>Comprimir a 7z / tar.gz</source>
         <translation>Compress to 7z / tar.gz</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2414"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2420"/>
         <source>Estás dentro de un archivo comprimido abierto (copia de solo lectura): el archivo creado aquí se perdería al cerrar el programa.</source>
         <translation>You are inside an open archive (read-only copy): a file created here would be lost when you close the program.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2424"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2430"/>
         <source>Formato:</source>
         <translation>Format:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2433"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2439"/>
         <source>Nombre del archivo %1:</source>
         <translation>Name of the %1 file:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2466"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2478"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2472"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2484"/>
         <source>No se pudo crear el archivo: %1</source>
         <translation>Could not create the file: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2468"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2474"/>
         <source>Archivo creado: %1</source>
         <translation>File created: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2489"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2495"/>
         <source>Selecciona un archivo .zip.</source>
         <translation>Select a .zip file.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2496"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2502"/>
         <source>Extrayendo...</source>
         <translation>Extracting...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2549"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2555"/>
         <source>Renombrado múltiple</source>
         <translation>Multi-rename</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2550"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2556"/>
         <source>Marca los archivos a renombrar con Insert primero.</source>
         <translation>Mark the files to rename with Insert first.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2561"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2567"/>
         <source>Renombrar %1 elemento(s)</source>
         <translation>Rename %1 item(s)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2573"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2579"/>
         <source>Propiedades</source>
         <translation>Properties</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2573"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2579"/>
         <source>Selecciona un archivo o carpeta.</source>
         <translation>Select a file or folder.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2602"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2609"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2626"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2608"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2615"/>
         <location filename="../src/ui/MainWindow.cpp" line="2632"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2636"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2638"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2642"/>
         <source>Actualizaciones</source>
         <translation>Updates</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2602"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2608"/>
         <source>No se encontró curl en el sistema.</source>
         <translation>curl was not found on the system.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2605"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2611"/>
         <source>Buscando actualizaciones…</source>
         <translation>Checking for updates…</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2609"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2615"/>
         <source>No se pudo comprobar: %1</source>
         <translation>Could not check: %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2627"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2633"/>
         <source>Todavía no hay versiones publicadas en GitHub, o no se pudo consultar el repositorio.</source>
         <translation>There are no releases published on GitHub yet, or the repository could not be queried.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2632"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2638"/>
         <source>Tienes la última versión (%1).</source>
         <translation>You have the latest version (%1).</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2637"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2643"/>
         <source>Hay una versión nueva: %1 (tienes la %2).
 
 ¿Abrir la página de descargas?</source>
@@ -2872,281 +2907,286 @@ SHA-256:
 Open the download page?</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2679"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2685"/>
         <source>%1 archivo(s), %2 carpeta(s)</source>
         <translation>%1 file(s), %2 folder(s)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2682"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2688"/>
         <source>%1 de %2 marcados (Espacio/Insert) — %3 — %4</source>
         <translation>%1 of %2 marked (Space/Insert) — %3 — %4</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2688"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2694"/>
         <source>%1 — %2 — %3</source>
         <translation>%1 — %2 — %3</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2697"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2703"/>
         <source>Libre: %1 de %2</source>
         <translation>Free: %1 of %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2772"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2778"/>
         <source>Cambiar de carpeta</source>
         <translation>Change folder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2773"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2779"/>
         <source>No se pudo acceder a &quot;%1&quot;. Si es una ruta de red, indica también el recurso compartido, por ejemplo \\servidor\recurso.</source>
         <translation>&quot;%1&quot; could not be accessed. If it is a network path, also give the shared resource, for example \\server\share.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2810"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2824"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2816"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2830"/>
         <source>Ejecutar comando</source>
         <translation>Run command</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2810"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2816"/>
         <source>No se pudo ejecutar el comando.</source>
         <translation>The command could not be run.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2825"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2913"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2831"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2919"/>
         <source>No se encontró una terminal instalada (se probó x-terminal-emulator, gnome-terminal, konsole, xfce4-terminal, xterm).</source>
         <translation>No installed terminal was found (tried x-terminal-emulator, gnome-terminal, konsole, xfce4-terminal, xterm).</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2848"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2855"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3133"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2854"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2861"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3153"/>
         <source>Abrir</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2849"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2855"/>
         <source>No se pudo abrir &quot;%1&quot;.</source>
         <translation>&quot;%1&quot; could not be opened.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2850"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2856"/>
         <source>No hay una aplicación asociada, o falló al iniciarse.</source>
         <translation>There is no associated application, or it failed to start.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2856"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2862"/>
         <source>No se pudo abrir &quot;%1&quot;: no hay una aplicación asociada, o falló al iniciarse.</source>
         <translation>&quot;%1&quot; could not be opened: there is no associated application, or it failed to start.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2895"/>
-        <location filename="../src/ui/MainWindow.cpp" line="2912"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2901"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2918"/>
         <source>Símbolo del sistema</source>
         <translation>Command prompt</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2896"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2902"/>
         <source>No se pudo abrir el símbolo del sistema como administrador.</source>
         <translation>The command prompt could not be opened as administrator.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2897"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2903"/>
         <source>No se pudo abrir el símbolo del sistema.</source>
         <translation>The command prompt could not be opened.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2930"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3158"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2936"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3178"/>
         <source>Copiar al portapapeles</source>
         <translation>Copy to clipboard</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2931"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3159"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2937"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3179"/>
         <source>Cortar al portapapeles</source>
         <translation>Cut to clipboard</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2932"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3160"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2938"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3180"/>
         <source>Pegar</source>
         <translation>Paste</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2933"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2939"/>
         <source>Vista rápida (Ctrl+Q)</source>
         <translation>Quick view (Ctrl+Q)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2937"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3191"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2943"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3211"/>
         <source>Propiedades...</source>
         <translation>Properties...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2938"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3169"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2944"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3189"/>
         <source>Renombrado múltiple...</source>
         <translation>Multi-rename...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2946"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3092"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2952"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3112"/>
         <source>Deshacer</source>
         <translation>Undo</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2947"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2953"/>
         <source>Buscar archivos...</source>
         <translation>Search for files...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2950"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2956"/>
         <source>Marcadores...</source>
         <translation>Bookmarks...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2952"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2958"/>
         <source>Sincronizar directorios</source>
         <translation>Synchronize directories</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2953"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2959"/>
         <source>Copiar desde/hacia servidor FTP/SFTP</source>
         <translation>Copy from/to FTP/SFTP server</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2954"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2960"/>
         <source>Copiar ruta completa (Ctrl+Shift+C)</source>
         <translation>Copy full path (Ctrl+Shift+C)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2955"/>
-        <location filename="../src/ui/MainWindow.cpp" line="3162"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2961"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3182"/>
         <source>Copiar nombre</source>
         <translation>Copy name</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2956"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2962"/>
         <source>Vista completa del panel (Ctrl+F3)</source>
         <translation>Full panel view (Ctrl+F3)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2957"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2963"/>
         <source>Vista media del panel: nombre, tamaño, fecha (Ctrl+F2)</source>
         <translation>Medium panel view: name, size, date (Ctrl+F2)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2958"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2964"/>
         <source>Vista breve del panel: nombres en columnas (Ctrl+F1)</source>
         <translation>Brief panel view: names in columns (Ctrl+F1)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2959"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2965"/>
         <source>Vista de miniaturas del panel (Ctrl+F4)</source>
         <translation>Thumbnails panel view (Ctrl+F4)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2960"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2966"/>
         <source>Menú de usuario...</source>
         <translation>User menu...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2963"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2969"/>
         <source>Terminal integrado</source>
         <translation>Built-in terminal</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2964"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2970"/>
         <source>Nueva pestaña</source>
         <translation>New tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2966"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2972"/>
         <source>Pestaña siguiente</source>
         <translation>Next tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2967"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2973"/>
         <source>Pestaña anterior</source>
         <translation>Previous tab</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2968"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2974"/>
         <source>Atrás</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2969"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2975"/>
         <source>Adelante</source>
         <translation>Forward</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2973"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2980"/>
         <source>Refrescar panel</source>
         <translation>Refresh panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2974"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2981"/>
         <source>Refrescar ambos paneles (Ctrl+Shift+R)</source>
         <translation>Refresh both panels (Ctrl+Shift+R)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2975"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2982"/>
         <source>Entrar a la carpeta</source>
         <translation>Enter the folder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2976"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2983"/>
         <source>Subir a la carpeta padre</source>
         <translation>Go up to the parent folder</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2977"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2984"/>
         <source>Cambiar de panel</source>
         <translation>Switch panel</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="2978"/>
+        <location filename="../src/ui/MainWindow.cpp" line="2985"/>
         <source>Salir</source>
         <translation>Quit</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3038"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3011"/>
+        <source>Atajos actualizados.</source>
+        <translation>Shortcuts updated.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/MainWindow.cpp" line="3058"/>
         <source>&quot;%1&quot; (ya no está vacía)</source>
         <translation>&quot;%1&quot; (is no longer empty)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3065"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3085"/>
         <source>&quot;%1&quot; (no está en la papelera)</source>
         <translation>&quot;%1&quot; (is not in the Recycle Bin)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3093"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3113"/>
         <source>No se pudo deshacer del todo &quot;%1&quot;:
 %2</source>
         <translation>&quot;%1&quot; could not be fully undone:
 %2</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3141"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3161"/>
         <source>Ejecutar como administrador</source>
         <translation>Run as administrator</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3161"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3181"/>
         <source>Copiar ruta completa	Ctrl+Shift+C</source>
         <translation>Copy full path	Ctrl+Shift+C</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3168"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3188"/>
         <source>Crear directorio...</source>
         <translation>Create directory...</translation>
     </message>
     <message>
-        <location filename="../src/ui/MainWindow.cpp" line="3171"/>
+        <location filename="../src/ui/MainWindow.cpp" line="3191"/>
         <source>Espacio en disco aquí...</source>
         <translation>Disk space here...</translation>
     </message>
@@ -3980,6 +4020,54 @@ Could not be renamed:
         <location filename="../src/ui/SearchDialog.cpp" line="275"/>
         <source>Completado -- %1 resultado(s).</source>
         <translation>Completed -- %1 result(s).</translation>
+    </message>
+</context>
+<context>
+    <name>rc::ui::ShortcutsDialog</name>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="39"/>
+        <source>Atajos de teclado</source>
+        <translation>Keyboard shortcuts</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="48"/>
+        <source>Comando</source>
+        <translation>Command</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="48"/>
+        <source>Original</source>
+        <translation>Original</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="48"/>
+        <source>Atajo</source>
+        <translation>Shortcut</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="62"/>
+        <source>tecla fija del panel</source>
+        <translation>fixed panel key</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="76"/>
+        <source>Haz clic en la columna «Atajo» y pulsa la combinación nueva; Supr o Retroceso la quitan. Los textos de los menús siguen mostrando el atajo original.</source>
+        <translation>Click the "Shortcut" column and press the new combination; Del or Backspace removes it. The menu texts still show the original shortcut.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="82"/>
+        <source>Restaurar originales</source>
+        <translation>Restore originals</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="121"/>
+        <source>«%1»: una tecla suelta (letra, número o signo) chocaría con la escritura rápida de nombres. Usa Ctrl, Alt o Mayús con ella.</source>
+        <translation>"%1": a bare key (letter, number or symbol) would clash with typing a name to jump to it. Use Ctrl, Alt or Shift with it.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/ShortcutsDialog.cpp" line="131"/>
+        <source>El atajo %1 está asignado a más de un comando: %2.</source>
+        <translation>The shortcut %1 is assigned to more than one command: %2.</translation>
     </message>
 </context>
 <context>

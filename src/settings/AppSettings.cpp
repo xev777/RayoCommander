@@ -54,6 +54,26 @@ void AppSettings::setCompactPanels(bool compact) {
     m_settings.setValue(QStringLiteral("ui/compactPanels"), compact);
 }
 
+QMap<QString, QString> AppSettings::keyRemaps() const {
+    QMap<QString, QString> out;
+    for (const QString& line : m_settings.value(QStringLiteral("keys/remaps")).toStringList()) {
+        const qsizetype eq = line.indexOf(QLatin1Char('='));
+        if (eq > 0)
+            out.insert(line.left(eq), line.mid(eq + 1));
+    }
+    return out;
+}
+
+void AppSettings::setKeyRemaps(const QMap<QString, QString>& remaps) {
+    QStringList lines;
+    for (auto it = remaps.cbegin(); it != remaps.cend(); ++it)
+        lines << it.key() + QLatin1Char('=') + it.value();
+    if (lines.isEmpty())
+        m_settings.remove(QStringLiteral("keys/remaps"));
+    else
+        m_settings.setValue(QStringLiteral("keys/remaps"), lines);
+}
+
 bool AppSettings::restoreSession() const {
     return m_settings.value(QStringLiteral("session/restore"), true).toBool();
 }

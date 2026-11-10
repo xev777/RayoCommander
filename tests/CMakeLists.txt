@@ -23,6 +23,10 @@ add_executable(rc_tests
     operations/RemoteCommandTest.cpp
     operations/UpdateCheckTest.cpp
     operations/ArchiveCreateTest.cpp
+    input/KeyRemapTest.cpp
+    ui/ShortcutsDialogTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ShortcutsDialog.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/HelpDialog.cpp
     operations/UndoManagerTest.cpp
     settings/AppSettingsTest.cpp
     ui/ZipOperationsTest.cpp

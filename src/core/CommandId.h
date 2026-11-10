@@ -50,6 +50,7 @@ enum class CommandId {
     DeleteSelected,   // F8
     FileProperties,   // Alt+Enter
     OpenHelp,         // F1
+    EditShortcuts,    // Options menu: change the keys of the named commands
     CheckUpdates,     // Help menu: ask GitHub whether a newer release exists (manual, never downloads)
     CompressToZip,
     CompressToArchive, // 7z / tar.gz through the system tar

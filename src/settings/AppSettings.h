@@ -3,6 +3,7 @@
 
 #include "core/PanelSide.h"
 
+#include <QMap>
 #include <QPair>
 #include <QSettings>
 #include <QByteArray>
@@ -70,6 +71,10 @@ public:
     /// date), 2 = Breve (names only). Out-of-range stored values fall back to 0.
     /// "Restaurar sesión": the tabs (folder paths) open on each side and which one was active when
     /// the app closed, plus the window geometry. On by default.
+    /// Key remaps: default sequence text -> new sequence text ("" = unbound). See input::KeyRemap.
+    QMap<QString, QString> keyRemaps() const;
+    void setKeyRemaps(const QMap<QString, QString>& remaps);
+
     bool restoreSession() const;
     void setRestoreSession(bool restore);
     QStringList sessionTabs(core::PanelSide side) const;

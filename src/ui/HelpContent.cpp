@@ -274,6 +274,19 @@ QList<HelpTopic> build() {
             "<p><b>Ayuda → Buscar actualizaciones…</b> pregunta a GitHub (solo cuando tú lo pides) si hay una versión nueva; nunca descarga ni instala nada por sí sola: como mucho abre la página de descargas.</p>\n"
             "<p><b>Archivo de registro</b> (para soporte): <code>%APPDATA%\\RayoCommander\\RayoCommander\\rayocommander.log</code>.</p>"));
 
+    add(t, "shortcuts",
+        QT_TRANSLATE_NOOP("HelpContent", "Atajos personalizables"),
+        QT_TRANSLATE_NOOP("HelpContent", "Cambiar las teclas de los comandos."),
+        QT_TRANSLATE_NOOP("HelpContent",
+            "<p><b>Opciones → Atajos de teclado…</b> muestra cada comando con su tecla original y la actual.</p>\n"
+            "<ul>\n"
+            "<li>Haz clic en la columna <b>Atajo</b> y pulsa la combinación nueva. <b>Supr</b> o <b>Retroceso</b> la quitan.</li>\n"
+            "<li><b>Restaurar originales</b> devuelve todo a como venía.</li>\n"
+            "<li>No deja guardar si una tecla queda asignada a dos comandos (contando las teclas fijas del panel: flechas, Tab, Enter…) ni si usas una letra, número o signo suelto, porque chocaría con la escritura rápida de nombres.</li>\n"
+            "<li>Los textos de los menús siguen mostrando el atajo original; la paleta de comandos (Ctrl+Mayús+P) sí muestra el actual.</li>\n"
+            "</ul>\n"
+            "<p><b>Ejemplo:</b> cambia «Vista rápida» de Ctrl+Q a Ctrl+Mayús+V si Ctrl+Q te resulta incómodo.</p>"));
+
     add(t, "safety",
         QT_TRANSLATE_NOOP("HelpContent", "Seguridad y errores"),
         QT_TRANSLATE_NOOP("HelpContent", "Cómo te protege la aplicación."),
