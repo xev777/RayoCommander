@@ -31,7 +31,7 @@ QString formatBytes(qint64 bytes) {
 }
 
 void setElidedText(QLabel* label, const QString& text) {
-    label->setText(label->fontMetrics().elidedText(text, Qt::ElideMiddle, 380));
+    label->setText(label->fontMetrics().elidedText(text, Qt::ElideMiddle, qMax(120, label->width() - 4)));
     label->setToolTip(text);
 }
 } // namespace
@@ -53,6 +53,13 @@ TransferRowWidget::TransferRowWidget(CopyJob* job, const QString& description, Q
     m_overallBar->setRange(0, 100);
 
     m_statusLabel = new QLabel(this);
+
+    // Texts here change on every progress tick (file name, speed). If their width fed into the layout the
+    // whole row (and the window) would jitter, so the labels take whatever width is available and never
+    // ask for more; the file name is elided to that width.
+    for (QLabel* label : {m_descriptionLabel, m_currentFileLabel, m_statusLabel})
+        label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_statusLabel->setMinimumHeight(m_statusLabel->fontMetrics().height());
 
     m_pauseButton = new QPushButton(tr("Pausar"), this);
     m_pauseButton->setEnabled(false);
