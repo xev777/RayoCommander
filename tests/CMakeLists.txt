@@ -11,6 +11,7 @@ add_executable(rc_tests
     filesystem/DirectoryListingTest.cpp
     filesystem/PathUtilsTest.cpp
     filesystem/DiskUsageScannerTest.cpp
+    filesystem/DuplicateFinderTest.cpp
     filesystem/FileSearchEngineTest.cpp
     filesystem/DirectoryScannerTest.cpp
     filesystem/DirectorySyncTest.cpp
@@ -25,6 +26,8 @@ add_executable(rc_tests
     operations/ArchiveCreateTest.cpp
     input/KeyRemapTest.cpp
     ui/ShortcutsDialogTest.cpp
+    ui/DuplicatesDialogTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/DuplicatesDialog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ShortcutsDialog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/HelpDialog.cpp
     operations/UndoManagerTest.cpp

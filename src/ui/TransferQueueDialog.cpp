@@ -10,7 +10,9 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QMenu>
 #include <QSpinBox>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -71,6 +73,7 @@ TransferRowWidget::TransferRowWidget(CopyJob* job, const QString& description, Q
     connect(m_cancelButton, &QPushButton::clicked, this, &TransferRowWidget::cancelRequested);
 
     auto* buttonRow = new QHBoxLayout;
+    m_buttonRow = buttonRow;
     buttonRow->addWidget(m_statusLabel, 1);
     buttonRow->addWidget(m_pauseButton);
     buttonRow->addWidget(m_cancelButton);
@@ -165,6 +168,26 @@ void TransferRowWidget::onFinished(const CopyResult& result) {
     }
     m_statusLabel->setText(text);
     m_statusLabel->setWordWrap(skipped > 0 || !result.errors.isEmpty());
+
+    // Skipped or failed files: offer to run the same operation again with another policy, right here.
+    if (m_retry && !result.wasCancelled && (skipped > 0 || !result.errors.isEmpty()) && !m_retryButton) {
+        m_retryButton = new QToolButton(this);
+        m_retryButton->setText(tr("Reintentar"));
+        m_retryButton->setPopupMode(QToolButton::InstantPopup);
+        m_retryButton->setToolTip(tr("Repite la operación con otra opción para los archivos que ya existían o fallaron."));
+        auto* menu = new QMenu(m_retryButton);
+        const auto addPolicy = [this, menu](const QString& label, operations::OverwritePolicy policy) {
+            menu->addAction(label, this, [this, policy]() {
+                m_retryButton->setEnabled(false);
+                m_retry(policy);
+            });
+        };
+        addPolicy(tr("Sobrescribir solo si el origen es más nuevo"), operations::OverwritePolicy::OverwriteIfNewer);
+        addPolicy(tr("Conservar ambos (renombrar)"), operations::OverwritePolicy::Rename);
+        addPolicy(tr("Sobrescribir todos"), operations::OverwritePolicy::Overwrite);
+        m_retryButton->setMenu(menu);
+        m_buttonRow->insertWidget(1, m_retryButton);
+    }
 }
 
 void TransferRowWidget::updatePauseButtonText() {
@@ -238,8 +261,10 @@ void TransferQueueDialog::setOverwritePolicy(int policy) {
     m_policyCombo->setCurrentIndex(qBound(0, policy, m_policyCombo->count() - 1));
 }
 
-void TransferQueueDialog::enqueue(CopyJob* job, const QString& description) {
+void TransferQueueDialog::enqueue(CopyJob* job, const QString& description,
+                                  std::function<void(operations::OverwritePolicy)> retry) {
     auto* row = new TransferRowWidget(job, description, this);
+    row->setRetryHandler(std::move(retry));
     // Insert before the trailing stretch, so new rows stack top-to-bottom in queue order.
     m_rowsLayout->insertWidget(m_rowsLayout->count() - 1, row);
 

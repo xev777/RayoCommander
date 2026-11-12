@@ -21,6 +21,7 @@ set(RC_UI_SOURCES
     PropertiesDialog.cpp
     HelpContent.cpp
     ShortcutsDialog.cpp
+    DuplicatesDialog.cpp
     HelpDialog.cpp
     DriveBar.cpp
     ZipOperations.cpp

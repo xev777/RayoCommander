@@ -575,6 +575,12 @@ devuelven las páginas inactivas al sistema).
   la tecla original, así que no se rompen al añadir comandos nuevos.
 - **Comprimir a 7z / tar.gz** (menú Archivos y clic derecho) con el `tar` de Windows; si falla no deja un
   archivo a medias.
+- **Buscar duplicados** (*Comandos*): archivos con el mismo contenido en una carpeta y sus subcarpetas
+  (tamaño → inicio → SHA-256, así casi nada se lee completo). Marca todas menos la más antigua y envía a la
+  Papelera; nunca deja marcar todas las copias de un grupo.
+- **Reintentar** en la ventana Transferencias: si una copia dejó archivos omitidos o fallidos, repite la
+  operación con otra opción (solo si es más nuevo, conservar ambos o sobrescribir todos).
+- **Barra de herramientas** con F3/F4/F5/F6, deshacer, vista rápida, sincronizar, ZIP, FTP y transferencias.
 - **Buscar actualizaciones** (*Ayuda*): consulta manualmente a GitHub (solo `https://api.github.com`, con el
   `curl` de Windows) y, si hay versión nueva, ofrece abrir la página de descargas. No descarga ni instala nada.
 

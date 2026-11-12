@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "operations/CopyOptions.h"
 #include "operations/CopyProgress.h"
 
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QVector>
 
+#include <functional>
+
 class QLabel;
 class QProgressBar;
 class QPushButton;
 class QComboBox;
 class QSpinBox;
+class QHBoxLayout;
+class QToolButton;
 class QVBoxLayout;
 class QScrollArea;
 
@@ -32,6 +37,10 @@ public:
     /// True once the transfer is over (completed, failed or cancelled): the row only remains as a
     /// record, and its button removes it from the list.
     bool isFinished() const { return m_finished; }
+
+    /// Called with the chosen policy when the user presses "Reintentar" on a finished row that left files
+    /// skipped or failed. Without a handler the button never appears.
+    void setRetryHandler(std::function<void(operations::OverwritePolicy)> handler) { m_retry = std::move(handler); }
 
 public slots:
     void onProgress(const rc::operations::CopyProgress& progress);
@@ -55,6 +64,9 @@ private:
     QLabel* m_statusLabel;
     QPushButton* m_pauseButton;
     QPushButton* m_cancelButton;
+    QHBoxLayout* m_buttonRow = nullptr;
+    QToolButton* m_retryButton = nullptr;
+    std::function<void(operations::OverwritePolicy)> m_retry;
 
     QElapsedTimer m_speedTimer;
     qint64 m_lastBytesForSpeed = 0;
@@ -76,7 +88,9 @@ public:
     /// immediately if the queue was empty, otherwise waits for everything ahead of it.
     /// The dialog takes ownership of `job` (deleteLater() once it finishes); the caller
     /// must not touch job->start() or delete it.
-    void enqueue(operations::CopyJob* job, const QString& description);
+    /// `retry` (optional) lets a finished row offer "Reintentar" with another overwrite policy.
+    void enqueue(operations::CopyJob* job, const QString& description,
+                 std::function<void(operations::OverwritePolicy)> retry = {});
 
     /// "If the file already exists" choice shown in this window (same values as OptionsDialog / AppSettings).
     void setOverwritePolicy(int policy);

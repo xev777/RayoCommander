@@ -25,7 +25,7 @@ TEST_CASE("every help topic has a title, a summary and text, with a unique id", 
 
 TEST_CASE("topics requested by the dialogs exist", "[help]") {
     // ids passed to HelpDialog::addHelpButton in the dialogs
-    for (const char* id : {"sync", "search", "diskusage", "panels", "rename", "settings", "remote", "copy", "transfers", "shortcuts"})
+    for (const char* id : {"sync", "search", "diskusage", "panels", "rename", "settings", "remote", "copy", "transfers", "shortcuts", "duplicates"})
         CHECK_FALSE(helpTopic(QString::fromLatin1(id)).id.isEmpty());
     CHECK(helpTopic(QStringLiteral("nope")).id.isEmpty());
 }

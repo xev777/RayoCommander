@@ -23,6 +23,7 @@
 #include "operations/ConflictScan.h"
 #include "operations/ArchiveCreate.h"
 #include "ui/ShortcutsDialog.h"
+#include "ui/DuplicatesDialog.h"
 #include "operations/UpdateCheck.h"
 #include "ui/ConflictDialog.h"
 #include "ui/VolumeMonitor.h"
@@ -709,6 +710,7 @@ void MainWindow::buildAppMenu() {
     commandsMenu->addSeparator();
     commandsMenu->addAction(tr("Espacio en disco..."), this,
                              [this]() { execute(CommandId::DiskUsageAnalyzer, m_activeSide); });
+    commandsMenu->addAction(tr("Buscar duplicados..."), this, [this]() { execute(CommandId::FindDuplicates, m_activeSide); });
     commandsMenu->addAction(tr("Símbolo del sistema aquí"), this,
                              [this]() { execute(CommandId::OpenCommandPromptHere, m_activeSide); });
 #if defined(Q_OS_WIN)
@@ -1418,6 +1420,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
             statusBar()->showMessage(tr("Todavía no hay transferencias."), 3000);
         }
         break;
+    case CommandId::FindDuplicates:
+        openDuplicates();
+        break;
     case CommandId::CheckUpdates:
         checkForUpdates();
         break;
@@ -1784,7 +1789,12 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
     }
 
     m_transferQueue->setOverwritePolicy(m_settings.copyOverwritePolicy()); // in case Opciones changed it
-    m_transferQueue->enqueue(job, description);
+    // "Reintentar" on the finished row: the same operation again, with the policy the user picks there.
+    m_transferQueue->enqueue(job, description,
+                             [this, paths, destinationDir, move, destinationSide, sourceSide, description](operations::OverwritePolicy policy) {
+                                 startTransfer(paths, destinationDir, move, destinationSide, sourceSide,
+                                               tr("%1 (reintento)").arg(description), policy);
+                             });
 }
 
 void MainWindow::copyOrCutToClipboard(bool cut) {
@@ -2663,6 +2673,14 @@ void MainWindow::openHelp(int tabIndex) {
 
 // Help > "Buscar actualizaciones...": one HTTPS request to GitHub's "latest release" endpoint through the
 // system curl. Manual only; it never downloads or runs anything -- at most it opens the release page.
+void MainWindow::openDuplicates() {
+    const PanelSide side = m_activeSide;
+    DuplicatesDialog dialog(panel(side).model->currentPath(), this);
+    connect(&dialog, &DuplicatesDialog::goToFolder, this, [this, side](const QString& folder) { navigateTo(side, folder); });
+    dialog.exec();
+    navigateTo(side, panel(side).model->currentPath()); // files may have gone to the Recycle Bin
+}
+
 void MainWindow::checkForUpdates() {
     const QString curl = operations::systemCurlPath();
     if (curl.isEmpty()) {
@@ -3038,6 +3056,7 @@ QVector<CommandPaletteEntry> MainWindow::paletteEntries() {
         { CommandId::EditShortcuts, tr("Atajos de teclado..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::CheckUpdates, tr("Buscar actualizaciones..."), {} },
+        { CommandId::FindDuplicates, tr("Buscar duplicados..."), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
         { CommandId::RefreshAll, tr("Refrescar ambos paneles (Ctrl+Shift+R)"), {} },
         { CommandId::EnterDirectory, tr("Entrar a la carpeta"), {} },

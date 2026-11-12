@@ -225,6 +225,7 @@ private:
     void openFileProperties();
     void openHelp(int tabIndex = 0);
     void checkForUpdates();
+    void openDuplicates();
     static QIcon textToolIcon(const QString& text);
     void openShortcuts();
     QVector<CommandPaletteEntry> paletteEntries();

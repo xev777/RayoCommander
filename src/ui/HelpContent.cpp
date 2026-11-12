@@ -262,6 +262,7 @@ QList<HelpTopic> build() {
             "<li><b>Quitar de la lista:</b> solo oculta la fila de una operación ya terminada; <b>no borra archivos</b>.</li>\n"
             "<li><b>Limpiar completadas:</b> quita de la lista todas las terminadas.</li>\n"
             "<li>«Terminado con errores» indica que algo no se pudo copiar; el motivo aparece en la fila.</li>\n"
+            "<li><b>Reintentar:</b> en una fila terminada con omitidos o errores, el botón «Reintentar» repite la misma operación con otra opción (sobrescribir solo si es más nuevo, conservar ambos o sobrescribir todos).</li>\n"
             "<li><b>Omitidos</b> no son errores: son archivos que ya existían en el destino y se dejaron como estaban. «Si el archivo ya existe» (arriba) elige qué hacer en las próximas copias: saltar, sobrescribir, conservar ambos, sobrescribir solo si es más nuevo o preguntar.</li>\n"
             "</ul>"));
 
@@ -275,6 +276,20 @@ QList<HelpTopic> build() {
             "<p>La terminal integrada (Ctrl+`) abre una línea de comandos en la carpeta del panel activo.</p>\n"
             "<p><b>Ayuda → Buscar actualizaciones…</b> pregunta a GitHub (solo cuando tú lo pides) si hay una versión nueva; nunca descarga ni instala nada por sí sola: como mucho abre la página de descargas.</p>\n"
             "<p><b>Archivo de registro</b> (para soporte): <code>%APPDATA%\\RayoCommander\\RayoCommander\\rayocommander.log</code>.</p>"));
+
+    add(t, "duplicates",
+        QT_TRANSLATE_NOOP("HelpContent", "Buscar duplicados"),
+        QT_TRANSLATE_NOOP("HelpContent", "Encontrar archivos repetidos y liberar espacio."),
+        QT_TRANSLATE_NOOP("HelpContent",
+            "<p><b>Comandos → Buscar duplicados…</b> busca, en la carpeta del panel y sus subcarpetas, archivos con <b>exactamente el mismo contenido</b> (aunque se llamen distinto).</p>\n"
+            "<ul>\n"
+            "<li>Es rápido: primero compara tamaños, luego el inicio de cada archivo y solo al final lee completos los que siguen iguales (huella SHA-256). Los archivos vacíos y los enlaces simbólicos se ignoran.</li>\n"
+            "<li>Cada grupo muestra cuántas copias hay y cuánto espacio sobra. Las copias están ordenadas de la más antigua a la más nueva.</li>\n"
+            "<li><b>Marcar todas menos la más antigua</b> deja sin marcar el original y marca el resto; también puedes marcar a mano.</li>\n"
+            "<li><b>Enviar marcados a la Papelera</b> pide confirmación y se puede recuperar desde la Papelera. Nunca deja borrar todas las copias de un grupo.</li>\n"
+            "<li><b>Ir a la carpeta</b> muestra en el panel la carpeta del archivo elegido.</li>\n"
+            "</ul>\n"
+            "<p><b>Ejemplo:</b> en tu carpeta de música, pulsa Buscar, luego «Marcar todas menos la más antigua» y envía los marcados a la Papelera: te quedas con una copia de cada canción.</p>"));
 
     add(t, "shortcuts",
         QT_TRANSLATE_NOOP("HelpContent", "Atajos personalizables"),
