@@ -15,7 +15,8 @@ QStringList tarCreateArgs(ArchiveFormat format, const QString& outFile, const QS
         args << QStringLiteral("-czf") << outFile;
     args << QStringLiteral("-C") << baseDir;
     for (const QString& name : names)
-        args << (name.startsWith(QLatin1Char('-')) ? QStringLiteral("./") + name : name);
+        // "-x" would be read as an option and "@x" as "copy the entries of archive x" (bsdtar): neutralise both.
+        args << ((name.startsWith(QLatin1Char('-')) || name.startsWith(QLatin1Char('@'))) ? QStringLiteral("./") + name : name);
     return args;
 }
 

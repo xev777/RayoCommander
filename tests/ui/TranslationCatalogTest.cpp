@@ -29,3 +29,18 @@ TEST_CASE("the English translation catalog has no unfinished or empty entries", 
     CHECK(unfinished == 0);
     CHECK(empty == 0);
 }
+
+#include <QCoreApplication>
+#include <QTranslator>
+
+TEST_CASE("Qt's own Spanish catalog translates the standard buttons", "[i18n]") {
+    int argc = 1;
+    char argv0[8] = "rc_test";
+    char* argv[1] = { argv0 };
+    QCoreApplication app{ argc, argv };
+    QTranslator qt;
+    REQUIRE(qt.load(QStringLiteral(RC_TRANSLATIONS_DIR "/qtbase_es.qm")));
+    app.installTranslator(&qt);
+    CHECK(QCoreApplication::translate("QPlatformTheme", "Cancel") == QStringLiteral("Cancelar"));
+    CHECK(QCoreApplication::translate("QPlatformTheme", "OK") == QStringLiteral("Aceptar"));
+}

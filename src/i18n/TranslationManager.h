@@ -30,6 +30,7 @@ signals:
 
 private:
     std::unique_ptr<QTranslator> m_translator;
+    std::unique_ptr<QTranslator> m_qtTranslator; // Qt's own texts (OK, Cancel, Yes, No...) in Spanish
     QString m_currentId = QStringLiteral("es");
 };
 

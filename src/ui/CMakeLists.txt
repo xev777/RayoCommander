@@ -78,6 +78,13 @@ qt_add_translations(rayocommander_app
     RESOURCE_PREFIX "/translations"
 )
 
+# Qt's own Spanish texts (OK/Cancel/Yes/No... of the standard dialogs), from Qt's translations (LGPL).
+qt_add_resources(rayocommander_app "qt_spanish"
+    PREFIX "/translations"
+    BASE ${CMAKE_SOURCE_DIR}/translations
+    FILES ${CMAKE_SOURCE_DIR}/translations/qtbase_es.qm
+)
+
 # Classic theme's DOS-style font (CC BY-SA 4.0, see themes/classic/fonts/ATTRIBUTION.md).
 qt_add_resources(rayocommander_app "classic_theme_fonts"
     PREFIX "/fonts"

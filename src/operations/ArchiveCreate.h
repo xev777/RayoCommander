@@ -13,7 +13,7 @@ enum class ArchiveFormat { SevenZip, TarGz };
 QString archiveExtension(ArchiveFormat format);
 
 /// Arguments for `tar` that pack `names` (relative to `baseDir`) into `outFile`. A name that starts
-/// with "-" gets a "./" prefix so it can never be taken for an option.
+/// with "-" or "@" gets a "./" prefix so it can never be taken for an option (or an archive to merge).
 QStringList tarCreateArgs(ArchiveFormat format, const QString& outFile, const QString& baseDir, const QStringList& names);
 
 } // namespace rc::operations

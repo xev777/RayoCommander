@@ -73,6 +73,8 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QPainter>
+#include <QPixmap>
 #include <QStorageInfo>
 #include <QStyleHints>
 #include <QTabBar>
@@ -794,6 +796,18 @@ void MainWindow::buildToolBar() {
     addTool(QStyle::SP_FileDialogToParent, tr("Subir un nivel (Retroceso)"), CommandId::ParentDirectory);
     addTool(QStyle::SP_BrowserReload, tr("Refrescar (Ctrl+R) -- vuelve a leer la carpeta, sin perder el cursor ni lo marcado; Ctrl+Shift+R refresca ambos paneles"), CommandId::RefreshPanel);
     toolBar->addSeparator();
+    // The everyday file operations, one click away (the same commands as the function-key bar and the menus).
+    auto addTextTool = [&](const QString& label, const QString& tooltip, CommandId cmd) {
+        QAction* action = toolBar->addAction(textToolIcon(label), tooltip, this, [this, cmd]() { execute(cmd, m_activeSide); });
+        action->setToolTip(tooltip);
+        return action;
+    };
+    addTextTool(QStringLiteral("F3"), tr("Ver el archivo actual (F3)"), CommandId::OpenViewer);
+    addTextTool(QStringLiteral("F4"), tr("Editar el archivo actual (F4)"), CommandId::OpenEditor);
+    addTextTool(QStringLiteral("F5"), tr("Copiar al otro panel (F5)"), CommandId::CopySelected);
+    addTextTool(QStringLiteral("F6"), tr("Mover al otro panel (F6)"), CommandId::MoveSelected);
+    addTextTool(QStringLiteral("↶"), tr("Deshacer (Ctrl+Z)"), CommandId::Undo);
+    toolBar->addSeparator();
     addTool(QStyle::SP_FileDialogNewFolder, tr("Crear directorio... (F7)"), CommandId::CreateDirectory);
     addTool(QStyle::SP_TrashIcon, tr("Borrar (F8)"), CommandId::DeleteSelected);
     toolBar->addSeparator();
@@ -801,6 +815,12 @@ void MainWindow::buildToolBar() {
     addTool(QStyle::SP_DirLinkIcon, tr("Marcadores... (Ctrl+D)"), CommandId::Bookmarks);
     addTool(QStyle::SP_DriveHDIcon, tr("Espacio en disco..."), CommandId::DiskUsageAnalyzer);
     addTool(QStyle::SP_ComputerIcon, tr("Terminal integrado (Ctrl+`)"), CommandId::ToggleTerminal);
+    toolBar->addSeparator();
+    addTextTool(QStringLiteral("Q"), tr("Vista rápida del archivo en el otro panel (Ctrl+Q)"), CommandId::QuickView);
+    addTextTool(QStringLiteral("⇄"), tr("Sincronizar directorios (Ctrl+Mayús+S)"), CommandId::SyncDirectories);
+    addTextTool(QStringLiteral("ZIP"), tr("Comprimir a ZIP"), CommandId::CompressToZip);
+    addTextTool(QStringLiteral("FTP"), tr("Copiar desde/hacia un servidor (Ctrl+Mayús+F)"), CommandId::RemoteCopy);
+    addTextTool(QStringLiteral("⇅"), tr("Transferencias en curso"), CommandId::ShowTransfers);
     toolBar->addSeparator();
     // The command palette has no CommandId of its own (openCommandPalette() is called
     // directly, not routed through execute()), so it's wired by hand instead of through
@@ -822,6 +842,25 @@ void MainWindow::buildToolBar() {
             menuAction->menu()->addAction(m_bookmarksBar->toggleViewAction());
     }
     rebuildBookmarksBar();
+}
+
+// A small rounded badge with a short text, for toolbar buttons that have no suitable stock icon.
+// Mid-blue so it reads on both the light and the dark theme.
+QIcon MainWindow::textToolIcon(const QString& text) {
+    QPixmap pixmap(48, 48);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::TextAntialiasing);
+    const QColor ink(0x4A, 0x86, 0xC8);
+    painter.setPen(QPen(ink, 3));
+    painter.drawRoundedRect(QRectF(4, 4, 40, 40), 9, 9);
+    QFont font = painter.font();
+    font.setBold(true);
+    font.setPixelSize(text.size() >= 3 ? 17 : (text.size() == 2 ? 20 : 26));
+    painter.setFont(font);
+    painter.drawText(pixmap.rect(), Qt::AlignCenter, text);
+    return QIcon(pixmap);
 }
 
 void MainWindow::rebuildBookmarksBar() {
@@ -1034,15 +1073,26 @@ void MainWindow::openArchiveAsFolder(PanelSide side, const QString& zipPath) {
                 proc.setProcessChannelMode(QProcess::MergedChannels);
                 proc.start();
                 progress.setRange(0, 0); // busy indicator: tar reports no progress
+                bool diskNearlyFull = false;
                 while (!proc.waitForFinished(100)) {
                     QCoreApplication::processEvents();
+                    // A malicious or corrupt archive can expand to terabytes (a "tar bomb"): stop before the disk is full.
+                    if (QStorageInfo(content).bytesAvailable() < 512LL * 1024 * 1024) {
+                        diskNearlyFull = true;
+                        proc.kill();
+                        proc.waitForFinished(2000);
+                        break;
+                    }
                     if (progress.wasCanceled()) {
                         proc.kill();
                         proc.waitForFinished(2000);
                         break;
                     }
                 }
-                if (progress.wasCanceled()) {
+                if (diskNearlyFull) {
+                    ok = false;
+                    error = tr("El archivo se expande a más espacio del disponible; se detuvo la extracción para no llenar el disco.");
+                } else if (progress.wasCanceled()) {
                     ok = false;
                 } else if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
                     error = tr("No se pudo abrir el archivo:\n%1")
@@ -1359,6 +1409,14 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::EditShortcuts:
         openShortcuts();
+        break;
+    case CommandId::ShowTransfers:
+        if (m_transferQueue) {
+            m_transferQueue->show();
+            m_transferQueue->raise();
+        } else {
+            statusBar()->showMessage(tr("Todavía no hay transferencias."), 3000);
+        }
         break;
     case CommandId::CheckUpdates:
         checkForUpdates();

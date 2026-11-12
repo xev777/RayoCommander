@@ -14,8 +14,22 @@ void TranslationManager::setLanguage(const QString& languageId) {
         m_translator.reset();
     }
 
+    // Qt's standard buttons (OK, Cancel, Yes, No, Close...) come from Qt's own catalog, not ours: without
+    // qtbase_es they stay in English inside a Spanish UI. English needs nothing (it is Qt's built-in text).
+    if (m_qtTranslator) {
+        QCoreApplication::removeTranslator(m_qtTranslator.get());
+        m_qtTranslator.reset();
+    }
     if (languageId == QStringLiteral("es")) {
-        // Nothing to install -- Spanish is the tr() source text itself.
+        auto qtTranslator = std::make_unique<QTranslator>();
+        if (qtTranslator->load(QStringLiteral(":/translations/qtbase_es.qm"))) {
+            QCoreApplication::installTranslator(qtTranslator.get());
+            m_qtTranslator = std::move(qtTranslator);
+        }
+    }
+
+    if (languageId == QStringLiteral("es")) {
+        // Nothing more to install -- Spanish is the tr() source text itself.
     } else if (languageId == QStringLiteral("en")) {
         auto translator = std::make_unique<QTranslator>();
         if (translator->load(QLocale(QLocale::English), QStringLiteral("rayocommander"), QStringLiteral("_"),

@@ -101,6 +101,7 @@ QList<HelpTopic> build() {
             "<li><b>Marcadores:</b> Ctrl+D guarda o abre carpetas favoritas; los marcadores también están en una barra de botones.</li>\n"
             "<li><b>Sesión:</b> al cerrar, la aplicación recuerda tus pestañas y la ventana, y las restaura al abrir\n"
             "(se puede desactivar en Configuración).</li>\n"
+            "<li><b>Barra de herramientas:</b> botones para lo de todos los días: atrás/adelante, subir, refrescar, ver (F3), editar (F4), copiar (F5), mover (F6), deshacer, crear carpeta, borrar, buscar, marcadores, espacio en disco, terminal, vista rápida (Q), sincronizar (⇄), comprimir a ZIP, copiar a un servidor (FTP), transferencias (⇅) y configuración. Pasa el ratón por encima para ver qué hace cada uno.</li>\n"
             "</ul>\n"
             "<p><b>Ejemplo:</b> con «Descargas» en una pestaña y «Proyectos» en otra, cambia con Ctrl+Tab sin perder tu sitio.</p>"));
 

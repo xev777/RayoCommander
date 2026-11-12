@@ -33,10 +33,24 @@ Método: lectura del código, pruebas unitarias dirigidas y comprobaciones contr
   `ShellExecuteW` para abrir archivos (UAC nativo, sin elevación automática).
 - **Instalador**: por usuario, sin privilegios de administrador.
 
+## Revisión de 2026-11-12 (funciones nuevas)
+
+- **Comprimir a 7z / tar.gz**: los nombres van tras `-C carpeta`; los que empiezan por `-` o `@` se prefijan con `./`
+  (bsdtar trata `@x` como "copiar las entradas del archivo x"). Probado con el `tar` real.
+- **Abrir tar/7z/rar**: se añade un freno contra "tar bombs": si el disco temporal baja de 512 MB libres durante la
+  extracción, se mata el proceso y se avisa (el ZIP ya tenía su control de tamaño irreal). Sigue sin `-P`
+  (rutas absolutas y `..` rechazadas) y se borran los enlaces simbólicos extraídos.
+- **Buscar actualizaciones**: solo bajo demanda; `curl` con `--proto =https`, tiempos límite, tope de 1 MB y
+  solo `api.github.com`. La respuesta es dato no confiable: se lee `tag_name` y `html_url`, y la página solo se abre
+  si es `https://github.com/...` sin credenciales. Nunca se descarga ni ejecuta nada.
+- **Atajos personalizables**: guardados como texto de teclas; no admiten letras sueltas (chocarían con la escritura
+  rápida) ni duplicados. Un valor corrupto en el archivo de ajustes solo produce una tecla sin efecto.
+- **Textos de Qt en español**: `qtbase_es.qm` se incluye en los recursos del programa (no se lee del disco).
+
 ## Riesgos aceptados / pendientes
 
 - **Instalador sin firma digital**: SmartScreen mostrará "Editor desconocido". Requiere certificado de firma de código.
-- **Sin actualizaciones automáticas**: no hay canal para distribuir parches de seguridad; cada versión nueva se instala a mano.
+- **Sin actualizaciones automáticas**: solo hay aviso manual (Ayuda → Buscar actualizaciones); cada versión nueva se instala a mano.
 - **Decodificadores de imagen de Qt**: las miniaturas y la vista previa abren imágenes de cualquier origen con los
   plugins de Qt (límite de 64 MB por archivo). Un fallo del decodificador sería un fallo de Qt; mantener Qt al día.
 - **Rutas UNC**: navegar a `\\servidor\recurso` (o pegar archivos de allí) contacta con ese servidor y envía

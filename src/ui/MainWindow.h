@@ -9,6 +9,7 @@
 #include "settings/AppSettings.h"
 #include "ui/theme/ThemeManager.h"
 
+#include <QIcon>
 #include <QHash>
 #include <QMainWindow>
 #include <QPoint>
@@ -224,6 +225,7 @@ private:
     void openFileProperties();
     void openHelp(int tabIndex = 0);
     void checkForUpdates();
+    static QIcon textToolIcon(const QString& text);
     void openShortcuts();
     QVector<CommandPaletteEntry> paletteEntries();
     void compressSelectedToArchive();

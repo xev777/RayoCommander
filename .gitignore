@@ -2,3 +2,4 @@ build/
 *.qm
 CMakeUserPresets.json
 installer_output/
+!translations/qtbase_es.qm

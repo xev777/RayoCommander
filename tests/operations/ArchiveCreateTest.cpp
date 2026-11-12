@@ -15,6 +15,7 @@ TEST_CASE("tar arguments never let a file name act as an option", "[ArchiveCreat
     const QStringList args = tarCreateArgs(ArchiveFormat::TarGz, "out.tar.gz", "C:/data", {"a.txt", "-oops.txt"});
     CHECK(args.contains("./-oops.txt"));
     CHECK_FALSE(args.contains("-oops.txt"));
+    CHECK(tarCreateArgs(ArchiveFormat::TarGz, "o.tar.gz", "C:/d", {"@evil.tar"}).contains("./@evil.tar"));
     CHECK(args.contains("-czf"));
     const QStringList sevenZip = tarCreateArgs(ArchiveFormat::SevenZip, "out.7z", "C:/data", {"a.txt"});
     CHECK(sevenZip.contains("7zip"));
