@@ -10,6 +10,7 @@
 class QLabel;
 class QProgressBar;
 class QPushButton;
+class QComboBox;
 class QSpinBox;
 class QVBoxLayout;
 class QScrollArea;
@@ -77,7 +78,13 @@ public:
     /// must not touch job->start() or delete it.
     void enqueue(operations::CopyJob* job, const QString& description);
 
+    /// "If the file already exists" choice shown in this window (same values as OptionsDialog / AppSettings).
+    void setOverwritePolicy(int policy);
+
 signals:
+    /// The user picked another policy here; it applies to the NEXT transfers (running ones keep theirs).
+    void overwritePolicyChanged(int policy);
+
     /// Forwarded from the underlying CopyJob so MainWindow can still refresh panels /
     /// push an undo entry exactly as it did when each operation had its own dialog.
     void jobFinished(operations::CopyJob* job, rc::operations::CopyResult result);
@@ -94,6 +101,7 @@ private:
 
     QVBoxLayout* m_rowsLayout;
     QSpinBox* m_speedLimitSpin;
+    QComboBox* m_policyCombo;
     QVector<Entry> m_queue;
     bool m_running = false;
 };

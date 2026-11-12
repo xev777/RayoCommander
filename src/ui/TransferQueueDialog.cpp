@@ -5,6 +5,7 @@
 
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QComboBox>
 #include <QLabel>
 #include <QProgressBar>
 #include <QPushButton>
@@ -136,34 +137,34 @@ void TransferRowWidget::onFinished(const CopyResult& result) {
     m_cancelButton->setText(tr("Quitar de la lista"));
     m_cancelButton->setToolTip(tr("Solo elimina esta fila del historial. No borra ni deshace nada de lo copiado o movido."));
 
+    // Files left alone because the destination already had them are NOT errors: they are counted apart.
+    const qint64 skipped = qMax<qint64>(0, result.filesCopied - result.completedPairs.size());
     const QString status = result.wasCancelled ? tr("Cancelado")
-                           : (result.errors.isEmpty() ? tr("Completado") : tr("Terminado con errores"));
+                           : !result.errors.isEmpty() ? tr("Terminado con errores")
+                           : skipped > 0 ? tr("Completado (con omitidos)")
+                                         : tr("Completado");
     m_currentFileBar->setValue(100);
     m_overallBar->setValue(100);
     setElidedText(m_currentFileLabel, status);
-    m_statusLabel->setText(tr("%1: %2/%3 archivos, %4%5")
-                                .arg(status)
-                                .arg(result.filesCopied)
-                                .arg(result.totalFiles)
-                                .arg(formatBytes(result.bytesCopied))
-                                .arg(result.errors.isEmpty() ? QString()
-                                                              : tr(" — %1 error(es)").arg(result.errors.size())));
+    const qint64 written = result.completedPairs.size();
+    QString text = tr("%1: %2 de %3 archivos copiados (%4)")
+                       .arg(status)
+                       .arg(written)
+                       .arg(result.totalFiles)
+                       .arg(formatBytes(result.bytesCopied));
+    // A Skip-policy conflict writes nothing (and a move leaves the source in place) -- say so, otherwise
+    // "Completado 1/1" looks like the file was moved. Neutral wording: it is a choice, not a failure.
+    if (skipped > 0 && !result.wasCancelled)
+        text += QStringLiteral("\n")
+                + tr("%1 omitido(s): ya existían en el destino (el origen no se tocó). Para reemplazarlos o conservar ambos, "
+                     "elige otra opción arriba, en \"Si el archivo ya existe\", y vuelve a copiar.")
+                      .arg(skipped);
     if (!result.errors.isEmpty()) {
-        // Surface the (first) reason right in the row -- e.g. "Espacio insuficiente..." -- rather than
-        // only in a tooltip nobody hovers.
-        m_statusLabel->setText(m_statusLabel->text() + QStringLiteral("\n") + result.errors.first().message);
-        m_statusLabel->setWordWrap(true);
+        // Real failures, with the (first) reason right in the row rather than only in a tooltip nobody hovers.
+        text += QStringLiteral("\n") + tr("%1 con error. Primer motivo: %2").arg(result.errors.size()).arg(result.errors.first().message);
     }
-    // A Skip-policy conflict counts as "completed" but writes nothing (and a move leaves the
-    // source in place) -- say so, otherwise "Completado 1/1" looks like the file was moved.
-    const qint64 skipped = result.filesCopied - result.completedPairs.size();
-    if (skipped > 0 && !result.wasCancelled) {
-        m_statusLabel->setText(m_statusLabel->text()
-                               + tr(" — %1 omitido(s): ya existían en el destino (el origen no se tocó). "
-                                    "Cambia la política en Opciones para sobrescribir o renombrar.")
-                                     .arg(skipped));
-        m_statusLabel->setWordWrap(true);
-    }
+    m_statusLabel->setText(text);
+    m_statusLabel->setWordWrap(skipped > 0 || !result.errors.isEmpty());
 }
 
 void TransferRowWidget::updatePauseButtonText() {
@@ -206,6 +207,19 @@ TransferQueueDialog::TransferQueueDialog(QWidget* parent) : QDialog(parent) {
     speedRow->addWidget(clearButton);
     speedRow->addWidget(HelpDialog::addHelpButton(this, QStringLiteral("transfers")));
 
+    auto* policyRow = new QHBoxLayout;
+    policyRow->addWidget(new QLabel(tr("Si el archivo ya existe:"), this));
+    m_policyCombo = new QComboBox(this);
+    // Same order and meaning as the combo in Opciones (index == AppSettings::copyOverwritePolicy()).
+    m_policyCombo->addItem(tr("Saltar (no sobrescribir)"));
+    m_policyCombo->addItem(tr("Sobrescribir"));
+    m_policyCombo->addItem(tr("Renombrar (mantener ambos)"));
+    m_policyCombo->addItem(tr("Sobrescribir solo si el origen es más nuevo"));
+    m_policyCombo->addItem(tr("Preguntar (mostrar comparación)"));
+    m_policyCombo->setToolTip(tr("Vale para las próximas copias y movimientos; los que ya están en marcha conservan la suya."));
+    connect(m_policyCombo, &QComboBox::activated, this, &TransferQueueDialog::overwritePolicyChanged);
+    policyRow->addWidget(m_policyCombo, 1);
+
     auto* scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
     auto* rowsContainer = new QWidget(scrollArea);
@@ -215,7 +229,13 @@ TransferQueueDialog::TransferQueueDialog(QWidget* parent) : QDialog(parent) {
 
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(speedRow);
+    layout->addLayout(policyRow);
     layout->addWidget(scrollArea, 1);
+}
+
+void TransferQueueDialog::setOverwritePolicy(int policy) {
+    const QSignalBlocker blocker(m_policyCombo);
+    m_policyCombo->setCurrentIndex(qBound(0, policy, m_policyCombo->count() - 1));
 }
 
 void TransferQueueDialog::enqueue(CopyJob* job, const QString& description) {

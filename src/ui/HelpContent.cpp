@@ -261,6 +261,7 @@ QList<HelpTopic> build() {
             "<li><b>Quitar de la lista:</b> solo oculta la fila de una operación ya terminada; <b>no borra archivos</b>.</li>\n"
             "<li><b>Limpiar completadas:</b> quita de la lista todas las terminadas.</li>\n"
             "<li>«Terminado con errores» indica que algo no se pudo copiar; el motivo aparece en la fila.</li>\n"
+            "<li><b>Omitidos</b> no son errores: son archivos que ya existían en el destino y se dejaron como estaban. «Si el archivo ya existe» (arriba) elige qué hacer en las próximas copias: saltar, sobrescribir, conservar ambos, sobrescribir solo si es más nuevo o preguntar.</li>\n"
             "</ul>"));
 
     add(t, "settings",

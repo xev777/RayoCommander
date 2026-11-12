@@ -1685,6 +1685,8 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
     // signal (hence stashing per-job state in the QHash members above instead).
     if (!m_transferQueue) {
         m_transferQueue = new TransferQueueDialog(this);
+        connect(m_transferQueue, &TransferQueueDialog::overwritePolicyChanged, this,
+                [this](int policy) { m_settings.setCopyOverwritePolicy(policy); });
         connect(m_transferQueue, &TransferQueueDialog::jobFinished, this,
                 [this](operations::CopyJob* finishedJob, const operations::CopyResult& result) {
                     const bool wasMove = m_pendingJobIsMove.take(finishedJob);
@@ -1723,6 +1725,7 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
                 });
     }
 
+    m_transferQueue->setOverwritePolicy(m_settings.copyOverwritePolicy()); // in case Opciones changed it
     m_transferQueue->enqueue(job, description);
 }
 
