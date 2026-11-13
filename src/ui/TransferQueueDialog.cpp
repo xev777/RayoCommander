@@ -2,6 +2,7 @@
 #include "ui/TransferQueueDialog.h"
 #include "ui/HelpDialog.h"
 #include "operations/CopyJob.h"
+#include "operations/CopyVerify.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -12,6 +13,7 @@
 #include <QScrollArea>
 #include <QMenu>
 #include <QSpinBox>
+#include <QThread>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -92,6 +94,48 @@ TransferRowWidget::TransferRowWidget(CopyJob* job, const QString& description, Q
     m_speedTimer.start();
 }
 
+TransferRowWidget::~TransferRowWidget() {
+    m_verifyCancel = true;
+    if (m_verifyThread) {
+        m_verifyThread->wait();
+        delete m_verifyThread;
+    }
+}
+
+void TransferRowWidget::startVerify() {
+    if (m_verifyThread || m_pairs.isEmpty())
+        return;
+    m_verifyButton->setEnabled(false);
+    m_verifyCancel = false;
+    const auto pairs = m_pairs;
+    m_verifyThread = QThread::create([this, pairs]() {
+        const operations::VerifyResult result = operations::verifyCopies(
+            pairs, m_verifyCancel, [this](qint64 done, qint64 total) {
+                QMetaObject::invokeMethod(
+                    this, [this, done, total]() { m_statusLabel->setText(tr("Verificando… %1 de %2 archivos").arg(done).arg(total)); },
+                    Qt::QueuedConnection);
+            });
+        QMetaObject::invokeMethod(
+            this,
+            [this, result]() {
+                const int bad = result.different.size() + result.unreadable.size();
+                if (result.cancelled) {
+                    m_statusLabel->setText(tr("Verificación cancelada."));
+                } else if (bad == 0) {
+                    m_statusLabel->setText(tr("✔ Verificado: los %1 archivos copiados son idénticos al original.").arg(result.checked));
+                } else {
+                    QStringList names = result.different + result.unreadable;
+                    m_statusLabel->setText(tr("⚠ Verificación: %1 de %2 archivos NO coinciden con el original. Vuelve a copiarlos.")
+                                               .arg(bad).arg(result.checked));
+                    m_statusLabel->setToolTip(names.mid(0, 30).join(QLatin1Char('\n')));
+                }
+                m_statusLabel->setWordWrap(true);
+            },
+            Qt::QueuedConnection);
+    });
+    m_verifyThread->start();
+}
+
 void TransferRowWidget::setQueued() {
     m_currentFileLabel->setText(tr("En cola..."));
     m_statusLabel->setText(tr("Esperando su turno"));
@@ -168,6 +212,14 @@ void TransferRowWidget::onFinished(const CopyResult& result) {
     }
     m_statusLabel->setText(text);
     m_statusLabel->setWordWrap(skipped > 0 || !result.errors.isEmpty());
+
+    m_pairs = result.completedPairs;
+    if (m_canVerify && !result.wasCancelled && !m_pairs.isEmpty() && !m_verifyButton) {
+        m_verifyButton = new QPushButton(tr("Verificar copia"), this);
+        m_verifyButton->setToolTip(tr("Compara byte a byte cada archivo copiado con su original para comprobar que no se corrompió."));
+        connect(m_verifyButton, &QPushButton::clicked, this, &TransferRowWidget::startVerify);
+        m_buttonRow->insertWidget(1, m_verifyButton);
+    }
 
     // Skipped or failed files: offer to run the same operation again with another policy, right here.
     if (m_retry && !result.wasCancelled && (skipped > 0 || !result.errors.isEmpty()) && !m_retryButton) {
@@ -262,8 +314,9 @@ void TransferQueueDialog::setOverwritePolicy(int policy) {
 }
 
 void TransferQueueDialog::enqueue(CopyJob* job, const QString& description,
-                                  std::function<void(operations::OverwritePolicy)> retry) {
+                                  std::function<void(operations::OverwritePolicy)> retry, bool canVerify) {
     auto* row = new TransferRowWidget(job, description, this);
+    row->setCanVerify(canVerify);
     row->setRetryHandler(std::move(retry));
     // Insert before the trailing stretch, so new rows stack top-to-bottom in queue order.
     m_rowsLayout->insertWidget(m_rowsLayout->count() - 1, row);

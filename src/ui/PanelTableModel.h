@@ -6,6 +6,7 @@
 
 #include <QAbstractTableModel>
 #include <QMimeData>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <functional>
@@ -35,6 +36,13 @@ public:
 
     const QString& currentPath() const { return m_listing.path(); }
     const filesystem::DirectoryEntry& entryAt(int row) const { return m_listing.entries().at(row); }
+
+    /// Quick filter by name (Ctrl+F): plain text matches anywhere in the name, ignoring case; "*" and "?" work
+    /// as wildcards. Rows that do not match are "filtered out": the views hide them and they can never be
+    /// marked, so an operation can never touch a file the user is not seeing. ".." always stays.
+    void setNameFilter(const QString& text);
+    const QString& nameFilter() const { return m_nameFilter; }
+    bool isFilteredOut(int row) const;
 
     bool isMarked(int row) const;
     void toggleMarked(int row);
@@ -96,6 +104,8 @@ private:
 
     filesystem::DirectoryListing m_listing;
     QSet<int> m_markedRows;
+    QString m_nameFilter;
+    QRegularExpression m_nameFilterRegex; // set only when the filter has wildcards
     std::unique_ptr<filesystem::DirectoryScanner> m_scanner;
     int m_sortColumn = NameColumn;
     Qt::SortOrder m_sortOrder = Qt::AscendingOrder;

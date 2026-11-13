@@ -75,6 +75,10 @@ public:
     QMap<QString, QString> keyRemaps() const;
     void setKeyRemaps(const QMap<QString, QString>& remaps);
 
+    /// Toolbar buttons the user chose to hide (stable keys, see MainWindow::toolbarKeys()).
+    QStringList hiddenToolbarButtons() const;
+    void setHiddenToolbarButtons(const QStringList& keys);
+
     bool restoreSession() const;
     void setRestoreSession(bool restore);
     QStringList sessionTabs(core::PanelSide side) const;

@@ -580,6 +580,12 @@ devuelven las páginas inactivas al sistema).
   Papelera; nunca deja marcar todas las copias de un grupo.
 - **Reintentar** en la ventana Transferencias: si una copia dejó archivos omitidos o fallidos, repite la
   operación con otra opción (solo si es más nuevo, conservar ambos o sobrescribir todos).
+- **Verificar copia**: botón en una copia terminada; compara byte a byte cada archivo con su original.
+- **Carpetas vacías** (*Comandos*): las carpetas sin ningún archivo (también las que solo tienen carpetas
+  vacías), a la Papelera; se comprueba de nuevo justo antes de borrar cada una.
+- **Filtro rápido** (Ctrl+F) por nombre, con `*` y `?`; lo oculto no se puede marcar, así que nada se opera por error.
+- **Renombrado múltiple con etiquetas MP3**: plantilla como `[Pista] - [Artista] - [Título]` (ID3v1, v2.2, v2.3 y v2.4).
+- **Barra de herramientas personalizable** (*Opciones → Botones de la barra de herramientas…*).
 - **Barra de herramientas** con F3/F4/F5/F6, deshacer, vista rápida, sincronizar, ZIP, FTP y transferencias.
 - **Buscar actualizaciones** (*Ayuda*): consulta manualmente a GitHub (solo `https://api.github.com`, con el
   `curl` de Windows) y, si hay versión nueva, ofrece abrir la página de descargas. No descarga ni instala nada.

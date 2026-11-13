@@ -66,6 +66,7 @@ QList<HelpTopic> build() {
             "<h3>Otros</h3>\n"
             "<table cellpadding=\"3\">\n"
             "<tr><td><b>Alt+F7</b></td><td>Buscar archivos</td></tr>\n"
+            "<tr><td><b>Ctrl+F</b></td><td>Filtrar el panel por nombre (Esc lo quita)</td></tr>\n"
             "<tr><td><b>Ctrl+Q</b></td><td>Vista rápida en el otro panel</td></tr>\n"
             "<tr><td><b>Ctrl+Mayús+S</b></td><td>Sincronizar directorios</td></tr>\n"
             "<tr><td><b>Ctrl+Mayús+F</b></td><td>Copiar desde/hacia un servidor</td></tr>\n"
@@ -101,6 +102,7 @@ QList<HelpTopic> build() {
             "<li><b>Marcadores:</b> Ctrl+D guarda o abre carpetas favoritas; los marcadores también están en una barra de botones.</li>\n"
             "<li><b>Sesión:</b> al cerrar, la aplicación recuerda tus pestañas y la ventana, y las restaura al abrir\n"
             "(se puede desactivar en Configuración).</li>\n"
+            "<li><b>Filtro rápido:</b> Ctrl+F abre una casilla sobre el panel; al escribir solo quedan los nombres que la contienen (<code>*</code> y <code>?</code> sirven de comodín). Lo oculto no se puede marcar, así que nada se copia ni se borra por error. Esc lo quita; también se quita solo al cambiar de carpeta.</li>\n"
             "<li><b>Barra de herramientas:</b> botones para lo de todos los días: atrás/adelante, subir, refrescar, ver (F3), editar (F4), copiar (F5), mover (F6), deshacer, crear carpeta, borrar, buscar, marcadores, espacio en disco, terminal, vista rápida (Q), sincronizar (⇄), comprimir a ZIP, copiar a un servidor (FTP), transferencias (⇅) y configuración. Pasa el ratón por encima para ver qué hace cada uno.</li>\n"
             "</ul>\n"
             "<p><b>Ejemplo:</b> con «Descargas» en una pestaña y «Proyectos» en otra, cambia con Ctrl+Tab sin perder tu sitio.</p>"));
@@ -235,6 +237,7 @@ QList<HelpTopic> build() {
             "<p><b>Para qué sirve:</b> renombrar decenas de archivos a la vez con un patrón (por ejemplo «Foto_001», «Foto_002»…).</p>\n"
             "<p><b>Cómo:</b> marca los archivos, pulsa Ctrl+M y define la regla: <b>buscar</b> un texto y <b>reemplazar</b> por otro, y/o <b>agregar numeración secuencial</b> (número inicial y dígitos). Revisa la <b>vista previa</b> antes de aplicar.\n"
             "Para un solo archivo usa <b>Mayús+F6</b> (renombrar rápido).</p>\n"
+            "<p><b>Música MP3:</b> en «Plantilla con etiquetas MP3» escribe, por ejemplo, <code>[Pista] - [Artista] - [Título]</code> y cada archivo se llamará según sus etiquetas ID3 (también sirven [Álbum] y [Año]). Los archivos a los que les falte alguna etiqueta no se tocan y la vista previa lo indica.</p>\n"
             "<p>No se aplica nada hasta que confirmas; si dos nombres nuevos chocan o son inválidos, se avisa.</p>"));
 
     add(t, "tools",
@@ -262,6 +265,7 @@ QList<HelpTopic> build() {
             "<li><b>Quitar de la lista:</b> solo oculta la fila de una operación ya terminada; <b>no borra archivos</b>.</li>\n"
             "<li><b>Limpiar completadas:</b> quita de la lista todas las terminadas.</li>\n"
             "<li>«Terminado con errores» indica que algo no se pudo copiar; el motivo aparece en la fila.</li>\n"
+            "<li><b>Verificar copia:</b> en una copia terminada (no en un movimiento), el botón compara cada archivo copiado byte a byte con su original y avisa si alguno no coincide. Útil para respaldos importantes.</li>\n"
             "<li><b>Reintentar:</b> en una fila terminada con omitidos o errores, el botón «Reintentar» repite la misma operación con otra opción (sobrescribir solo si es más nuevo, conservar ambos o sobrescribir todos).</li>\n"
             "<li><b>Omitidos</b> no son errores: son archivos que ya existían en el destino y se dejaron como estaban. «Si el archivo ya existe» (arriba) elige qué hacer en las próximas copias: saltar, sobrescribir, conservar ambos, sobrescribir solo si es más nuevo o preguntar.</li>\n"
             "</ul>"));
@@ -276,6 +280,28 @@ QList<HelpTopic> build() {
             "<p>La terminal integrada (Ctrl+`) abre una línea de comandos en la carpeta del panel activo.</p>\n"
             "<p><b>Ayuda → Buscar actualizaciones…</b> pregunta a GitHub (solo cuando tú lo pides) si hay una versión nueva; nunca descarga ni instala nada por sí sola: como mucho abre la página de descargas.</p>\n"
             "<p><b>Archivo de registro</b> (para soporte): <code>%APPDATA%\\RayoCommander\\RayoCommander\\rayocommander.log</code>.</p>"));
+
+    add(t, "emptyfolders",
+        QT_TRANSLATE_NOOP("HelpContent", "Carpetas vacías"),
+        QT_TRANSLATE_NOOP("HelpContent", "Encontrar y borrar carpetas sin archivos."),
+        QT_TRANSLATE_NOOP("HelpContent",
+            "<p><b>Comandos → Buscar carpetas vacías…</b> lista las carpetas que no tienen ningún archivo, ni directamente ni en sus subcarpetas (una carpeta que solo contiene carpetas vacías también cuenta).</p>\n"
+            "<ul>\n"
+            "<li>Solo se muestran las carpetas más externas: al quitar una se va todo lo que tiene dentro.</li>\n"
+            "<li>Los archivos ocultos y de sistema, y los accesos directos o enlaces, cuentan como contenido: esa carpeta no se ofrece.</li>\n"
+            "<li>Todas vienen marcadas; desmarca las que quieras conservar y pulsa <b>Enviar a la Papelera</b>. Justo antes de borrar cada una se vuelve a comprobar que sigue vacía.</li>\n"
+            "</ul>\n"
+            "<p><b>Ejemplo:</b> después de mover tu música a otro disco quedan carpetas de álbumes vacías; esta herramienta las encuentra todas de una vez.</p>"));
+
+    add(t, "toolbar",
+        QT_TRANSLATE_NOOP("HelpContent", "Botones de la barra de herramientas"),
+        QT_TRANSLATE_NOOP("HelpContent", "Elegir qué botones se ven."),
+        QT_TRANSLATE_NOOP("HelpContent",
+            "<p><b>Opciones → Botones de la barra de herramientas…</b> muestra todos los botones con su icono y una casilla.</p>\n"
+            "<ul>\n"
+            "<li>Desmarca los que no uses y pulsa Aceptar: desaparecen de la barra al instante. <b>Mostrar todos</b> los devuelve.</li>\n"
+            "<li>La elección se recuerda al cerrar el programa y no cambia con el idioma. Los comandos siguen disponibles en los menús y con el teclado aunque su botón esté oculto.</li>\n"
+            "</ul>"));
 
     add(t, "duplicates",
         QT_TRANSLATE_NOOP("HelpContent", "Buscar duplicados"),

@@ -27,6 +27,7 @@ class QAction;
 class QFileSystemWatcher;
 class QFrame;
 class QLabel;
+class QLineEdit;
 class QMenu;
 class QStackedWidget;
 class QTabBar;
@@ -84,6 +85,8 @@ public:
         // path being left onto backHistory (and clears forwardHistory) unless it's a
         // back/forward navigation itself or a same-path refresh -- see navigateTo()'s
         // `recordHistory` parameter.
+        QLineEdit* filterEdit = nullptr; // quick filter (Ctrl+F), hidden until used
+        QString filterPath;              // folder the filter was typed for
         QStringList backHistory;
         QStringList forwardHistory;
     };
@@ -225,6 +228,12 @@ private:
     void openFileProperties();
     void openHelp(int tabIndex = 0);
     void checkForUpdates();
+    void openEmptyFolders();
+    void customizeToolbar();
+    void tagToolbarActions();
+    void applyToolbarVisibility();
+    void openQuickFilter();
+    void applyNameFilter(Panel& p);
     void openDuplicates();
     static QIcon textToolIcon(const QString& text);
     void openShortcuts();

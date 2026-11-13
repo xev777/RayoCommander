@@ -74,6 +74,17 @@ void AppSettings::setKeyRemaps(const QMap<QString, QString>& remaps) {
         m_settings.setValue(QStringLiteral("keys/remaps"), lines);
 }
 
+QStringList AppSettings::hiddenToolbarButtons() const {
+    return m_settings.value(QStringLiteral("toolbar/hidden")).toStringList();
+}
+
+void AppSettings::setHiddenToolbarButtons(const QStringList& keys) {
+    if (keys.isEmpty())
+        m_settings.remove(QStringLiteral("toolbar/hidden"));
+    else
+        m_settings.setValue(QStringLiteral("toolbar/hidden"), keys);
+}
+
 bool AppSettings::restoreSession() const {
     return m_settings.value(QStringLiteral("session/restore"), true).toBool();
 }

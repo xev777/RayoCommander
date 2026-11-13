@@ -2,6 +2,8 @@
 #include "ui/MultiRenameDialog.h"
 #include "ui/HelpDialog.h"
 
+#include "filesystem/PathSafety.h"
+
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -21,10 +23,14 @@ namespace rc::ui {
 MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, QWidget* parent)
     : QDialog(parent), m_directory(std::move(directory)), m_fileNames(std::move(fileNames)) {
     setWindowTitle(tr("Renombrado múltiple (Ctrl+M)"));
-    setFixedSize(520, 480);
+    setFixedSize(560, 540);
 
     m_findEdit = new QLineEdit(this);
     m_replaceEdit = new QLineEdit(this);
+    m_templateEdit = new QLineEdit(this);
+    m_templateEdit->setPlaceholderText(QStringLiteral("[Pista] - [Artista] - [Título]"));
+    m_templateEdit->setToolTip(tr("Para música MP3: arma el nombre con las etiquetas del archivo. Se pueden usar [Pista], "
+                                  "[Artista], [Título], [Álbum] y [Año]. Los archivos sin esa etiqueta no se tocan."));
     m_numberCheck = new QCheckBox(tr("Agregar numeración secuencial"), this);
     m_startNumberSpin = new QSpinBox(this);
     m_startNumberSpin->setRange(0, 999999);
@@ -32,13 +38,14 @@ MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, Q
     m_digitsSpin->setRange(1, 8);
     m_digitsSpin->setValue(3);
 
-    for (QLineEdit* edit : { m_findEdit, m_replaceEdit })
+    for (QLineEdit* edit : { m_findEdit, m_replaceEdit, m_templateEdit })
         connect(edit, &QLineEdit::textChanged, this, &MultiRenameDialog::updatePreview);
     connect(m_numberCheck, &QCheckBox::toggled, this, &MultiRenameDialog::updatePreview);
     connect(m_startNumberSpin, &QSpinBox::valueChanged, this, &MultiRenameDialog::updatePreview);
     connect(m_digitsSpin, &QSpinBox::valueChanged, this, &MultiRenameDialog::updatePreview);
 
     auto* form = new QFormLayout;
+    form->addRow(tr("Plantilla con etiquetas MP3 (opcional):"), m_templateEdit);
     form->addRow(tr("Buscar (texto, opcional):"), m_findEdit);
     form->addRow(tr("Reemplazar con:"), m_replaceEdit);
     form->addRow(m_numberCheck);
@@ -64,10 +71,31 @@ MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, Q
     updatePreview();
 }
 
+const filesystem::AudioTags& MultiRenameDialog::tagsOf(const QString& fileName) const {
+    auto it = m_tagCache.find(fileName);
+    if (it == m_tagCache.end())
+        it = m_tagCache.insert(fileName, filesystem::readAudioTags(QDir(m_directory).filePath(fileName)));
+    return it.value();
+}
+
+bool MultiRenameDialog::lacksTags(const QString& fileName) const {
+    if (m_templateEdit->text().trimmed().isEmpty())
+        return false;
+    bool missing = false;
+    filesystem::applyNameTemplate(m_templateEdit->text(), tagsOf(fileName), &missing);
+    return missing;
+}
+
 QString MultiRenameDialog::buildNewName(const QString& originalName, int index) const {
     const QFileInfo info(originalName);
     QString base = info.completeBaseName();
     const QString ext = info.suffix();
+
+    // Tag template first (a file lacking a tag needed by the template keeps its name), then the
+    // find/replace and the numbering work on top of the result.
+    const QString pattern = m_templateEdit->text().trimmed();
+    if (!pattern.isEmpty() && !lacksTags(originalName))
+        base = filesystem::applyNameTemplate(pattern, tagsOf(originalName));
 
     const QString find = m_findEdit->text();
     if (!find.isEmpty())
@@ -86,13 +114,18 @@ void MultiRenameDialog::updatePreview() {
     m_preview->clear();
     for (int i = 0; i < m_fileNames.size(); ++i) {
         const QString newName = buildNewName(m_fileNames[i], i);
-        const bool invalid = newName.contains(QLatin1Char('/')) || newName.contains(QLatin1Char('\\'));
-        auto* item =
-            new QListWidgetItem(invalid ? tr("%1  →  %2 (no válido: no puede contener \"/\" ni \"\\\")")
-                                               .arg(m_fileNames[i], newName)
-                                         : QStringLiteral("%1  →  %2").arg(m_fileNames[i], newName));
-        if (invalid)
+        const QString reason = newName == m_fileNames[i] ? QString() : filesystem::invalidNameReason(newName);
+        const bool noTags = lacksTags(m_fileNames[i]);
+        QString text = QStringLiteral("%1  →  %2").arg(m_fileNames[i], newName);
+        if (!reason.isEmpty())
+            text = tr("%1  →  %2 (no válido: %3)").arg(m_fileNames[i], newName, reason);
+        else if (noTags)
+            text = tr("%1  (sin las etiquetas necesarias: no se cambia)").arg(m_fileNames[i]);
+        auto* item = new QListWidgetItem(text);
+        if (!reason.isEmpty())
             item->setForeground(Qt::red);
+        else if (noTags)
+            item->setForeground(Qt::gray);
         m_preview->addItem(item);
     }
 }
@@ -112,9 +145,8 @@ void MultiRenameDialog::performRename() {
         // a "/" or "\" here would turn Ctrl+M into a hidden move (or, with "..", one that
         // escapes this folder entirely) instead of a rename. F6 Move is the explicit,
         // visible way to relocate a file; this dialog only renames in place.
-        if (newName.contains(QLatin1Char('/')) || newName.contains(QLatin1Char('\\'))) {
-            failures.append(tr("%1 (el resultado \"%2\" no puede contener \"/\" ni \"\\\")")
-                                 .arg(m_fileNames[i], newName));
+        if (const QString reason = filesystem::invalidNameReason(newName); !reason.isEmpty()) {
+            failures.append(tr("%1 (el resultado \"%2\" no es válido: %3)").arg(m_fileNames[i], newName, reason));
             continue;
         }
 

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "filesystem/AudioTags.h"
+
 #include <QDialog>
+#include <QHash>
 #include <QPair>
 #include <QStringList>
 #include <QVector>
@@ -28,6 +31,9 @@ public:
 private:
     void updatePreview();
     QString buildNewName(const QString& originalName, int index) const;
+    /// True when the tag template is in use and this file has no tag for a token it needs.
+    bool lacksTags(const QString& fileName) const;
+    const filesystem::AudioTags& tagsOf(const QString& fileName) const;
     void performRename();
 
     QString m_directory;
@@ -35,6 +41,8 @@ private:
 
     QLineEdit* m_findEdit;
     QLineEdit* m_replaceEdit;
+    QLineEdit* m_templateEdit;
+    mutable QHash<QString, filesystem::AudioTags> m_tagCache;
     QCheckBox* m_numberCheck;
     QSpinBox* m_startNumberSpin;
     QSpinBox* m_digitsSpin;

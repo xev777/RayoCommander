@@ -50,6 +50,9 @@ enum class CommandId {
     DeleteSelected,   // F8
     FileProperties,   // Alt+Enter
     OpenHelp,         // F1
+    FindEmptyFolders, // Commands menu
+    CustomizeToolbar, // Options menu: which toolbar buttons to show
+    QuickFilter,      // Ctrl+F: filter the active panel by name
     FindDuplicates,   // Commands menu: files with identical content
     ShowTransfers,    // toolbar: bring up the Transfers window
     EditShortcuts,    // Options menu: change the keys of the named commands

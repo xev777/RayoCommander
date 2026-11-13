@@ -24,6 +24,8 @@
 #include "operations/ArchiveCreate.h"
 #include "ui/ShortcutsDialog.h"
 #include "ui/DuplicatesDialog.h"
+#include "ui/EmptyFoldersDialog.h"
+#include "ui/ToolbarButtonsDialog.h"
 #include "operations/UpdateCheck.h"
 #include "ui/ConflictDialog.h"
 #include "ui/VolumeMonitor.h"
@@ -75,6 +77,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QPainter>
+#include <QShortcut>
 #include <QPixmap>
 #include <QStorageInfo>
 #include <QStyleHints>
@@ -239,6 +242,11 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     layout->setContentsMargins(2, 2, 2, 2);
     layout->addLayout(topRow);
     layout->addWidget(p.pathLabel);
+    p.filterEdit = new QLineEdit(p.frame);
+    p.filterEdit->setClearButtonEnabled(true);
+    p.filterEdit->setPlaceholderText(QObject::tr("Filtrar por nombre (* y ? sirven de comodín) — Esc para quitar"));
+    p.filterEdit->hide();
+    layout->addWidget(p.filterEdit);
     layout->addWidget(p.views, 1);
 
     return p;
@@ -428,6 +436,50 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
     connect(p.brief, &PanelBriefView::contextMenuRequested, this, onContext);
     connect(p.table, &PanelTableView::typeAheadChanged, this, onTyped);
     connect(p.brief, &PanelBriefView::typeAheadChanged, this, onTyped);
+
+    // Quick filter box (Ctrl+F). Tabs live in vectors that can move, so the panel is looked up by its model.
+    {
+        const QPointer<PanelTableModel> model(p.model);
+        const auto find = [this, side, model]() -> Panel* {
+            for (Panel& tab : panelTabs(side).tabs)
+                if (tab.model == model.data())
+                    return &tab;
+            return nullptr;
+        };
+        const auto closeFilter = [find]() {
+            if (Panel* t = find(); t && t->filterEdit) {
+                t->filterEdit->clear();
+                t->filterEdit->hide();
+                t->view->setFocus();
+            }
+        };
+        connect(p.filterEdit, &QLineEdit::textChanged, this, [this, find](const QString&) {
+            if (Panel* t = find()) {
+                t->filterPath = t->model->currentPath();
+                applyNameFilter(*t);
+            }
+        });
+        connect(p.filterEdit, &QLineEdit::returnPressed, this, [find]() {
+            if (Panel* t = find())
+                t->view->setFocus(); // keep the filter, go back to the list
+        });
+        auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape), p.filterEdit);
+        escape->setContext(Qt::WidgetShortcut);
+        connect(escape, &QShortcut::activated, this, closeFilter);
+        // New listing (refresh, sort...): hidden rows are per row number, so apply the filter again --
+        // or drop it when the panel went to another folder.
+        const auto reapply = [this, find, closeFilter]() {
+            Panel* t = find();
+            if (!t || !t->filterEdit || t->filterEdit->text().isEmpty())
+                return;
+            if (t->filterPath != t->model->currentPath())
+                closeFilter();
+            else
+                applyNameFilter(*t);
+        };
+        connect(p.model, &QAbstractItemModel::modelReset, this, reapply);
+        connect(p.model, &QAbstractItemModel::layoutChanged, this, reapply);
+    }
     connect(p.table->selectionModel(), &QItemSelectionModel::currentRowChanged, this, [this, side]() {
         if (side == m_activeSide && m_quickViewOn)
             updateQuickView();
@@ -711,6 +763,7 @@ void MainWindow::buildAppMenu() {
     commandsMenu->addAction(tr("Espacio en disco..."), this,
                              [this]() { execute(CommandId::DiskUsageAnalyzer, m_activeSide); });
     commandsMenu->addAction(tr("Buscar duplicados..."), this, [this]() { execute(CommandId::FindDuplicates, m_activeSide); });
+    commandsMenu->addAction(tr("Buscar carpetas vacías..."), this, [this]() { execute(CommandId::FindEmptyFolders, m_activeSide); });
     commandsMenu->addAction(tr("Símbolo del sistema aquí"), this,
                              [this]() { execute(CommandId::OpenCommandPromptHere, m_activeSide); });
 #if defined(Q_OS_WIN)
@@ -736,6 +789,7 @@ void MainWindow::buildAppMenu() {
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
     optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
     optionsMenu->addAction(tr("Atajos de teclado..."), this, [this]() { execute(CommandId::EditShortcuts, m_activeSide); });
+    optionsMenu->addAction(tr("Botones de la barra de herramientas..."), this, [this]() { execute(CommandId::CustomizeToolbar, m_activeSide); });
 
     auto* helpMenu = menu->addMenu(tr("Ayuda"));
     helpMenu->addAction(tr("Ayuda\tF1"), this, [this]() { execute(CommandId::OpenHelp, m_activeSide); });
@@ -832,6 +886,8 @@ void MainWindow::buildToolBar() {
                                                  &MainWindow::openCommandPalette);
     paletteAction->setToolTip(tr("Paleta de comandos (Ctrl+Shift+P)"));
     addTool(QStyle::SP_FileDialogDetailedView, tr("Configuración..."), CommandId::OpenOptions);
+    tagToolbarActions();
+    applyToolbarVisibility();
 
     // Second row: one-click bookmark buttons (the same list Ctrl+D manages).
     addToolBarBreak();
@@ -1423,6 +1479,15 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::FindDuplicates:
         openDuplicates();
         break;
+    case CommandId::QuickFilter:
+        openQuickFilter();
+        break;
+    case CommandId::FindEmptyFolders:
+        openEmptyFolders();
+        break;
+    case CommandId::CustomizeToolbar:
+        customizeToolbar();
+        break;
     case CommandId::CheckUpdates:
         checkForUpdates();
         break;
@@ -1794,7 +1859,8 @@ void MainWindow::startTransfer(const QVector<QString>& requestedPaths, const QSt
                              [this, paths, destinationDir, move, destinationSide, sourceSide, description](operations::OverwritePolicy policy) {
                                  startTransfer(paths, destinationDir, move, destinationSide, sourceSide,
                                                tr("%1 (reintento)").arg(description), policy);
-                             });
+                             },
+                             /*canVerify=*/!move);
 }
 
 void MainWindow::copyOrCutToClipboard(bool cut) {
@@ -2671,8 +2737,117 @@ void MainWindow::openHelp(int tabIndex) {
     dialog.exec();
 }
 
-// Help > "Buscar actualizaciones...": one HTTPS request to GitHub's "latest release" endpoint through the
-// system curl. Manual only; it never downloads or runs anything -- at most it opens the release page.
+// Ctrl+F: a small filter box above the active panel. Rows that do not match are hidden (and cannot be
+// marked); ".." stays. It clears itself when the panel goes to another folder.
+void MainWindow::openQuickFilter() {
+    Panel& p = panel(m_activeSide);
+    if (!p.filterEdit)
+        return;
+    p.filterEdit->show();
+    p.filterEdit->setFocus();
+    p.filterEdit->selectAll();
+}
+
+void MainWindow::applyNameFilter(Panel& p) {
+    p.model->setNameFilter(p.filterEdit ? p.filterEdit->text() : QString());
+    for (QAbstractItemView* view : {static_cast<QAbstractItemView*>(p.table), static_cast<QAbstractItemView*>(p.brief)}) {
+        for (int row = 0; row < p.model->rowCount(); ++row) {
+            const bool hide = p.model->isFilteredOut(row);
+            if (auto* table = qobject_cast<QTableView*>(view))
+                table->setRowHidden(row, hide);
+            else if (auto* list = qobject_cast<QListView*>(view))
+                list->setRowHidden(row, hide);
+        }
+    }
+    const int visible = [&p]() {
+        int n = 0;
+        for (int row = 0; row < p.model->rowCount(); ++row)
+            n += p.model->isFilteredOut(row) ? 0 : 1;
+        return n;
+    }();
+    if (!p.model->nameFilter().isEmpty())
+        statusBar()->showMessage(tr("Filtro: %1 de %2 elementos").arg(visible).arg(p.model->rowCount()), 3000);
+}
+
+void MainWindow::openEmptyFolders() {
+    const PanelSide side = m_activeSide;
+    EmptyFoldersDialog dialog(panel(side).model->currentPath(), this);
+    dialog.exec();
+    navigateTo(side, panel(side).model->currentPath());
+}
+
+// The toolbar's buttons in creation order. Each button gets one of these keys (so the choice of hidden
+// buttons survives new buttons being added and language changes). If the count ever stops matching the
+// buttons actually created, customizing is simply switched off rather than hiding the wrong ones.
+static const QStringList& toolbarKeys() {
+    static const QStringList keys = {
+        QStringLiteral("back"),    QStringLiteral("forward"), QStringLiteral("up"),        QStringLiteral("refresh"),
+        QStringLiteral("view"),    QStringLiteral("edit"),    QStringLiteral("copy"),      QStringLiteral("move"),
+        QStringLiteral("undo"),    QStringLiteral("newfolder"), QStringLiteral("delete"),  QStringLiteral("search"),
+        QStringLiteral("bookmarks"), QStringLiteral("diskspace"), QStringLiteral("terminal"), QStringLiteral("quickview"),
+        QStringLiteral("sync"),    QStringLiteral("zip"),     QStringLiteral("ftp"),       QStringLiteral("transfers"),
+        QStringLiteral("palette"), QStringLiteral("settings")};
+    return keys;
+}
+
+void MainWindow::tagToolbarActions() {
+    int next = 0;
+    for (QAction* action : m_toolBar->actions()) {
+        if (action->isSeparator())
+            continue;
+        action->setData(next < toolbarKeys().size() ? toolbarKeys().at(next) : QString());
+        ++next;
+    }
+    if (next != toolbarKeys().size()) {
+        for (QAction* action : m_toolBar->actions())
+            action->setData(QString()); // out of step: do not risk hiding the wrong button
+    }
+}
+
+void MainWindow::applyToolbarVisibility() {
+    const QStringList hidden = m_settings.hiddenToolbarButtons();
+    for (QAction* action : m_toolBar->actions()) {
+        if (!action->isSeparator())
+            action->setVisible(!hidden.contains(action->data().toString()) || action->data().toString().isEmpty());
+    }
+    // A separator is shown only between two visible buttons (never first, last or doubled).
+    bool previousVisibleIsButton = false;
+    QAction* pendingSeparator = nullptr;
+    for (QAction* action : m_toolBar->actions()) {
+        if (action->isSeparator()) {
+            action->setVisible(false);
+            if (previousVisibleIsButton)
+                pendingSeparator = action;
+            continue;
+        }
+        if (!action->isVisible())
+            continue;
+        if (pendingSeparator) {
+            pendingSeparator->setVisible(true);
+            pendingSeparator = nullptr;
+        }
+        previousVisibleIsButton = true;
+    }
+}
+
+void MainWindow::customizeToolbar() {
+    const QStringList hidden = m_settings.hiddenToolbarButtons();
+    QVector<ToolbarButtonsDialog::Entry> entries;
+    for (QAction* action : m_toolBar->actions()) {
+        const QString key = action->data().toString();
+        if (action->isSeparator() || key.isEmpty())
+            continue;
+        entries.append({key, action->toolTip(), action->icon(), !hidden.contains(key)});
+    }
+    if (entries.isEmpty())
+        return;
+    ToolbarButtonsDialog dialog(entries, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    m_settings.setHiddenToolbarButtons(dialog.hiddenKeys());
+    applyToolbarVisibility();
+}
+
 void MainWindow::openDuplicates() {
     const PanelSide side = m_activeSide;
     DuplicatesDialog dialog(panel(side).model->currentPath(), this);
@@ -2681,6 +2856,8 @@ void MainWindow::openDuplicates() {
     navigateTo(side, panel(side).model->currentPath()); // files may have gone to the Recycle Bin
 }
 
+// Help > "Buscar actualizaciones...": one HTTPS request to GitHub's "latest release" endpoint through the
+// system curl. Manual only; it never downloads or runs anything -- at most it opens the release page.
 void MainWindow::checkForUpdates() {
     const QString curl = operations::systemCurlPath();
     if (curl.isEmpty()) {
@@ -3056,6 +3233,9 @@ QVector<CommandPaletteEntry> MainWindow::paletteEntries() {
         { CommandId::EditShortcuts, tr("Atajos de teclado..."), {} },
         { CommandId::OpenHelp, tr("Ayuda"), {} },
         { CommandId::CheckUpdates, tr("Buscar actualizaciones..."), {} },
+        { CommandId::FindEmptyFolders, tr("Buscar carpetas vacías..."), {} },
+        { CommandId::CustomizeToolbar, tr("Botones de la barra de herramientas..."), {} },
+        { CommandId::QuickFilter, tr("Filtrar el panel por nombre"), {} },
         { CommandId::FindDuplicates, tr("Buscar duplicados..."), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
         { CommandId::RefreshAll, tr("Refrescar ambos paneles (Ctrl+Shift+R)"), {} },

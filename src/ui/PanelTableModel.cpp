@@ -212,7 +212,34 @@ void PanelTableModel::toggleMarked(int row) {
     setMarked(row, !isMarked(row));
 }
 
+void PanelTableModel::setNameFilter(const QString& text) {
+    m_nameFilter = text.trimmed();
+    m_nameFilterRegex = QRegularExpression();
+    if (m_nameFilter.contains(QLatin1Char('*')) || m_nameFilter.contains(QLatin1Char('?')))
+        m_nameFilterRegex = QRegularExpression(QRegularExpression::wildcardToRegularExpression(m_nameFilter),
+                                               QRegularExpression::CaseInsensitiveOption);
+    // Whatever was marked and is now hidden is unmarked: marks must always be visible things.
+    const QSet<int> marked = m_markedRows;
+    for (int row : marked) {
+        if (isFilteredOut(row))
+            setMarked(row, false);
+    }
+}
+
+bool PanelTableModel::isFilteredOut(int row) const {
+    if (m_nameFilter.isEmpty() || row < 0 || row >= m_listing.entries().size())
+        return false;
+    const filesystem::DirectoryEntry& entry = m_listing.entries().at(row);
+    if (entry.isParentDir)
+        return false;
+    if (m_nameFilterRegex.isValid() && !m_nameFilterRegex.pattern().isEmpty())
+        return !m_nameFilterRegex.match(entry.name).hasMatch();
+    return !entry.name.contains(m_nameFilter, Qt::CaseInsensitive);
+}
+
 void PanelTableModel::setMarked(int row, bool marked) {
+    if (marked && isFilteredOut(row))
+        return; // hidden by the quick filter: never markable
     if (marked)
         m_markedRows.insert(row);
     else

@@ -7,7 +7,10 @@
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QVector>
+#include <QPair>
+#include <QString>
 
+#include <atomic>
 #include <functional>
 
 class QLabel;
@@ -17,6 +20,7 @@ class QComboBox;
 class QSpinBox;
 class QHBoxLayout;
 class QToolButton;
+class QThread;
 class QVBoxLayout;
 class QScrollArea;
 
@@ -32,6 +36,10 @@ class TransferRowWidget : public QWidget {
     Q_OBJECT
 public:
     explicit TransferRowWidget(operations::CopyJob* job, const QString& description, QWidget* parent = nullptr);
+    ~TransferRowWidget() override;
+
+    /// A finished COPY can be verified byte by byte against its source (a move leaves no source to compare).
+    void setCanVerify(bool canVerify) { m_canVerify = canVerify; }
 
     operations::CopyJob* job() const { return m_job; }
     /// True once the transfer is over (completed, failed or cancelled): the row only remains as a
@@ -66,6 +74,12 @@ private:
     QPushButton* m_cancelButton;
     QHBoxLayout* m_buttonRow = nullptr;
     QToolButton* m_retryButton = nullptr;
+    QPushButton* m_verifyButton = nullptr;
+    bool m_canVerify = false;
+    QVector<QPair<QString, QString>> m_pairs; // (source, destination) of everything this transfer wrote
+    QThread* m_verifyThread = nullptr;
+    std::atomic<bool> m_verifyCancel{false};
+    void startVerify();
     std::function<void(operations::OverwritePolicy)> m_retry;
 
     QElapsedTimer m_speedTimer;
@@ -90,7 +104,7 @@ public:
     /// must not touch job->start() or delete it.
     /// `retry` (optional) lets a finished row offer "Reintentar" with another overwrite policy.
     void enqueue(operations::CopyJob* job, const QString& description,
-                 std::function<void(operations::OverwritePolicy)> retry = {});
+                 std::function<void(operations::OverwritePolicy)> retry = {}, bool canVerify = false);
 
     /// "If the file already exists" choice shown in this window (same values as OptionsDialog / AppSettings).
     void setOverwritePolicy(int policy);
