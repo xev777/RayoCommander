@@ -586,7 +586,12 @@ devuelven las páginas inactivas al sistema).
 - **Filtro rápido** (Ctrl+F) por nombre, con `*` y `?`; lo oculto no se puede marcar, así que nada se opera por error.
 - **Renombrado múltiple con etiquetas MP3**: plantilla como `[Pista] - [Artista] - [Título]` (ID3v1, v2.2, v2.3 y v2.4).
 - **Barra de herramientas personalizable** (*Opciones → Botones de la barra de herramientas…*).
-- **Barra de herramientas** con F3/F4/F5/F6, deshacer, vista rápida, sincronizar, ZIP, FTP y transferencias.
+- **Barra de herramientas** con iconos propios (dibujados en el programa con trazos vectoriales, sin imágenes de
+  terceros; siguen los colores del tema): ver, editar, copiar, mover, deshacer, vista rápida, sincronizar, ZIP,
+  servidor y transferencias. Los menús están ordenados en **Archivos / Panel / Comandos / Opciones / Ayuda**,
+  con iconos, y se vuelven a construir al cambiar de idioma (sin reiniciar).
+- **Servidor FTP de prueba** local: `scripts\start_test_ftp.cmd` (solo 127.0.0.1:2121, usuario `test`,
+  contraseña `test1234`) para probar *Copiar desde/hacia servidor* sin internet.
 - **Buscar actualizaciones** (*Ayuda*): consulta manualmente a GitHub (solo `https://api.github.com`, con el
   `curl` de Windows) y, si hay versión nueva, ofrece abrir la página de descargas. No descarga ni instala nada.
 

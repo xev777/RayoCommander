@@ -160,7 +160,7 @@ QList<HelpTopic> build() {
         QT_TRANSLATE_NOOP("HelpContent", "Modos de vista"),
         QT_TRANSLATE_NOOP("HelpContent", "Completa, Media, Breve y Miniaturas."),
         QT_TRANSLATE_NOOP("HelpContent",
-            "<p>Cada panel puede verse de cuatro formas (Ctrl+F1…F4, o menú Opciones):</p>\n"
+            "<p>Cada panel puede verse de cuatro formas (Ctrl+F1…F4, o menú Panel → Vista):</p>\n"
             "<ul>\n"
             "<li><b>Breve</b> (Ctrl+F1): solo nombres en varias columnas — más archivos a la vez.</li>\n"
             "<li><b>Media</b> (Ctrl+F2): nombre, tamaño y fecha.</li>\n"
@@ -244,7 +244,7 @@ QList<HelpTopic> build() {
         QT_TRANSLATE_NOOP("HelpContent", "Otras herramientas"),
         QT_TRANSLATE_NOOP("HelpContent", "Comparar, verificar, dividir, ir a carpeta, red."),
         QT_TRANSLATE_NOOP("HelpContent",
-            "<p>Están en los menús <b>Archivos</b> y <b>Comandos</b>:</p>\n"
+            "<p>Están en los menús <b>Archivos</b>, <b>Panel</b> y <b>Comandos</b>:</p>\n"
             "<ul>\n"
             "<li><b>Comparar archivos…</b> y <b>Comparar directorios</b>: muestran qué difiere entre los dos paneles.</li>\n"
             "<li><b>Sumas de verificación (MD5/SHA-256)</b>: la «huella» de un archivo, para comprobar que una descarga o copia no se corrompió.</li>\n"

@@ -9,6 +9,7 @@
 #include "settings/AppSettings.h"
 #include "ui/theme/ThemeManager.h"
 
+#include <QColor>
 #include <QIcon>
 #include <QHash>
 #include <QMainWindow>
@@ -235,7 +236,8 @@ private:
     void openQuickFilter();
     void applyNameFilter(Panel& p);
     void openDuplicates();
-    static QIcon textToolIcon(const QString& text);
+    QColor menuIconColor() const;
+    void refreshIcons();
     void openShortcuts();
     QVector<CommandPaletteEntry> paletteEntries();
     void compressSelectedToArchive();

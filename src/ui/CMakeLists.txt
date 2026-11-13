@@ -24,6 +24,7 @@ set(RC_UI_SOURCES
     DuplicatesDialog.cpp
     EmptyFoldersDialog.cpp
     ToolbarButtonsDialog.cpp
+    IconFactory.cpp
     HelpDialog.cpp
     DriveBar.cpp
     ZipOperations.cpp

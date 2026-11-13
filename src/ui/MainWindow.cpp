@@ -22,6 +22,7 @@
 #include "filesystem/RecycleBin.h"
 #include "operations/ConflictScan.h"
 #include "operations/ArchiveCreate.h"
+#include "ui/IconFactory.h"
 #include "ui/ShortcutsDialog.h"
 #include "ui/DuplicatesDialog.h"
 #include "ui/EmptyFoldersDialog.h"
@@ -667,6 +668,34 @@ void MainWindow::updateTabLabel(PanelSide side, PanelTableModel* model) {
     // update in that case.
 }
 
+QColor MainWindow::menuIconColor() const {
+    return QApplication::palette().color(QPalette::WindowText);
+}
+
+// Re-draws every toolbar/menu icon in the colors of the current theme (a dark toolbar needs light icons).
+void MainWindow::refreshIcons() {
+    const QColor toolbarColor = m_themeManager.current().menuForeground;
+    const auto refresh = [](const QList<QAction*>& actions, const QColor& color) {
+        for (QAction* action : actions) {
+            const int id = action->property("rcIcon").toInt();
+            if (id != 0)
+                action->setIcon(makeIcon(static_cast<Icon>(id), color));
+        }
+    };
+    if (m_toolBar)
+        refresh(m_toolBar->actions(), toolbarColor);
+    const QColor menuColor = menuIconColor();
+    for (QAction* top : menuBar()->actions()) {
+        if (!top->menu())
+            continue;
+        refresh(top->menu()->actions(), menuColor);
+        for (QAction* sub : top->menu()->actions()) {
+            if (sub->menu())
+                refresh(sub->menu()->actions(), menuColor);
+        }
+    }
+}
+
 void MainWindow::buildAppMenu() {
     // Visible by default -- F9 (ToggleAppMenu, see execute()) still hides/shows it, but
     // starting hidden surprised users expecting the conventional "menu bar is just there"
@@ -674,126 +703,116 @@ void MainWindow::buildAppMenu() {
     auto* menu = menuBar();
     menu->setVisible(true);
 
+    // One helper for every entry: text, the command it runs and (optionally) its icon.
+    const auto add = [this](QMenu* target, const QString& text, CommandId cmd, Icon icon = Icon::None) -> QAction* {
+        QAction* action = target->addAction(text, this, [this, cmd]() { execute(cmd, m_activeSide); });
+        if (icon != Icon::None) {
+            action->setIcon(makeIcon(icon, menuIconColor()));
+            action->setProperty("rcIcon", static_cast<int>(icon));
+        }
+        return action;
+    };
+
+    // ---- Archivos: what you do TO files, grouped: undo | open | copy/move | clipboard | create/delete |
+    // batch tools | compress | quit.
     auto* filesMenu = menu->addMenu(tr("Archivos"));
-    m_undoAction = filesMenu->addAction(tr("Deshacer\tCtrl+Z"), this, [this]() { execute(CommandId::Undo, m_activeSide); });
+    m_undoAction = add(filesMenu, tr("Deshacer\tCtrl+Z"), CommandId::Undo, Icon::Undo);
     m_undoAction->setStatusTip(
         tr("Revierte la última copia, movimiento, renombrado o carpeta creada (no aplica a Borrar: "
            "restaura ese archivo desde la papelera del sistema)"));
     updateUndoAction();
     filesMenu->addSeparator();
-    filesMenu->addAction(tr("Ver\tF3"), this, [this]() { execute(CommandId::OpenViewer, m_activeSide); });
-    filesMenu->addAction(tr("Editar\tF4"), this, [this]() { execute(CommandId::OpenEditor, m_activeSide); });
+    add(filesMenu, tr("Ver\tF3"), CommandId::OpenViewer, Icon::View);
+    add(filesMenu, tr("Editar\tF4"), CommandId::OpenEditor, Icon::Edit);
     filesMenu->addSeparator();
-    filesMenu->addAction(tr("Copiar\tF5"), this, [this]() { execute(CommandId::CopySelected, m_activeSide); })
+    add(filesMenu, tr("Copiar\tF5"), CommandId::CopySelected, Icon::Copy)
         ->setStatusTip(tr("Copia los archivos marcados (o el actual) al otro panel"));
-    filesMenu->addAction(tr("Mover\tF6"), this, [this]() { execute(CommandId::MoveSelected, m_activeSide); })
+    add(filesMenu, tr("Mover\tF6"), CommandId::MoveSelected, Icon::Move)
         ->setStatusTip(tr("Mueve los archivos marcados (o el actual) al otro panel"));
     filesMenu->addSeparator();
-    filesMenu
-        ->addAction(tr("Copiar al portapapeles\tCtrl+C"), this,
-                    [this]() { execute(CommandId::ClipboardCopy, m_activeSide); })
+    add(filesMenu, tr("Copiar al portapapeles\tCtrl+C"), CommandId::ClipboardCopy, Icon::Copy)
         ->setStatusTip(tr("Copia los archivos marcados (o el actual) al portapapeles del sistema -- "
                            "interoperable con el Explorador/Finder"));
-    filesMenu
-        ->addAction(tr("Cortar al portapapeles\tCtrl+X"), this,
-                    [this]() { execute(CommandId::ClipboardCut, m_activeSide); })
+    add(filesMenu, tr("Cortar al portapapeles\tCtrl+X"), CommandId::ClipboardCut)
         ->setStatusTip(tr("Como copiar, pero al pegar mueve en vez de copiar"));
-    filesMenu->addAction(tr("Pegar\tCtrl+V"), this, [this]() { execute(CommandId::ClipboardPaste, m_activeSide); })
+    add(filesMenu, tr("Pegar\tCtrl+V"), CommandId::ClipboardPaste, Icon::Paste)
         ->setStatusTip(tr("Copia (o mueve, si se cortó) lo que haya en el portapapeles a la carpeta actual"));
-    filesMenu
-        ->addAction(tr("Renombrar\tShift+F6"), this, [this]() { execute(CommandId::QuickRename, m_activeSide); })
-        ->setStatusTip(tr("Renombra el elemento actual de inmediato"));
     filesMenu->addSeparator();
-    filesMenu
-        ->addAction(tr("Crear directorio\tF7"), this,
-                    [this]() { execute(CommandId::CreateDirectory, m_activeSide); })
+    add(filesMenu, tr("Crear directorio\tF7"), CommandId::CreateDirectory, Icon::NewFolder)
         ->setStatusTip(tr("Crea una carpeta nueva en el panel activo"));
-    filesMenu->addAction(tr("Borrar\tF8"), this, [this]() { execute(CommandId::DeleteSelected, m_activeSide); })
+    add(filesMenu, tr("Renombrar\tShift+F6"), CommandId::QuickRename, Icon::Rename)
+        ->setStatusTip(tr("Renombra el elemento actual de inmediato"));
+    add(filesMenu, tr("Borrar\tF8"), CommandId::DeleteSelected, Icon::Delete)
         ->setStatusTip(tr("Envía los archivos marcados (o el actual) a la papelera"));
-    filesMenu
-        ->addAction(tr("Propiedades...\tAlt+Enter"), this,
-                    [this]() { execute(CommandId::FileProperties, m_activeSide); })
+    add(filesMenu, tr("Propiedades...\tAlt+Enter"), CommandId::FileProperties, Icon::Properties)
         ->setStatusTip(tr("Nombre, fechas y atributos del archivo/carpeta actual"));
     filesMenu->addSeparator();
-    filesMenu->addAction(tr("Renombrado múltiple...\tCtrl+M"), this,
-                          [this]() { execute(CommandId::MultiRename, m_activeSide); });
-    filesMenu->addAction(tr("Comparar archivos..."), this,
-                          [this]() { execute(CommandId::CompareFiles, m_activeSide); });
-    filesMenu->addAction(tr("Sumas de verificación (MD5/SHA-256)..."), this,
-                          [this]() { execute(CommandId::ComputeChecksum, m_activeSide); });
-    filesMenu->addAction(tr("Dividir archivo..."), this, [this]() { execute(CommandId::SplitFile, m_activeSide); });
-    filesMenu->addAction(tr("Unir archivos..."), this, [this]() { execute(CommandId::JoinFiles, m_activeSide); });
+    add(filesMenu, tr("Renombrado múltiple...\tCtrl+M"), CommandId::MultiRename, Icon::Rename);
+    add(filesMenu, tr("Comparar archivos..."), CommandId::CompareFiles, Icon::Compare);
+    add(filesMenu, tr("Sumas de verificación (MD5/SHA-256)..."), CommandId::ComputeChecksum);
+    add(filesMenu, tr("Dividir archivo..."), CommandId::SplitFile);
+    add(filesMenu, tr("Unir archivos..."), CommandId::JoinFiles);
     filesMenu->addSeparator();
-    filesMenu
-        ->addAction(tr("Comprimir a ZIP..."), this, [this]() { execute(CommandId::CompressToZip, m_activeSide); })
+    add(filesMenu, tr("Comprimir a ZIP..."), CommandId::CompressToZip, Icon::Zip)
         ->setStatusTip(tr("Crea un archivo .zip con los elementos marcados (o el actual)"));
-    filesMenu->addAction(tr("Comprimir a 7z / tar.gz..."), this,
-                         [this]() { execute(CommandId::CompressToArchive, m_activeSide); });
-    filesMenu->addAction(tr("Extraer aquí"), this, [this]() { execute(CommandId::ExtractHere, m_activeSide); })
+    add(filesMenu, tr("Comprimir a 7z / tar.gz..."), CommandId::CompressToArchive, Icon::Zip);
+    add(filesMenu, tr("Extraer aquí"), CommandId::ExtractHere)
         ->setStatusTip(tr("Extrae el .zip seleccionado a una subcarpeta con su mismo nombre"));
     filesMenu->addSeparator();
-    filesMenu->addAction(tr("Salir\tF10"), this, [this]() { execute(CommandId::Quit, m_activeSide); });
+    add(filesMenu, tr("Salir\tF10"), CommandId::Quit, Icon::Exit);
 
+    // ---- Panel: how you move around and what the panels show (navigation, views, tabs, bookmarks).
+    auto* panelMenu = menu->addMenu(tr("Panel"));
+    add(panelMenu, tr("Atrás\tAlt+Izquierda"), CommandId::NavigateBack, Icon::Back);
+    add(panelMenu, tr("Adelante\tAlt+Derecha"), CommandId::NavigateForward, Icon::Forward);
+    add(panelMenu, tr("Subir a la carpeta padre"), CommandId::ParentDirectory, Icon::Up);
+    add(panelMenu, tr("Refrescar panel"), CommandId::RefreshPanel, Icon::Refresh);
+    panelMenu->addSeparator();
+    add(panelMenu, tr("Marcadores...\tCtrl+D"), CommandId::Bookmarks, Icon::Bookmarks);
+    add(panelMenu, tr("Saltar a directorio (NCD)..."), CommandId::JumpToDirectory, Icon::Folder);
+    add(panelMenu, tr("Abrir ruta de red..."), CommandId::OpenNetworkPath, Icon::Network);
+    add(panelMenu, tr("Filtrar el panel por nombre"), CommandId::QuickFilter, Icon::Filter);
+    panelMenu->addSeparator();
+    auto* viewMenu = panelMenu->addMenu(makeIcon(Icon::View, menuIconColor()), tr("Vista"));
+    viewMenu->menuAction()->setProperty("rcIcon", static_cast<int>(Icon::View));
+    add(viewMenu, tr("Vista breve (nombres en columnas)\tCtrl+F1"), CommandId::ViewBrief);
+    add(viewMenu, tr("Vista media (nombre, tamaño, fecha)\tCtrl+F2"), CommandId::ViewMedium);
+    add(viewMenu, tr("Vista completa\tCtrl+F3"), CommandId::ViewFull);
+    add(viewMenu, tr("Vista de miniaturas\tCtrl+F4"), CommandId::ViewThumbnails);
+    add(panelMenu, tr("Vista rápida (Ctrl+Q)"), CommandId::QuickView, Icon::QuickView);
+    auto* tabsMenu = panelMenu->addMenu(makeIcon(Icon::Tabs, menuIconColor()), tr("Pestañas"));
+    tabsMenu->menuAction()->setProperty("rcIcon", static_cast<int>(Icon::Tabs));
+    add(tabsMenu, tr("Nueva pestaña\tCtrl+T"), CommandId::NewTab);
+    add(tabsMenu, tr("Cerrar pestaña\tCtrl+W"), CommandId::CloseTab);
+    add(tabsMenu, tr("Pestaña siguiente\tCtrl+Tab"), CommandId::NextTab);
+    add(tabsMenu, tr("Pestaña anterior\tCtrl+Shift+Tab"), CommandId::PreviousTab);
+
+    // ---- Comandos: tools that work on folders and disks, then the command line.
     auto* commandsMenu = menu->addMenu(tr("Comandos"));
-    commandsMenu->addAction(tr("Buscar archivos...\tAlt+F7"), this,
-                             [this]() { execute(CommandId::Search, m_activeSide); });
-    commandsMenu->addAction(tr("Saltar a directorio (NCD)..."), this,
-                             [this]() { execute(CommandId::JumpToDirectory, m_activeSide); });
-    commandsMenu->addAction(tr("Abrir ruta de red..."), this,
-                             [this]() { execute(CommandId::OpenNetworkPath, m_activeSide); });
-    commandsMenu->addAction(tr("Marcadores...\tCtrl+D"), this,
-                             [this]() { execute(CommandId::Bookmarks, m_activeSide); });
-    commandsMenu->addAction(tr("Comparar directorios"), this,
-                             [this]() { execute(CommandId::CompareDirectories, m_activeSide); });
-    commandsMenu->addAction(tr("Vista breve (nombres en columnas)	Ctrl+F1"), this,
-                             [this]() { execute(CommandId::ViewBrief, m_activeSide); });
-    commandsMenu->addAction(tr("Vista media (nombre, tamaño, fecha)	Ctrl+F2"), this,
-                             [this]() { execute(CommandId::ViewMedium, m_activeSide); });
-    commandsMenu->addAction(tr("Vista de miniaturas	Ctrl+F4"), this,
-                             [this]() { execute(CommandId::ViewThumbnails, m_activeSide); });
-    commandsMenu->addAction(tr("Vista completa	Ctrl+F3"), this,
-                             [this]() { execute(CommandId::ViewFull, m_activeSide); });
-    commandsMenu->addAction(tr("Copiar desde/hacia servidor FTP/SFTP...	Ctrl+Shift+F"), this,
-                             [this]() { execute(CommandId::RemoteCopy, m_activeSide); });
-    commandsMenu->addAction(tr("Sincronizar directorios...	Ctrl+Shift+S"), this,
-                             [this]() { execute(CommandId::SyncDirectories, m_activeSide); });
-    commandsMenu->addAction(tr("Menú de usuario...\tF2"), this,
-                             [this]() { execute(CommandId::UserMenu, m_activeSide); });
+    add(commandsMenu, tr("Buscar archivos...\tAlt+F7"), CommandId::Search, Icon::Search);
+    add(commandsMenu, tr("Buscar duplicados..."), CommandId::FindDuplicates, Icon::Duplicates);
+    add(commandsMenu, tr("Buscar carpetas vacías..."), CommandId::FindEmptyFolders, Icon::EmptyFolder);
+    add(commandsMenu, tr("Espacio en disco..."), CommandId::DiskUsageAnalyzer, Icon::Disk);
     commandsMenu->addSeparator();
-    commandsMenu->addAction(tr("Espacio en disco..."), this,
-                             [this]() { execute(CommandId::DiskUsageAnalyzer, m_activeSide); });
-    commandsMenu->addAction(tr("Buscar duplicados..."), this, [this]() { execute(CommandId::FindDuplicates, m_activeSide); });
-    commandsMenu->addAction(tr("Buscar carpetas vacías..."), this, [this]() { execute(CommandId::FindEmptyFolders, m_activeSide); });
-    commandsMenu->addAction(tr("Símbolo del sistema aquí"), this,
-                             [this]() { execute(CommandId::OpenCommandPromptHere, m_activeSide); });
+    add(commandsMenu, tr("Comparar directorios"), CommandId::CompareDirectories, Icon::Compare);
+    add(commandsMenu, tr("Sincronizar directorios...\tCtrl+Shift+S"), CommandId::SyncDirectories, Icon::Sync);
+    add(commandsMenu, tr("Copiar desde/hacia servidor FTP/SFTP...\tCtrl+Shift+F"), CommandId::RemoteCopy, Icon::Server);
+    commandsMenu->addSeparator();
+    add(commandsMenu, tr("Menú de usuario...\tF2"), CommandId::UserMenu, Icon::Commands);
+    add(commandsMenu, tr("Símbolo del sistema aquí"), CommandId::OpenCommandPromptHere, Icon::Terminal);
 #if defined(Q_OS_WIN)
-    commandsMenu->addAction(tr("Símbolo del sistema aquí (administrador)"), this,
-                             [this]() { execute(CommandId::OpenCommandPromptHereElevated, m_activeSide); });
+    add(commandsMenu, tr("Símbolo del sistema aquí (administrador)"), CommandId::OpenCommandPromptHereElevated, Icon::Terminal);
 #endif
-    commandsMenu->addAction(tr("Terminal integrado\tCtrl+`"), this,
-                             [this]() { execute(CommandId::ToggleTerminal, m_activeSide); });
-    commandsMenu->addSeparator();
-    commandsMenu->addAction(tr("Nueva pestaña\tCtrl+T"), this, [this]() { execute(CommandId::NewTab, m_activeSide); });
-    commandsMenu->addAction(tr("Cerrar pestaña\tCtrl+W"), this,
-                             [this]() { execute(CommandId::CloseTab, m_activeSide); });
-    commandsMenu->addAction(tr("Pestaña siguiente\tCtrl+Tab"), this,
-                             [this]() { execute(CommandId::NextTab, m_activeSide); });
-    commandsMenu->addAction(tr("Pestaña anterior\tCtrl+Shift+Tab"), this,
-                             [this]() { execute(CommandId::PreviousTab, m_activeSide); });
-    commandsMenu->addSeparator();
-    commandsMenu->addAction(tr("Atrás\tAlt+Izquierda"), this,
-                             [this]() { execute(CommandId::NavigateBack, m_activeSide); });
-    commandsMenu->addAction(tr("Adelante\tAlt+Derecha"), this,
-                             [this]() { execute(CommandId::NavigateForward, m_activeSide); });
+    add(commandsMenu, tr("Terminal integrado\tCtrl+`"), CommandId::ToggleTerminal, Icon::Terminal);
 
     auto* optionsMenu = menu->addMenu(tr("Opciones"));
-    optionsMenu->addAction(tr("Configuración..."), this, [this]() { execute(CommandId::OpenOptions, m_activeSide); });
-    optionsMenu->addAction(tr("Atajos de teclado..."), this, [this]() { execute(CommandId::EditShortcuts, m_activeSide); });
-    optionsMenu->addAction(tr("Botones de la barra de herramientas..."), this, [this]() { execute(CommandId::CustomizeToolbar, m_activeSide); });
+    add(optionsMenu, tr("Configuración..."), CommandId::OpenOptions, Icon::Settings);
+    add(optionsMenu, tr("Atajos de teclado..."), CommandId::EditShortcuts, Icon::Keyboard);
+    add(optionsMenu, tr("Botones de la barra de herramientas..."), CommandId::CustomizeToolbar, Icon::Toolbar);
 
     auto* helpMenu = menu->addMenu(tr("Ayuda"));
-    helpMenu->addAction(tr("Ayuda\tF1"), this, [this]() { execute(CommandId::OpenHelp, m_activeSide); });
-    helpMenu->addAction(tr("Buscar actualizaciones..."), this, [this]() { execute(CommandId::CheckUpdates, m_activeSide); });
+    add(helpMenu, tr("Ayuda\tF1"), CommandId::OpenHelp, Icon::Help);
+    add(helpMenu, tr("Buscar actualizaciones..."), CommandId::CheckUpdates, Icon::Update);
     helpMenu->addAction(tr("Acerca de..."), this, [this]() { openHelp(1); });
 }
 
@@ -809,16 +828,17 @@ void MainWindow::buildToolBar() {
     m_toolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
     QToolBar* toolBar = m_toolBar;
 
-    auto* style = this->style();
-    auto addTool = [&](QStyle::StandardPixmap icon, const QString& tooltip, CommandId cmd) {
-        QAction* action = toolBar->addAction(style->standardIcon(icon), tooltip, this,
+    const QColor iconColor = m_themeManager.current().menuForeground;
+    auto addTool = [&](Icon icon, const QString& tooltip, CommandId cmd) {
+        QAction* action = toolBar->addAction(makeIcon(icon, iconColor), tooltip, this,
                                               [this, cmd]() { execute(cmd, m_activeSide); });
         action->setToolTip(tooltip);
+        action->setProperty("rcIcon", static_cast<int>(icon));
         return action;
     };
 
-    QAction* backAction = addTool(QStyle::SP_ArrowBack, tr("Atrás (Alt+Izquierda)"), CommandId::NavigateBack);
-    QAction* forwardAction = addTool(QStyle::SP_ArrowForward, tr("Adelante (Alt+Derecha)"), CommandId::NavigateForward);
+    QAction* backAction = addTool(Icon::Back, tr("Atrás (Alt+Izquierda)"), CommandId::NavigateBack);
+    QAction* forwardAction = addTool(Icon::Forward, tr("Adelante (Alt+Derecha)"), CommandId::NavigateForward);
     // Small arrow next to Atrás/Adelante: the visited-folder history (of the active tab), nearest
     // first -- jump several steps at once, like a browser's long-press on Back.
     for (const bool back : { true, false }) {
@@ -849,43 +869,39 @@ void MainWindow::buildToolBar() {
             }
         });
     }
-    addTool(QStyle::SP_FileDialogToParent, tr("Subir un nivel (Retroceso)"), CommandId::ParentDirectory);
-    addTool(QStyle::SP_BrowserReload, tr("Refrescar (Ctrl+R) -- vuelve a leer la carpeta, sin perder el cursor ni lo marcado; Ctrl+Shift+R refresca ambos paneles"), CommandId::RefreshPanel);
+    addTool(Icon::Up, tr("Subir un nivel (Retroceso)"), CommandId::ParentDirectory);
+    addTool(Icon::Refresh, tr("Refrescar (Ctrl+R) -- vuelve a leer la carpeta, sin perder el cursor ni lo marcado; Ctrl+Shift+R refresca ambos paneles"), CommandId::RefreshPanel);
     toolBar->addSeparator();
     // The everyday file operations, one click away (the same commands as the function-key bar and the menus).
-    auto addTextTool = [&](const QString& label, const QString& tooltip, CommandId cmd) {
-        QAction* action = toolBar->addAction(textToolIcon(label), tooltip, this, [this, cmd]() { execute(cmd, m_activeSide); });
-        action->setToolTip(tooltip);
-        return action;
-    };
-    addTextTool(QStringLiteral("F3"), tr("Ver el archivo actual (F3)"), CommandId::OpenViewer);
-    addTextTool(QStringLiteral("F4"), tr("Editar el archivo actual (F4)"), CommandId::OpenEditor);
-    addTextTool(QStringLiteral("F5"), tr("Copiar al otro panel (F5)"), CommandId::CopySelected);
-    addTextTool(QStringLiteral("F6"), tr("Mover al otro panel (F6)"), CommandId::MoveSelected);
-    addTextTool(QStringLiteral("↶"), tr("Deshacer (Ctrl+Z)"), CommandId::Undo);
+    addTool(Icon::View, tr("Ver el archivo actual (F3)"), CommandId::OpenViewer);
+    addTool(Icon::Edit, tr("Editar el archivo actual (F4)"), CommandId::OpenEditor);
+    addTool(Icon::Copy, tr("Copiar al otro panel (F5)"), CommandId::CopySelected);
+    addTool(Icon::Move, tr("Mover al otro panel (F6)"), CommandId::MoveSelected);
+    addTool(Icon::Undo, tr("Deshacer (Ctrl+Z)"), CommandId::Undo);
     toolBar->addSeparator();
-    addTool(QStyle::SP_FileDialogNewFolder, tr("Crear directorio... (F7)"), CommandId::CreateDirectory);
-    addTool(QStyle::SP_TrashIcon, tr("Borrar (F8)"), CommandId::DeleteSelected);
+    addTool(Icon::NewFolder, tr("Crear directorio... (F7)"), CommandId::CreateDirectory);
+    addTool(Icon::Delete, tr("Borrar (F8)"), CommandId::DeleteSelected);
     toolBar->addSeparator();
-    addTool(QStyle::SP_FileDialogContentsView, tr("Buscar archivos... (Alt+F7)"), CommandId::Search);
-    addTool(QStyle::SP_DirLinkIcon, tr("Marcadores... (Ctrl+D)"), CommandId::Bookmarks);
-    addTool(QStyle::SP_DriveHDIcon, tr("Espacio en disco..."), CommandId::DiskUsageAnalyzer);
-    addTool(QStyle::SP_ComputerIcon, tr("Terminal integrado (Ctrl+`)"), CommandId::ToggleTerminal);
+    addTool(Icon::Search, tr("Buscar archivos... (Alt+F7)"), CommandId::Search);
+    addTool(Icon::Bookmarks, tr("Marcadores... (Ctrl+D)"), CommandId::Bookmarks);
+    addTool(Icon::Disk, tr("Espacio en disco..."), CommandId::DiskUsageAnalyzer);
+    addTool(Icon::Terminal, tr("Terminal integrado (Ctrl+`)"), CommandId::ToggleTerminal);
     toolBar->addSeparator();
-    addTextTool(QStringLiteral("Q"), tr("Vista rápida del archivo en el otro panel (Ctrl+Q)"), CommandId::QuickView);
-    addTextTool(QStringLiteral("⇄"), tr("Sincronizar directorios (Ctrl+Mayús+S)"), CommandId::SyncDirectories);
-    addTextTool(QStringLiteral("ZIP"), tr("Comprimir a ZIP"), CommandId::CompressToZip);
-    addTextTool(QStringLiteral("FTP"), tr("Copiar desde/hacia un servidor (Ctrl+Mayús+F)"), CommandId::RemoteCopy);
-    addTextTool(QStringLiteral("⇅"), tr("Transferencias en curso"), CommandId::ShowTransfers);
+    addTool(Icon::QuickView, tr("Vista rápida del archivo en el otro panel (Ctrl+Q)"), CommandId::QuickView);
+    addTool(Icon::Sync, tr("Sincronizar directorios (Ctrl+Mayús+S)"), CommandId::SyncDirectories);
+    addTool(Icon::Zip, tr("Comprimir a ZIP"), CommandId::CompressToZip);
+    addTool(Icon::Server, tr("Copiar desde/hacia un servidor (Ctrl+Mayús+F)"), CommandId::RemoteCopy);
+    addTool(Icon::Transfers, tr("Transferencias en curso"), CommandId::ShowTransfers);
     toolBar->addSeparator();
     // The command palette has no CommandId of its own (openCommandPalette() is called
     // directly, not routed through execute()), so it's wired by hand instead of through
     // addTool()'s CommandId-based lambda.
-    QAction* paletteAction = toolBar->addAction(style->standardIcon(QStyle::SP_TitleBarMenuButton),
+    QAction* paletteAction = toolBar->addAction(makeIcon(Icon::Commands, iconColor),
                                                  tr("Paleta de comandos (Ctrl+Shift+P)"), this,
                                                  &MainWindow::openCommandPalette);
+    paletteAction->setProperty("rcIcon", static_cast<int>(Icon::Commands));
     paletteAction->setToolTip(tr("Paleta de comandos (Ctrl+Shift+P)"));
-    addTool(QStyle::SP_FileDialogDetailedView, tr("Configuración..."), CommandId::OpenOptions);
+    addTool(Icon::Settings, tr("Configuración..."), CommandId::OpenOptions);
     tagToolbarActions();
     applyToolbarVisibility();
 
@@ -900,25 +916,6 @@ void MainWindow::buildToolBar() {
             menuAction->menu()->addAction(m_bookmarksBar->toggleViewAction());
     }
     rebuildBookmarksBar();
-}
-
-// A small rounded badge with a short text, for toolbar buttons that have no suitable stock icon.
-// Mid-blue so it reads on both the light and the dark theme.
-QIcon MainWindow::textToolIcon(const QString& text) {
-    QPixmap pixmap(48, 48);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setRenderHint(QPainter::TextAntialiasing);
-    const QColor ink(0x4A, 0x86, 0xC8);
-    painter.setPen(QPen(ink, 3));
-    painter.drawRoundedRect(QRectF(4, 4, 40, 40), 9, 9);
-    QFont font = painter.font();
-    font.setBold(true);
-    font.setPixelSize(text.size() >= 3 ? 17 : (text.size() == 2 ? 20 : 26));
-    painter.setFont(font);
-    painter.drawText(pixmap.rect(), Qt::AlignCenter, text);
-    return QIcon(pixmap);
 }
 
 void MainWindow::rebuildBookmarksBar() {
@@ -1047,6 +1044,7 @@ void MainWindow::applyTheme() {
     m_toolBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 2px; }"
                                              "QToolButton:hover { background-color: %2; }")
                                   .arg(theme.menuBackground.name(), theme.selectionBackground.name()));
+    refreshIcons();
     m_bookmarksBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 3px; }"
                                                   "QToolButton { color: %3; padding: 1px 6px; }"
                                                   "QToolButton:hover { background-color: %2; }"
@@ -1057,6 +1055,21 @@ void MainWindow::applyTheme() {
 
 void MainWindow::retranslateUi() {
     setWindowTitle(tr("RayoCommander"));
+    // Menus and toolbars take their texts when they are built, so build them again in the new language.
+    if (m_toolBar && m_bookmarksBar) {
+        menuBar()->clear();
+        buildAppMenu();
+        removeToolBar(m_toolBar);
+        removeToolBar(m_bookmarksBar);
+        m_toolBar->deleteLater();
+        m_bookmarksBar->deleteLater();
+        m_toolBar = nullptr;
+        m_bookmarksBar = nullptr;
+        buildToolBar();
+        applyTheme();
+        m_toolBar->show();
+        m_bookmarksBar->show();
+    }
     // Panel headers/menus re-query tr() the next time they paint; PanelTableModel's
     // headerData() already calls tr() live, so a viewport update is enough here.
     for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {

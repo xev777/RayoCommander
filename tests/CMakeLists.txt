@@ -29,6 +29,8 @@ add_executable(rc_tests
     input/KeyRemapTest.cpp
     ui/ShortcutsDialogTest.cpp
     ui/NameFilterTest.cpp
+    ui/IconFactoryTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/IconFactory.cpp
     ui/DuplicatesDialogTest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/DuplicatesDialog.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/ShortcutsDialog.cpp
