@@ -77,6 +77,9 @@ public:
 
     /// Toolbar buttons the user chose to hide (stable keys, see MainWindow::toolbarKeys()).
     /// Toolbar buttons show a short text under the icon (default) or only the icon.
+    /// Column widths of a panel side (text made by PanelTableView::widthsState()).
+    QString columnState(core::PanelSide side) const;
+    void setColumnState(core::PanelSide side, const QString& state);
     bool toolbarLabels() const;
     void setToolbarLabels(bool on);
     QStringList hiddenToolbarButtons() const;

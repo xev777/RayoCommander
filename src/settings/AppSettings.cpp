@@ -74,6 +74,14 @@ void AppSettings::setKeyRemaps(const QMap<QString, QString>& remaps) {
         m_settings.setValue(QStringLiteral("keys/remaps"), lines);
 }
 
+QString AppSettings::columnState(core::PanelSide side) const {
+    return m_settings.value(side == core::PanelSide::Left ? QStringLiteral("columns/left") : QStringLiteral("columns/right")).toString();
+}
+
+void AppSettings::setColumnState(core::PanelSide side, const QString& state) {
+    m_settings.setValue(side == core::PanelSide::Left ? QStringLiteral("columns/left") : QStringLiteral("columns/right"), state);
+}
+
 bool AppSettings::toolbarLabels() const {
     return m_settings.value(QStringLiteral("toolbar/labels"), true).toBool();
 }

@@ -486,6 +486,8 @@ void MainWindow::wirePanelSignals(Panel& p, PanelSide side) {
             updateQuickView();
     });
     applyViewMode(p, side);
+    if (const QString saved = m_settings.columnState(side); !saved.isEmpty())
+        p.table->restoreWidths(saved);
     connect(p.table, &QTableView::doubleClicked, this,
             [this, side](const QModelIndex&) { execute(CommandId::EnterDirectory, side); });
     connect(p.brief, &QListView::doubleClicked, this,
@@ -573,6 +575,9 @@ void MainWindow::closeEvent(QCloseEvent* event) {
                 paths << path;
         }
         m_settings.saveSessionSide(side, paths, t.tabBar->currentIndex());
+        const int active = t.tabBar->currentIndex();
+        if (active >= 0 && active < t.tabs.size())
+            m_settings.setColumnState(side, t.tabs[active].table->widthsState());
     }
     m_settings.setWindowGeometry(saveGeometry());
     QMainWindow::closeEvent(event);

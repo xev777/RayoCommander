@@ -28,6 +28,9 @@ public:
     explicit PanelTableView(QWidget* parent = nullptr);
     /// Re-fits the Name column to the free width (call after showing/hiding other columns).
     void fitNameColumn();
+    /// Column widths as text ("<nameCustom>|w0,w1,..", -1 = hidden column) and the way back.
+    QString widthsState() const;
+    void restoreWidths(const QString& state);
 
 signals:
     /// What has been typed so far for "jump to the file starting with ..." (shown in the status bar).

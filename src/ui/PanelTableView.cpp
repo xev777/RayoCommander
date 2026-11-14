@@ -56,6 +56,31 @@ void PanelTableView::fitNameColumn() {
     }
 }
 
+QString PanelTableView::widthsState() const {
+    QStringList widths;
+    for (int col = 0; model() && col < model()->columnCount(); ++col)
+        widths << QString::number(isColumnHidden(col) ? -1 : columnWidth(col));
+    return QStringLiteral("%1|%2").arg(m_nameCustom ? 1 : 0).arg(widths.join(QLatin1Char(',')));
+}
+
+void PanelTableView::restoreWidths(const QString& state) {
+    const QStringList parts = state.split(QLatin1Char('|'));
+    if (parts.size() != 2 || !model())
+        return;
+    const QStringList widths = parts[1].split(QLatin1Char(','));
+    if (widths.size() != model()->columnCount())
+        return;
+    m_fitting = true;
+    for (int col = 0; col < widths.size(); ++col) {
+        const int w = widths[col].toInt();
+        if (w >= 20 && w <= 4000 && (col != PanelTableModel::NameColumn || parts[0] == QLatin1String("1")))
+            setColumnWidth(col, w);
+    }
+    m_fitting = false;
+    m_nameCustom = parts[0] == QLatin1String("1");
+    fitNameColumn();
+}
+
 void PanelTableView::resizeEvent(QResizeEvent* event) {
     QTableView::resizeEvent(event);
     fitNameColumn();
