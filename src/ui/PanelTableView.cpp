@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/PanelTableView.h"
+#include "ui/PanelHeaderView.h"
 #include "ui/PanelTableModel.h"
 
 #include <QApplication>
@@ -10,11 +11,13 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QResizeEvent>
+#include <QWheelEvent>
 #include <QRubberBand>
 
 namespace rc::ui {
 
 PanelTableView::PanelTableView(QWidget* parent) : QTableView(parent) {
+    setHorizontalHeader(new PanelHeaderView(Qt::Horizontal, this));
     setSelectionBehavior(QAbstractItemView::SelectRows);
     setSelectionMode(QAbstractItemView::SingleSelection);
     setDragEnabled(true);
@@ -79,6 +82,17 @@ void PanelTableView::restoreWidths(const QString& state) {
     m_fitting = false;
     m_nameCustom = parts[0] == QLatin1String("1");
     fitNameColumn();
+}
+
+void PanelTableView::wheelEvent(QWheelEvent* event) {
+    // Ctrl + wheel changes the size of the panels' letters (like in a browser).
+    if (event->modifiers() & Qt::ControlModifier) {
+        emit commandRequested(event->angleDelta().y() > 0 ? core::CommandId::PanelFontLarger
+                                                          : core::CommandId::PanelFontSmaller);
+        event->accept();
+        return;
+    }
+    QTableView::wheelEvent(event);
 }
 
 void PanelTableView::resizeEvent(QResizeEvent* event) {

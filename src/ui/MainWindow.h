@@ -224,6 +224,7 @@ private:
     /// find/replace-pattern machinery openMultiRename() (Ctrl+M) offers for renaming many
     /// files at once.
     void quickRename();
+    void commitRename(core::PanelSide side, const QString& oldName, const QString& newName);
     void createDirectory();
     void deleteSelected();
     void openFileProperties();

@@ -82,6 +82,14 @@ void AppSettings::setColumnState(core::PanelSide side, const QString& state) {
     m_settings.setValue(side == core::PanelSide::Left ? QStringLiteral("columns/left") : QStringLiteral("columns/right"), state);
 }
 
+int AppSettings::panelFontDelta() const {
+    return qBound(-3, m_settings.value(QStringLiteral("panels/fontDelta"), 0).toInt(), 8);
+}
+
+void AppSettings::setPanelFontDelta(int delta) {
+    m_settings.setValue(QStringLiteral("panels/fontDelta"), qBound(-3, delta, 8));
+}
+
 bool AppSettings::toolbarLabels() const {
     return m_settings.value(QStringLiteral("toolbar/labels"), true).toBool();
 }

@@ -25,6 +25,7 @@ set(RC_UI_SOURCES
     EmptyFoldersDialog.cpp
     ToolbarButtonsDialog.cpp
     IconFactory.cpp
+    PanelHeaderView.cpp
     HelpDialog.cpp
     DriveBar.cpp
     ZipOperations.cpp

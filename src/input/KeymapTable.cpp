@@ -11,6 +11,10 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::Key_F1), CommandId::OpenHelp },
         { QKeySequence(Qt::Key_F2), CommandId::QuickRename }, // as in Windows Explorer
         { QKeySequence(Qt::Key_F11), CommandId::ToggleFullScreen },
+        { QKeySequence(Qt::CTRL | Qt::Key_Plus), CommandId::PanelFontLarger },
+        { QKeySequence(Qt::CTRL | Qt::Key_Equal), CommandId::PanelFontLarger },
+        { QKeySequence(Qt::CTRL | Qt::Key_Minus), CommandId::PanelFontSmaller },
+        { QKeySequence(Qt::CTRL | Qt::Key_0), CommandId::PanelFontReset },
         { QKeySequence(Qt::Key_F12), CommandId::UserMenu },   // own commands (was F2)
         { QKeySequence(Qt::ALT | Qt::Key_Up), CommandId::ParentDirectory },
         { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N), CommandId::CreateDirectory },

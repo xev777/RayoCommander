@@ -23,6 +23,7 @@
 #include "operations/ConflictScan.h"
 #include "operations/ArchiveCreate.h"
 #include "ui/IconFactory.h"
+#include "ui/PanelHeaderView.h"
 #include "ui/ShortcutsDialog.h"
 #include "ui/DuplicatesDialog.h"
 #include "ui/EmptyFoldersDialog.h"
@@ -62,6 +63,8 @@
 #include <QHBoxLayout>
 #include <QHash>
 #include <QHeaderView>
+#include <QKeyEvent>
+#include <functional>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
@@ -814,6 +817,10 @@ void MainWindow::buildAppMenu() {
     add(optionsMenu, tr("Configuración..."), CommandId::OpenOptions, Icon::Settings);
     add(optionsMenu, tr("Atajos de teclado..."), CommandId::EditShortcuts, Icon::Keyboard);
     add(optionsMenu, tr("Botones de la barra de herramientas..."), CommandId::CustomizeToolbar, Icon::Toolbar);
+    auto* fontMenu = optionsMenu->addMenu(tr("Tamaño de letra de los paneles"));
+    add(fontMenu, tr("Más grande	Ctrl++"), CommandId::PanelFontLarger);
+    add(fontMenu, tr("Más pequeña	Ctrl+-"), CommandId::PanelFontSmaller);
+    add(fontMenu, tr("Tamaño original	Ctrl+0"), CommandId::PanelFontReset);
     QAction* labelsAction = optionsMenu->addAction(tr("Botones con texto e iconos"));
     labelsAction->setCheckable(true);
     labelsAction->setChecked(m_settings.toolbarLabels());
@@ -1006,12 +1013,26 @@ void MainWindow::rebuildBookmarksBar() {
 
 void MainWindow::applyTheme() {
     const Theme& theme = m_themeManager.current();
+    // The panels' letters can be made bigger/smaller (Ctrl+wheel, Ctrl++/-); the rest of the window keeps the theme's size.
+    Theme panelTheme = theme;
+    if (panelTheme.monospaceFont.pointSize() > 0)
+        panelTheme.monospaceFont.setPointSize(qBound(7, panelTheme.monospaceFont.pointSize() + m_settings.panelFontDelta(), 24));
 
     for (PanelSide side : { PanelSide::Left, PanelSide::Right }) {
         PanelTabs& t = panelTabs(side);
         // Only the active tab of each side shows the "which panel is active" styling; every
         // OTHER tab (including background tabs on the currently-focused side) is painted as
         // inactive, since it isn't the one the keyboard is pointed at.
+        t.tabBar->setStyleSheet(QStringLiteral(
+            "QTabBar { background-color: %1; }"
+            "QTabBar::tab { background-color: %1; color: %2; padding: 5px 12px; border: 1px solid %4; border-bottom: none; }"
+            "QTabBar::tab:selected { background-color: %3; color: %5; }"
+            "QTabBar::tab:hover:!selected { background-color: %4; }")
+                                    .arg(theme.menuBackground.name(), theme.menuForeground.name(), theme.selectionBackground.name(),
+                                         theme.inactivePanelBorder.name(), theme.selectionForeground.name()));
+        t.newTabButton->setStyleSheet(QStringLiteral("QToolButton { background-color: %1; color: %2; border: none; padding: 4px 10px; }"
+                                                      "QToolButton:hover { background-color: %3; }")
+                                          .arg(theme.menuBackground.name(), theme.menuForeground.name(), theme.selectionBackground.name()));
         for (int i = 0; i < t.tabs.size(); ++i) {
             Panel& p = t.tabs[i];
             const bool active = side == m_activeSide && i == t.activeIndex;
@@ -1020,7 +1041,7 @@ void MainWindow::applyTheme() {
                                         .arg(theme.panelBackground.name(), border.name()));
             p.pathLabel->setStyleSheet(QStringLiteral("color: %1; background-color: %2;")
                                             .arg(theme.menuForeground.name(), theme.menuBackground.name()));
-            p.pathLabel->setFont(theme.monospaceFont);
+            p.pathLabel->setFont(panelTheme.monospaceFont);
             // The "which panel is active" light: a bright green dot for the active panel, a
             // dim gray one for the other -- an explicit indicator alongside the border-color
             // change, for at-a-glance clarity independent of theme/border contrast.
@@ -1028,13 +1049,16 @@ void MainWindow::applyTheme() {
                 QStringLiteral("background-color: %1; border-radius: 6px; border: 1px solid %2;")
                     .arg(active ? QStringLiteral("#2ECC40") : QStringLiteral("#777777"), theme.menuBackground.name()));
             p.driveBar->setTheme(theme);
+            static_cast<PanelHeaderView*>(p.table->horizontalHeader())->setArrowColor(theme.menuForeground);
             p.table->setStyleSheet(QStringLiteral("QTableView { background-color: %1; }"
                                                   "QHeaderView::section { background-color: %2; color: %3; border: none;"
-                                                  " border-right: 1px solid %4; padding: 2px 4px; }")
+                                                  " border-right: 1px solid %4; padding: 2px 4px; }"
+                                                  "QHeaderView::up-arrow, QHeaderView::down-arrow { image: none; width: 0px; height: 0px; }")
                                        .arg(theme.panelBackground.name(), theme.menuBackground.name(),
                                             theme.menuForeground.name(), theme.inactivePanelBorder.name()));
             p.brief->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
-            p.delegate->setTheme(theme);
+            p.delegate->setTheme(panelTheme);
+            p.table->horizontalHeader()->setFont(panelTheme.monospaceFont);
             p.delegate->setCompact(m_settings.compactPanels());
             // Row heights are cached from the delegate's sizeHint() the first time each
             // row is laid out; a plain viewport repaint won't re-query them, so a
@@ -1553,6 +1577,16 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::UserMenu:
         openUserMenu();
         break;
+    case CommandId::PanelFontLarger:
+    case CommandId::PanelFontSmaller:
+    case CommandId::PanelFontReset: {
+        const int delta = command == CommandId::PanelFontLarger ? m_settings.panelFontDelta() + 1
+                          : command == CommandId::PanelFontSmaller ? m_settings.panelFontDelta() - 1 : 0;
+        m_settings.setPanelFontDelta(delta);
+        applyTheme();
+        statusBar()->showMessage(tr("Tamaño de letra de los paneles: %1").arg(m_themeManager.current().monospaceFont.pointSize() + m_settings.panelFontDelta()), 2000);
+        break;
+    }
     case CommandId::ToggleFullScreen:
         if (isFullScreen())
             showNormal();
@@ -1958,6 +1992,42 @@ void MainWindow::pasteFromClipboard() {
     startTransfer(paths, destination.model->currentPath(), move, m_activeSide, std::nullopt, description);
 }
 
+namespace {
+// The edit box used to rename a file in place: Enter/clicking away apply, Esc cancels.
+class InlineRenameEdit : public QLineEdit {
+public:
+    using QLineEdit::QLineEdit;
+    std::function<void(bool)> onDone;
+
+protected:
+    void keyPressEvent(QKeyEvent* event) override {
+        if (event->key() == Qt::Key_Escape) {
+            finish(false);
+            return;
+        }
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+            finish(true);
+            return;
+        }
+        QLineEdit::keyPressEvent(event);
+    }
+    void focusOutEvent(QFocusEvent* event) override {
+        QLineEdit::focusOutEvent(event);
+        finish(true);
+    }
+
+private:
+    void finish(bool commit) {
+        if (m_done)
+            return;
+        m_done = true;
+        if (onDone)
+            onDone(commit);
+    }
+    bool m_done = false;
+};
+} // namespace
+
 void MainWindow::quickRename() {
     Panel& p = panel(m_activeSide);
     // As in Explorer: F2 with several items marked renames them as a batch.
@@ -1973,12 +2043,41 @@ void MainWindow::quickRename() {
         return;
 
     const QString oldName = p.model->entryAt(row).name;
-    bool ok = false;
-    const QString newName =
-        QInputDialog::getText(this, tr("Renombrar"), tr("Nuevo nombre:"), QLineEdit::Normal, oldName, &ok);
-    if (!ok || newName.isEmpty() || newName == oldName)
+    const PanelSide side = m_activeSide;
+    const QRect cell = p.view->visualRect(p.model->index(row, PanelTableModel::NameColumn));
+    if (!cell.isValid())
         return;
 
+    // Rename in place, as Explorer does: an edit box over the name (without its extension selected), Enter
+    // applies, Esc cancels, clicking elsewhere applies.
+    auto* edit = new InlineRenameEdit(p.view->viewport());
+    edit->setText(oldName);
+    QFont font = m_themeManager.current().monospaceFont;
+    if (font.pointSize() > 0)
+        font.setPointSize(qBound(7, font.pointSize() + m_settings.panelFontDelta(), 24));
+    edit->setFont(font);
+    const Theme& theme = m_themeManager.current();
+    edit->setStyleSheet(QStringLiteral("QLineEdit { background-color: %1; color: %2; border: 1px solid %3; selection-background-color: %3; selection-color: %4; }")
+                            .arg(theme.panelBackground.name(), theme.panelForeground.name(), theme.activePanelBorder.name(), theme.selectionForeground.name()));
+    const int left = cell.left() + (theme.showIcons ? 22 : 2);
+    const int width = qMax(220, qMin(cell.right() - left, p.view->viewport()->width() - left));
+    edit->setGeometry(left, cell.top(), qMin(width, qMax(120, p.view->viewport()->width() - left)), qMax(cell.height(), edit->sizeHint().height()));
+    const bool isDir = p.model->entryAt(row).isDir;
+    const int baseLength = isDir ? oldName.size() : QFileInfo(oldName).completeBaseName().size();
+    edit->show();
+    edit->setFocus();
+    edit->setSelection(0, baseLength > 0 ? baseLength : oldName.size());
+    edit->onDone = [this, side, oldName, edit](bool commit) {
+        const QString newName = edit->text();
+        edit->deleteLater();
+        panel(side).view->setFocus();
+        if (commit && !newName.isEmpty() && newName != oldName)
+            commitRename(side, oldName, newName);
+    };
+}
+
+void MainWindow::commitRename(PanelSide side, const QString& oldName, const QString& newName) {
+    Panel& p = panel(side);
     const QDir dir(p.model->currentPath());
     const QString oldPath = dir.filePath(oldName);
     const QString newPath = dir.filePath(newName);
@@ -2015,7 +2114,7 @@ void MainWindow::quickRename() {
     m_undoManager.push(std::move(undo));
     updateUndoAction();
 
-    navigateTo(m_activeSide, p.model->currentPath());
+    navigateTo(side, p.model->currentPath());
 }
 
 void MainWindow::createDirectory() {
@@ -3304,6 +3403,9 @@ QVector<CommandPaletteEntry> MainWindow::paletteEntries() {
         { CommandId::CustomizeToolbar, tr("Botones de la barra de herramientas..."), {} },
         { CommandId::QuickFilter, tr("Filtrar el panel por nombre"), {} },
         { CommandId::ToggleFullScreen, tr("Pantalla completa (F11)"), {} },
+        { CommandId::PanelFontLarger, tr("Letra de los paneles más grande (Ctrl++)"), {} },
+        { CommandId::PanelFontSmaller, tr("Letra de los paneles más pequeña (Ctrl+-)"), {} },
+        { CommandId::PanelFontReset, tr("Letra de los paneles: tamaño original (Ctrl+0)"), {} },
         { CommandId::FindDuplicates, tr("Buscar duplicados..."), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
         { CommandId::RefreshAll, tr("Refrescar ambos paneles (Ctrl+Shift+R)"), {} },

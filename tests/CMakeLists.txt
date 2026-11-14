@@ -45,6 +45,7 @@ add_executable(rc_tests
     ui/TranslationCatalogTest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/HelpContent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelTableView.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelHeaderView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelViewLogic.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelBriefView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/PanelTableModel.cpp

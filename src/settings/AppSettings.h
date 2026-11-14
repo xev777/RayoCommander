@@ -80,6 +80,9 @@ public:
     /// Column widths of a panel side (text made by PanelTableView::widthsState()).
     QString columnState(core::PanelSide side) const;
     void setColumnState(core::PanelSide side, const QString& state);
+    /// Points added to (or taken from) the panels' letters, -3..+8 (0 = the theme's size).
+    int panelFontDelta() const;
+    void setPanelFontDelta(int delta);
     bool toolbarLabels() const;
     void setToolbarLabels(bool on);
     QStringList hiddenToolbarButtons() const;
