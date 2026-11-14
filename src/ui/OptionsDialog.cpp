@@ -49,6 +49,7 @@ OptionsDialog::OptionsDialog(settings::AppSettings& settings, QWidget* parent)
     m_themeCombo->addItem(tr("Automático (según el sistema)"), QStringLiteral("auto"));
     m_themeCombo->addItem(tr("Clásico (retro DOS)"), QStringLiteral("classic"));
     m_themeCombo->addItem(tr("Oscuro"), QStringLiteral("dark"));
+    m_themeCombo->addItem(tr("Gris (intermedio)"), QStringLiteral("gray"));
     m_themeCombo->addItem(tr("Claro (estilo Windows)"), QStringLiteral("light"));
     m_themeCombo->setToolTip(
         tr("\"Automático\" sigue el modo claro/oscuro de Windows, macOS o Linux, y cambia solo "

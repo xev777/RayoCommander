@@ -174,7 +174,15 @@ QList<HelpTopic> build() {
             "<li><b>Completa</b> (Ctrl+F3): además extensión y atributos. Clic en la cabecera ordena.</li>\n"
             "<li><b>Miniaturas</b> (Ctrl+F4): vista previa de imágenes (JPG, PNG, GIF, BMP, WebP, TIFF según el equipo).</li>\n"
             "</ul>\n"
-            "<p>Se recuerda el modo de cada lado. La selección y el cursor se conservan al cambiar de modo.</p>"));
+            "<p>Se recuerda el modo de cada lado. La selección y el cursor se conservan al cambiar de modo.</p>\n"
+            "<h3>Zoom de las letras de los paneles</h3>\n"
+            "<p>Hace más grandes o más pequeñas las letras de los paneles (nombres, tamaños, fechas), sin cambiar menús ni barras. Hay tres formas, y todas hacen lo mismo:</p>\n"
+            "<ul>\n"
+            "<li><b>Ctrl + rueda del ratón</b> sobre un panel: hacia arriba agranda, hacia abajo achica.</li>\n"
+            "<li><b>Teclado:</b> Ctrl++ (más grande), Ctrl+- (más pequeña) y Ctrl+0 (tamaño original).</li>\n"
+            "<li><b>Lista de zoom</b> en la barra de estado (abajo a la derecha): elige un valor predefinido (70 %, 80 %… hasta 180 %).</li>\n"
+            "</ul>\n"
+            "<p>El zoom tiene un mínimo y un máximo (de −3 a +8 puntos sobre el tamaño del tema) para que el texto nunca quede ilegible ni desborde. Se recuerda al cerrar el programa.</p>"));
 
     add(t, "quickview",
         QT_TRANSLATE_NOOP("HelpContent", "Vista rápida (Ctrl+Q)"),
@@ -284,7 +292,7 @@ QList<HelpTopic> build() {
         QT_TRANSLATE_NOOP("HelpContent", "Apariencia, comportamiento y atajos."),
         QT_TRANSLATE_NOOP("HelpContent",
             "<p><b>Opciones → Configuración…</b> permite elegir: hilos de copia (F5), qué hacer si el archivo ya existe («Preguntar» por defecto),\n"
-            "tema (Automático, Clásico retro DOS, Oscuro, Claro), idioma (Español/English o un paquete .qm propio), nivel de compresión ZIP,\n"
+            "tema (Automático, Clásico retro DOS, Oscuro, Gris, Claro), idioma (Español/English o un paquete .qm propio), nivel de compresión ZIP,\n"
             "mostrar archivos ocultos, restaurar pestañas al iniciar y modo compacto (letra pequeña, más filas).</p>\n"
             "<p>La terminal integrada (Ctrl+`) abre una línea de comandos en la carpeta del panel activo.</p>\n"
             "<p><b>Ayuda → Buscar actualizaciones…</b> pregunta a GitHub (solo cuando tú lo pides) si hay una versión nueva; nunca descarga ni instala nada por sí sola: como mucho abre la página de descargas.</p>\n"

@@ -9,6 +9,7 @@ namespace rc::ui {
 /// different data fed into the same Theme struct (spec section 7: "Theme definitions
 /// shall be separate from core application logic").
 Theme modernDarkTheme();
+Theme modernGrayTheme();
 Theme modernLightTheme();
 
 } // namespace rc::ui

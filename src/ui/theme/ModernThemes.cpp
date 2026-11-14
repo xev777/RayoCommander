@@ -40,6 +40,31 @@ Theme modernDarkTheme() {
     return theme;
 }
 
+Theme modernGrayTheme() {
+    Theme theme;
+    theme.id = QStringLiteral("gray");
+    theme.displayName = QStringLiteral("Gris");
+
+    // Between Oscuro and Claro: a neutral gray (30% white) with light text.
+    theme.panelBackground = QColor(0x4D, 0x4D, 0x4D);
+    theme.panelForeground = QColor(0xEC, 0xEC, 0xEC);
+    theme.menuBackground = QColor(0x3A, 0x3A, 0x3A);
+    theme.menuForeground = QColor(0xFF, 0xFF, 0xFF);
+    theme.selectionBackground = QColor(0x3D, 0x6F, 0xA8);
+    theme.selectionForeground = QColor(0xFF, 0xFF, 0xFF);
+    theme.markedBackground = QColor(0x8A, 0x61, 0x00);
+    theme.markedForeground = QColor(0xFF, 0xFF, 0xFF);
+    theme.activePanelBorder = QColor(0x7A, 0xB0, 0xE8);
+    theme.inactivePanelBorder = QColor(0x68, 0x68, 0x68);
+    theme.dirForeground = QColor(0x9A, 0xE0, 0xCC);
+    theme.hiddenForeground = QColor(0xA8, 0xA8, 0xA8);
+    theme.systemForeground = QColor(0xFF, 0x8A, 0x80);
+
+    theme.monospaceFont = systemUiFont();
+    theme.showIcons = true;
+    return theme;
+}
+
 Theme modernLightTheme() {
     Theme theme;
     theme.id = QStringLiteral("light");

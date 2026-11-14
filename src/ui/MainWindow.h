@@ -26,6 +26,7 @@ class CopyJob;
 
 class QAction;
 class QFileSystemWatcher;
+class QComboBox;
 class QFrame;
 class QLabel;
 class QLineEdit;
@@ -307,6 +308,7 @@ private:
     QToolBar* m_bookmarksBar = nullptr;
     filesystem::FileIndex* m_fileIndex = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
+    QComboBox* m_zoomCombo = nullptr; // panel letter size (same as Ctrl+wheel)
     QPointer<operations::CopyJob> m_activeJob;
     TransferQueueDialog* m_transferQueue = nullptr; // lazily created on the first F5/F6
     // Whether each currently in-flight CopyJob is a move (vs. a copy), and which side is

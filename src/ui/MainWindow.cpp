@@ -62,7 +62,9 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHash>
+#include <QComboBox>
 #include <QHeaderView>
+#include <QSignalBlocker>
 #include <QKeyEvent>
 #include <functional>
 #include <QInputDialog>
@@ -173,6 +175,8 @@ bool isKnownImageExtension(const QString& suffix) {
 Theme themeById(const QString& id) {
     if (id == QLatin1String("dark"))
         return modernDarkTheme();
+    if (id == QLatin1String("gray"))
+        return modernGrayTheme();
     if (id == QLatin1String("light"))
         return modernLightTheme();
     if (id == QLatin1String("auto")) {
@@ -414,6 +418,16 @@ void MainWindow::buildUi() {
     m_freeSpaceLabel = new QLabel(this);
     m_freeSpaceLabel->setToolTip(tr("Espacio libre en la unidad del panel activo"));
     statusBar()->addPermanentWidget(m_freeSpaceLabel);
+    // Zoom of the panels' letters: predefined steps between a minimum and a maximum (same as Ctrl+wheel).
+    m_zoomCombo = new QComboBox(this);
+    m_zoomCombo->setToolTip(tr("Zoom de las letras de los paneles (también Ctrl+rueda del ratón, Ctrl++, Ctrl+-, Ctrl+0)"));
+    for (int delta = -3; delta <= 8; ++delta)
+        m_zoomCombo->addItem(QString(), delta);
+    connect(m_zoomCombo, &QComboBox::activated, this, [this](int index) {
+        m_settings.setPanelFontDelta(m_zoomCombo->itemData(index).toInt());
+        applyTheme();
+    });
+    statusBar()->addPermanentWidget(m_zoomCombo);
     statusBar()->setVisible(true);
 }
 
@@ -1015,6 +1029,15 @@ void MainWindow::applyTheme() {
     const Theme& theme = m_themeManager.current();
     // The panels' letters can be made bigger/smaller (Ctrl+wheel, Ctrl++/-); the rest of the window keeps the theme's size.
     Theme panelTheme = theme;
+    if (m_zoomCombo) {
+        // Labels are percentages of the theme's own size; the combo follows Ctrl+wheel / keys too.
+        const int base = qMax(1, theme.monospaceFont.pointSize());
+        const QSignalBlocker blocker(m_zoomCombo);
+        for (int i = 0; i < m_zoomCombo->count(); ++i)
+            m_zoomCombo->setItemText(i, QStringLiteral("%1 %").arg(qRound((base + m_zoomCombo->itemData(i).toInt()) * 100.0 / base)));
+        const int at = m_zoomCombo->findData(m_settings.panelFontDelta());
+        m_zoomCombo->setCurrentIndex(at >= 0 ? at : m_zoomCombo->findData(0));
+    }
     if (panelTheme.monospaceFont.pointSize() > 0)
         panelTheme.monospaceFont.setPointSize(qBound(7, panelTheme.monospaceFont.pointSize() + m_settings.panelFontDelta(), 24));
 

@@ -12,7 +12,7 @@ el ratón.</p>
 ventana «Transferencias»; nada bloquea la interfaz.</p><h2 id="keys">Teclas y atajos</h2><h3>Teclas de función</h3>
 <table cellpadding="3">
 <tr><td><b>F1</b></td><td>Ayuda (esta ventana)</td></tr>
-<tr><td><b>F2</b></td><td>Renombrar (como en el Explorador; con varios marcados abre el renombrado múltiple)</td></tr>
+<tr><td><b>F2</b></td><td>Renombrar en el mismo lugar (como en el Explorador; con varios marcados abre el renombrado múltiple)</td></tr>
 <tr><td><b>F3</b> / <b>F4</b></td><td>Ver (texto/hex) / Editar</td></tr>
 <tr><td><b>F5</b> / <b>F6</b></td><td>Copiar / Mover al panel contrario</td></tr>
 <tr><td><b>Mayús+F6</b></td><td>Renombrar rápido</td></tr>
@@ -56,6 +56,7 @@ ventana «Transferencias»; nada bloquea la interfaz.</p><h2 id="keys">Teclas y 
 <tr><td><b>Ctrl+R</b> / <b>Ctrl+Mayús+R</b></td><td>Refrescar el panel / los dos</td></tr>
 <tr><td><b>Alt+Enter</b></td><td>Propiedades</td></tr>
 <tr><td><b>Ctrl+`</b></td><td>Mostrar/ocultar la terminal</td></tr>
+<tr><td><b>Ctrl++</b> / <b>Ctrl+-</b> / <b>Ctrl+0</b></td><td>Letra de los paneles más grande / más pequeña / original (también Ctrl+rueda del ratón); se recuerda al cerrar</td></tr>
 </table>
 <h3>En el editor (F4)</h3>
 <table cellpadding="3">
@@ -113,7 +114,15 @@ puedes pausar, cancelar o quitar filas.</p>
 <li><b>Completa</b> (Ctrl+F3): además extensión y atributos. Clic en la cabecera ordena.</li>
 <li><b>Miniaturas</b> (Ctrl+F4): vista previa de imágenes (JPG, PNG, GIF, BMP, WebP, TIFF según el equipo).</li>
 </ul>
-<p>Se recuerda el modo de cada lado. La selección y el cursor se conservan al cambiar de modo.</p><h2 id="quickview">Vista rápida (Ctrl+Q)</h2><p><b>Qué hace:</b> convierte el panel contrario en una vista previa del archivo donde está el cursor: texto, imágenes,
+<p>Se recuerda el modo de cada lado. La selección y el cursor se conservan al cambiar de modo.</p>
+<h3>Zoom de las letras de los paneles</h3>
+<p>Hace más grandes o más pequeñas las letras de los paneles (nombres, tamaños, fechas), sin cambiar menús ni barras. Hay tres formas, y todas hacen lo mismo:</p>
+<ul>
+<li><b>Ctrl + rueda del ratón</b> sobre un panel: hacia arriba agranda, hacia abajo achica.</li>
+<li><b>Teclado:</b> Ctrl++ (más grande), Ctrl+- (más pequeña) y Ctrl+0 (tamaño original).</li>
+<li><b>Lista de zoom</b> en la barra de estado (abajo a la derecha): elige un valor predefinido (70 %, 80 %… hasta 180 %).</li>
+</ul>
+<p>El zoom tiene un mínimo y un máximo (de −3 a +8 puntos sobre el tamaño del tema) para que el texto nunca quede ilegible ni desborde. Se recuerda al cerrar el programa.</p><h2 id="quickview">Vista rápida (Ctrl+Q)</h2><p><b>Qué hace:</b> convierte el panel contrario en una vista previa del archivo donde está el cursor: texto, imágenes,
 y para las carpetas, cuántos elementos tienen. Al mover el cursor, la vista se actualiza sola. Ctrl+Q otra vez vuelve a la lista.</p>
 <p><b>Ejemplo:</b> recorre una carpeta de fotos con las flechas y ve cada una en grande sin abrirla.</p>
 <p><i>Límites:</i> del texto lee solo los primeros 64 KB; los archivos binarios se indican como tales (para verlos en hex usa F3); las imágenes se decodifican reducidas para ahorrar memoria.</p><h2 id="sync">Sincronizar directorios (Ctrl+Mayús+S)</h2><p><b>Para qué sirve:</b> dejar dos carpetas iguales (una copia de seguridad, un disco externo…).</p>
@@ -169,7 +178,7 @@ Para un solo archivo usa <b>F2</b> (o Mayús+F6): renombrar rápido.</p>
 <li><b>Reintentar:</b> en una fila terminada con omitidos o errores, el botón «Reintentar» repite la misma operación con otra opción (sobrescribir solo si es más nuevo, conservar ambos o sobrescribir todos).</li>
 <li><b>Omitidos</b> no son errores: son archivos que ya existían en el destino y se dejaron como estaban. «Si el archivo ya existe» (arriba) elige qué hacer en las próximas copias: saltar, sobrescribir, conservar ambos, sobrescribir solo si es más nuevo o preguntar.</li>
 </ul><h2 id="settings">Configuración y temas</h2><p><b>Opciones → Configuración…</b> permite elegir: hilos de copia (F5), qué hacer si el archivo ya existe («Preguntar» por defecto),
-tema (Automático, Clásico retro DOS, Oscuro, Claro), idioma (Español/English o un paquete .qm propio), nivel de compresión ZIP,
+tema (Automático, Clásico retro DOS, Oscuro, Gris, Claro), idioma (Español/English o un paquete .qm propio), nivel de compresión ZIP,
 mostrar archivos ocultos, restaurar pestañas al iniciar y modo compacto (letra pequeña, más filas).</p>
 <p>La terminal integrada (Ctrl+`) abre una línea de comandos en la carpeta del panel activo.</p>
 <p><b>Ayuda → Buscar actualizaciones…</b> pregunta a GitHub (solo cuando tú lo pides) si hay una versión nueva; nunca descarga ni instala nada por sí sola: como mucho abre la página de descargas.</p>
