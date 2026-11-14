@@ -86,7 +86,7 @@ con el logo de la aplicación, igual que RayoCopy.
 **Estilo Norton Commander 5.51:**
 - **F1 — Ayuda**: referencia de todas las teclas, más una pestaña **Acerca de** (versión,
   licencia, créditos).
-- **F2 — Menú de usuario**: comandos personalizados (etiqueta + línea de comando) que se
+- **F12 — Menú de usuario**: comandos personalizados (etiqueta + línea de comando) que se
   ejecutan en la carpeta del panel activo. Editable desde el propio menú.
 - **F3 — Ver**: visor de solo lectura — texto, hexadecimal, o la imagen en sí para
   cualquier formato que Qt sepa decodificar en este build (PNG/JPEG/GIF/BMP/ICO/SVG...,
@@ -337,7 +337,7 @@ Revisión propia sobre todo lo agregado en las últimas fases (no un audit exter
   cubierto en Propiedades, pero sin esa protección. Corregido con la misma regla (rechaza
   `/` y `\` en el nombre resultante, marcado en rojo en la vista previa antes de aplicar
   nada); es el hallazgo concreto de esta revisión de seguridad, no solo teoría.
-- **Línea de comandos / F2 Menú de usuario**: ejecutan lo que el usuario escribe a
+- **Línea de comandos / F12 Menú de usuario**: ejecutan lo que el usuario escribe a
   propósito, en su propia terminal/shell local — mismo modelo de confianza que abrir una
   terminal manualmente, no una superficie nueva de "inyección" (el texto nunca viene de
   una fuente externa/remota).
@@ -643,3 +643,9 @@ bienvenida, en las propiedades del `.exe` y en el instalador. Software de tercer
 ## Licencia
 
 [GPLv3](LICENSE).
+
+## Teclas como el Explorador, barra con texto, columnas, renombrado inteligente
+- **F2** renombra (con varios marcados abre el renombrado múltiple); **F12** es ahora el Menú de usuario (antes F2); **F11** pantalla completa; **Alt+Arriba** sube; **Ctrl+Mayús+N** crea carpeta; **Ctrl+L** salta a directorio; **Ctrl+E** busca. Todo se puede cambiar en Opciones → Atajos.
+- Opciones → *Botones con texto e iconos*: la barra muestra un texto corto bajo cada icono (o solo iconos).
+- Todas las columnas del panel se ensanchan/estrechan arrastrando su divisor (doble clic = ajustar al contenido); «Nombre» ocupa el espacio libre hasta que lo arrastras.
+- Renombrado múltiple: regex, limpiar nombres, quitar acentos, mayúsculas/minúsculas, fecha de modificación, aviso de nombres repetidos. Ctrl+Z guarda las últimas 100 acciones (un lote = una acción).

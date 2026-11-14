@@ -9,7 +9,13 @@ const QVector<KeyBinding>& defaultBindings() {
     static const QVector<KeyBinding> table = {
         // Spec keyboard matrix (section 6), vertical-slice subset.
         { QKeySequence(Qt::Key_F1), CommandId::OpenHelp },
-        { QKeySequence(Qt::Key_F2), CommandId::UserMenu },
+        { QKeySequence(Qt::Key_F2), CommandId::QuickRename }, // as in Windows Explorer
+        { QKeySequence(Qt::Key_F11), CommandId::ToggleFullScreen },
+        { QKeySequence(Qt::Key_F12), CommandId::UserMenu },   // own commands (was F2)
+        { QKeySequence(Qt::ALT | Qt::Key_Up), CommandId::ParentDirectory },
+        { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N), CommandId::CreateDirectory },
+        { QKeySequence(Qt::CTRL | Qt::Key_L), CommandId::JumpToDirectory },
+        { QKeySequence(Qt::CTRL | Qt::Key_E), CommandId::Search },
         { QKeySequence(Qt::Key_F3), CommandId::OpenViewer },
         { QKeySequence(Qt::Key_F4), CommandId::OpenEditor },
         { QKeySequence(Qt::Key_F5), CommandId::CopySelected },

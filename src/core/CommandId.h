@@ -53,6 +53,7 @@ enum class CommandId {
     FindEmptyFolders, // Commands menu
     CustomizeToolbar, // Options menu: which toolbar buttons to show
     QuickFilter,      // Ctrl+F: filter the active panel by name
+    ToggleFullScreen, // F11
     FindDuplicates,   // Commands menu: files with identical content
     ShowTransfers,    // toolbar: bring up the Transfers window
     EditShortcuts,    // Options menu: change the keys of the named commands

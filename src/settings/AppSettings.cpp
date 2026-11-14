@@ -74,6 +74,14 @@ void AppSettings::setKeyRemaps(const QMap<QString, QString>& remaps) {
         m_settings.setValue(QStringLiteral("keys/remaps"), lines);
 }
 
+bool AppSettings::toolbarLabels() const {
+    return m_settings.value(QStringLiteral("toolbar/labels"), true).toBool();
+}
+
+void AppSettings::setToolbarLabels(bool on) {
+    m_settings.setValue(QStringLiteral("toolbar/labels"), on);
+}
+
 QStringList AppSettings::hiddenToolbarButtons() const {
     return m_settings.value(QStringLiteral("toolbar/hidden")).toStringList();
 }

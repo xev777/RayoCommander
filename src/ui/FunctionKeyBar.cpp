@@ -14,7 +14,7 @@ using core::CommandId;
 FunctionKeyBar::FunctionKeyBar(QWidget* parent) : QWidget(parent) {
     m_slots = { {
         { tr("Ayuda"), CommandId::OpenHelp, tr("Referencia de teclas y Acerca de") },
-        { tr("Menú"), CommandId::UserMenu, tr("Menú de comandos personalizados") },
+        { tr("Renombrar"), CommandId::QuickRename, tr("Renombrar el elemento actual") },
         { tr("Ver"), CommandId::OpenViewer, tr("Ver el archivo actual (solo lectura)") },
         { tr("Editar"), CommandId::OpenEditor, tr("Editar el archivo actual") },
         { tr("Copiar"), CommandId::CopySelected, tr("Copiar al otro panel los archivos marcados") },

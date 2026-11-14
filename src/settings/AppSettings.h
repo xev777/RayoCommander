@@ -76,6 +76,9 @@ public:
     void setKeyRemaps(const QMap<QString, QString>& remaps);
 
     /// Toolbar buttons the user chose to hide (stable keys, see MainWindow::toolbarKeys()).
+    /// Toolbar buttons show a short text under the icon (default) or only the icon.
+    bool toolbarLabels() const;
+    void setToolbarLabels(bool on);
     QStringList hiddenToolbarButtons() const;
     void setHiddenToolbarButtons(const QStringList& keys);
 

@@ -212,7 +212,7 @@ MainWindow::Panel buildPanel(QWidget* parentForFrame) {
     p.views->addWidget(p.table);
     p.views->addWidget(p.brief);
     p.view = p.table;
-    p.table->horizontalHeader()->setSectionResizeMode(PanelTableModel::NameColumn, QHeaderView::Stretch);
+    // (PanelTableView makes every column resizable and fits Name to the free width until it is dragged.)
     // Compact defaults for the other columns (Qt's 100 px each left the Name column ~60 px wide, so
     // names came out as "[addins" ...). Still draggable, and double-click on a divider fits content.
     p.table->setColumnWidth(PanelTableModel::ExtensionColumn, 52);
@@ -740,7 +740,7 @@ void MainWindow::buildAppMenu() {
     filesMenu->addSeparator();
     add(filesMenu, tr("Crear directorio\tF7"), CommandId::CreateDirectory, Icon::NewFolder)
         ->setStatusTip(tr("Crea una carpeta nueva en el panel activo"));
-    add(filesMenu, tr("Renombrar\tShift+F6"), CommandId::QuickRename, Icon::Rename)
+    add(filesMenu, tr("Renombrar\tF2"), CommandId::QuickRename, Icon::Rename)
         ->setStatusTip(tr("Renombra el elemento actual de inmediato"));
     add(filesMenu, tr("Borrar\tF8"), CommandId::DeleteSelected, Icon::Delete)
         ->setStatusTip(tr("Envía los archivos marcados (o el actual) a la papelera"));
@@ -798,7 +798,7 @@ void MainWindow::buildAppMenu() {
     add(commandsMenu, tr("Sincronizar directorios...\tCtrl+Shift+S"), CommandId::SyncDirectories, Icon::Sync);
     add(commandsMenu, tr("Copiar desde/hacia servidor FTP/SFTP...\tCtrl+Shift+F"), CommandId::RemoteCopy, Icon::Server);
     commandsMenu->addSeparator();
-    add(commandsMenu, tr("Menú de usuario...\tF2"), CommandId::UserMenu, Icon::Commands);
+    add(commandsMenu, tr("Menú de usuario...\tF12"), CommandId::UserMenu, Icon::Commands);
     add(commandsMenu, tr("Símbolo del sistema aquí"), CommandId::OpenCommandPromptHere, Icon::Terminal);
 #if defined(Q_OS_WIN)
     add(commandsMenu, tr("Símbolo del sistema aquí (administrador)"), CommandId::OpenCommandPromptHereElevated, Icon::Terminal);
@@ -809,6 +809,15 @@ void MainWindow::buildAppMenu() {
     add(optionsMenu, tr("Configuración..."), CommandId::OpenOptions, Icon::Settings);
     add(optionsMenu, tr("Atajos de teclado..."), CommandId::EditShortcuts, Icon::Keyboard);
     add(optionsMenu, tr("Botones de la barra de herramientas..."), CommandId::CustomizeToolbar, Icon::Toolbar);
+    QAction* labelsAction = optionsMenu->addAction(tr("Botones con texto e iconos"));
+    labelsAction->setCheckable(true);
+    labelsAction->setChecked(m_settings.toolbarLabels());
+    labelsAction->setStatusTip(tr("Muestra un texto corto bajo cada icono de la barra (desmarcado: solo iconos, más compacta)"));
+    connect(labelsAction, &QAction::toggled, this, [this](bool on) {
+        m_settings.setToolbarLabels(on);
+        if (m_toolBar)
+            applyToolbarLabels();
+    });
 
     auto* helpMenu = menu->addMenu(tr("Ayuda"));
     add(helpMenu, tr("Ayuda\tF1"), CommandId::OpenHelp, Icon::Help);
@@ -1533,6 +1542,12 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::UserMenu:
         openUserMenu();
         break;
+    case CommandId::ToggleFullScreen:
+        if (isFullScreen())
+            showNormal();
+        else
+            showFullScreen();
+        break;
     case CommandId::JumpToDirectory:
         openJumpToDirectory();
         break;
@@ -1934,6 +1949,14 @@ void MainWindow::pasteFromClipboard() {
 
 void MainWindow::quickRename() {
     Panel& p = panel(m_activeSide);
+    // As in Explorer: F2 with several items marked renames them as a batch.
+    int marked = 0;
+    for (int row = 0; row < p.model->rowCount() && marked < 2; ++row)
+        marked += p.model->isMarked(row) ? 1 : 0;
+    if (marked > 1) {
+        openMultiRename();
+        return;
+    }
     const int row = p.view->currentIndex().row();
     if (row < 0 || p.model->entryAt(row).isParentDir)
         return;
@@ -2157,6 +2180,7 @@ void MainWindow::applyViewMode(Panel& p, PanelSide side) {
     p.table->setColumnHidden(PanelTableModel::AttributesColumn, mode != 0);
     p.table->setColumnHidden(PanelTableModel::SizeColumn, mode == 2);
     p.table->setColumnHidden(PanelTableModel::ModifiedColumn, mode == 2);
+    p.table->fitNameColumn();
     // "Miniaturas": same columns as Media, but tall rows with a thumbnail/large icon in the Name cell.
     p.delegate->setThumbnails(mode == 3);
     const int rowHeight = p.delegate->sizeHint(QStyleOptionViewItem(), QModelIndex()).height();
@@ -2814,7 +2838,26 @@ void MainWindow::tagToolbarActions() {
     if (next != toolbarKeys().size()) {
         for (QAction* action : m_toolBar->actions())
             action->setData(QString()); // out of step: do not risk hiding the wrong button
+        return;
     }
+    // Short labels (same order as toolbarKeys()); shown under the icons when "text and icons" is on.
+    const QStringList labels = {
+        tr("Atrás"), tr("Adelante"), tr("Subir"), tr("Refrescar"), tr("Ver"), tr("Editar"), tr("Copiar"),
+        tr("Mover"), tr("Deshacer"), tr("Carpeta"), tr("Borrar"), tr("Buscar"), tr("Marcadores"), tr("Disco"),
+        tr("Terminal"), tr("Vista rápida"), tr("Sincronizar"), tr("ZIP"), tr("Servidor"), tr("Transfer."),
+        tr("Comandos"), tr("Ajustes")};
+    for (QAction* action : m_toolBar->actions()) {
+        const int idx = toolbarKeys().indexOf(action->data().toString());
+        if (idx >= 0 && idx < labels.size())
+            action->setText(labels.at(idx));
+    }
+    applyToolbarLabels();
+}
+
+void MainWindow::applyToolbarLabels() {
+    const bool labels = m_settings.toolbarLabels();
+    m_toolBar->setToolButtonStyle(labels ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonIconOnly);
+    m_toolBar->setIconSize(labels ? QSize(28, 28) : QSize(22, 22));
 }
 
 void MainWindow::applyToolbarVisibility() {
@@ -3249,6 +3292,7 @@ QVector<CommandPaletteEntry> MainWindow::paletteEntries() {
         { CommandId::FindEmptyFolders, tr("Buscar carpetas vacías..."), {} },
         { CommandId::CustomizeToolbar, tr("Botones de la barra de herramientas..."), {} },
         { CommandId::QuickFilter, tr("Filtrar el panel por nombre"), {} },
+        { CommandId::ToggleFullScreen, tr("Pantalla completa (F11)"), {} },
         { CommandId::FindDuplicates, tr("Buscar duplicados..."), {} },
         { CommandId::RefreshPanel, tr("Refrescar panel"), {} },
         { CommandId::RefreshAll, tr("Refrescar ambos paneles (Ctrl+Shift+R)"), {} },
@@ -3333,7 +3377,8 @@ void MainWindow::undoLastAction() {
     }
     case operations::UndoActionKind::Rename: {
         for (const auto& [oldPath, newPath] : action->pairs) {
-            if (QFile::exists(oldPath) || !QFile::exists(newPath) || !QFile::rename(newPath, oldPath))
+            const bool caseOnly = oldPath.compare(newPath, Qt::CaseInsensitive) == 0;
+            if ((!caseOnly && QFile::exists(oldPath)) || !QFile::exists(newPath) || !QFile::rename(newPath, oldPath))
                 failed << QFileInfo(newPath).fileName();
         }
         break;

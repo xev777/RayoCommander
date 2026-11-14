@@ -233,6 +233,7 @@ private:
     void customizeToolbar();
     void tagToolbarActions();
     void applyToolbarVisibility();
+    void applyToolbarLabels();
     void openQuickFilter();
     void applyNameFilter(Panel& p);
     void openDuplicates();

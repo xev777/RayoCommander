@@ -26,6 +26,8 @@ class PanelTableView : public QTableView, public PanelViewHost {
     Q_OBJECT
 public:
     explicit PanelTableView(QWidget* parent = nullptr);
+    /// Re-fits the Name column to the free width (call after showing/hiding other columns).
+    void fitNameColumn();
 
 signals:
     /// What has been typed so far for "jump to the file starting with ..." (shown in the status bar).
@@ -36,6 +38,7 @@ signals:
 
 protected:
     void keyPressEvent(QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -53,6 +56,8 @@ protected:
     bool horizontalMovesCursor() const override { return false; }
 
 private:
+    bool m_nameCustom = false; // the user dragged the Name divider: stop auto-fitting it
+    bool m_fitting = false;
     void updateMarksForRubberBand(const QRect& rect, bool addToExisting);
 
     PanelViewLogic m_logic{ *this };

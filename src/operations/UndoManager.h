@@ -55,7 +55,7 @@ public:
     void clear() { m_stack.clear(); }
 
 private:
-    static constexpr int kMaxDepth = 20;
+    static constexpr int kMaxDepth = 100;
     QVector<UndoAction> m_stack;
 };
 

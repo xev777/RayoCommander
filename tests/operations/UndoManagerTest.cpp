@@ -28,18 +28,18 @@ TEST_CASE("UndoManager pops actions most-recent-first", "[UndoManager]") {
 
 TEST_CASE("UndoManager drops the oldest action once past its depth cap", "[UndoManager]") {
     UndoManager manager;
-    for (int i = 0; i < 25; ++i) {
+    for (int i = 0; i < 125; ++i) {
         manager.push({ UndoActionKind::CreateDirectory, { { QString::number(i), QString() } },
                        QString::number(i) });
     }
 
-    // Only the most recent 20 survive; the oldest 5 (0-4) were evicted.
+    // Only the most recent 100 survive; the oldest 25 (0-24) were evicted.
     int count = 0;
     QString last;
     while (const auto action = manager.popForUndo()) {
         last = action->description;
         ++count;
     }
-    REQUIRE(count == 20);
-    REQUIRE(last == QStringLiteral("5")); // the oldest surviving entry, popped last
+    REQUIRE(count == 100);
+    REQUIRE(last == QStringLiteral("25")); // the oldest surviving entry, popped last
 }

@@ -9,6 +9,7 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QRubberBand>
 
 namespace rc::ui {
@@ -25,6 +26,39 @@ PanelTableView::PanelTableView(QWidget* parent) : QTableView(parent) {
     setFocusPolicy(Qt::StrongFocus);
     horizontalHeader()->setStretchLastSection(false);
     verticalHeader()->setVisible(false);
+    // Every column is resizable by dragging its divider (double-click fits the content), as in Explorer.
+    // Until the user touches the Name divider, Name takes the width the other columns leave free.
+    horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+    horizontalHeader()->setMinimumSectionSize(30);
+    connect(horizontalHeader(), &QHeaderView::sectionResized, this, [this](int logical, int, int) {
+        if (m_fitting)
+            return;
+        if (logical == PanelTableModel::NameColumn)
+            m_nameCustom = true;
+        else
+            fitNameColumn();
+    });
+}
+
+void PanelTableView::fitNameColumn() {
+    if (m_nameCustom || !model())
+        return;
+    int others = 0;
+    for (int col = 0; col < model()->columnCount(); ++col) {
+        if (col != PanelTableModel::NameColumn && !isColumnHidden(col))
+            others += columnWidth(col);
+    }
+    const int width = qMax(120, viewport()->width() - others);
+    if (width != columnWidth(PanelTableModel::NameColumn)) {
+        m_fitting = true;
+        setColumnWidth(PanelTableModel::NameColumn, width);
+        m_fitting = false;
+    }
+}
+
+void PanelTableView::resizeEvent(QResizeEvent* event) {
+    QTableView::resizeEvent(event);
+    fitNameColumn();
 }
 
 void PanelTableView::keyPressEvent(QKeyEvent* event) {

@@ -2,9 +2,14 @@
 #include "ui/MultiRenameDialog.h"
 #include "ui/HelpDialog.h"
 
+#include "filesystem/NameTransforms.h"
 #include "filesystem/PathSafety.h"
 
 #include <QCheckBox>
+#include <QComboBox>
+#include <QDateTime>
+#include <QRegularExpression>
+#include <QSet>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -23,7 +28,22 @@ namespace rc::ui {
 MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, QWidget* parent)
     : QDialog(parent), m_directory(std::move(directory)), m_fileNames(std::move(fileNames)) {
     setWindowTitle(tr("Renombrado múltiple (Ctrl+M)"));
-    setFixedSize(560, 540);
+    setFixedSize(600, 680);
+
+    m_regexCheck = new QCheckBox(tr("Usar expresión regular (avanzado; \\1, \\2... en «Reemplazar con»)"), this);
+    m_tidyCheck = new QCheckBox(tr("Limpiar: «_» y «.» pasan a espacio, sin espacios dobles ni en los extremos"), this);
+    m_accentsCheck = new QCheckBox(tr("Quitar acentos y tildes (é → e, ñ → n)"), this);
+    m_caseCombo = new QComboBox(this);
+    m_caseCombo->addItem(tr("Sin cambios"), static_cast<int>(filesystem::CaseMode::Keep));
+    m_caseCombo->addItem(tr("MAYÚSCULAS"), static_cast<int>(filesystem::CaseMode::Upper));
+    m_caseCombo->addItem(tr("minúsculas"), static_cast<int>(filesystem::CaseMode::Lower));
+    m_caseCombo->addItem(tr("Primera Letra De Cada Palabra"), static_cast<int>(filesystem::CaseMode::Title));
+    m_caseCombo->addItem(tr("Solo la primera mayúscula"), static_cast<int>(filesystem::CaseMode::Sentence));
+    m_dateCombo = new QComboBox(this);
+    m_dateCombo->addItem(tr("No agregar"));
+    m_dateCombo->addItem(tr("Al inicio (AAAA-MM-DD nombre)"));
+    m_dateCombo->addItem(tr("Al final (nombre AAAA-MM-DD)"));
+    m_dateCombo->setToolTip(tr("Agrega la fecha de modificación del archivo al nombre."));
 
     m_findEdit = new QLineEdit(this);
     m_replaceEdit = new QLineEdit(this);
@@ -40,7 +60,10 @@ MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, Q
 
     for (QLineEdit* edit : { m_findEdit, m_replaceEdit, m_templateEdit })
         connect(edit, &QLineEdit::textChanged, this, &MultiRenameDialog::updatePreview);
-    connect(m_numberCheck, &QCheckBox::toggled, this, &MultiRenameDialog::updatePreview);
+    for (QCheckBox* box : { m_regexCheck, m_tidyCheck, m_accentsCheck, m_numberCheck })
+        connect(box, &QCheckBox::toggled, this, &MultiRenameDialog::updatePreview);
+    for (QComboBox* combo : { m_caseCombo, m_dateCombo })
+        connect(combo, &QComboBox::currentIndexChanged, this, &MultiRenameDialog::updatePreview);
     connect(m_startNumberSpin, &QSpinBox::valueChanged, this, &MultiRenameDialog::updatePreview);
     connect(m_digitsSpin, &QSpinBox::valueChanged, this, &MultiRenameDialog::updatePreview);
 
@@ -48,6 +71,11 @@ MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, Q
     form->addRow(tr("Plantilla con etiquetas MP3 (opcional):"), m_templateEdit);
     form->addRow(tr("Buscar (texto, opcional):"), m_findEdit);
     form->addRow(tr("Reemplazar con:"), m_replaceEdit);
+    form->addRow(m_regexCheck);
+    form->addRow(m_tidyCheck);
+    form->addRow(m_accentsCheck);
+    form->addRow(tr("Mayúsculas / minúsculas:"), m_caseCombo);
+    form->addRow(tr("Fecha de modificación:"), m_dateCombo);
     form->addRow(m_numberCheck);
     form->addRow(tr("Empezar en:"), m_startNumberSpin);
     form->addRow(tr("Dígitos:"), m_digitsSpin);
@@ -98,8 +126,26 @@ QString MultiRenameDialog::buildNewName(const QString& originalName, int index) 
         base = filesystem::applyNameTemplate(pattern, tagsOf(originalName));
 
     const QString find = m_findEdit->text();
-    if (!find.isEmpty())
-        base.replace(find, m_replaceEdit->text());
+    if (!find.isEmpty()) {
+        if (m_regexCheck->isChecked()) {
+            const QRegularExpression rx(find);
+            if (rx.isValid())
+                base.replace(rx, m_replaceEdit->text());
+        } else {
+            base.replace(find, m_replaceEdit->text());
+        }
+    }
+
+    if (m_tidyCheck->isChecked())
+        base = filesystem::tidyName(base);
+    if (m_accentsCheck->isChecked())
+        base = filesystem::stripAccents(base);
+    base = filesystem::applyCase(base, static_cast<filesystem::CaseMode>(m_caseCombo->currentData().toInt()));
+
+    if (m_dateCombo->currentIndex() > 0) {
+        const QString date = QFileInfo(QDir(m_directory).filePath(originalName)).lastModified().toString(QStringLiteral("yyyy-MM-dd"));
+        base = m_dateCombo->currentIndex() == 1 ? date + QLatin1Char(' ') + base : base + QLatin1Char(' ') + date;
+    }
 
     if (m_numberCheck->isChecked()) {
         const QString number = QStringLiteral("%1").arg(m_startNumberSpin->value() + index, m_digitsSpin->value(),
@@ -112,9 +158,13 @@ QString MultiRenameDialog::buildNewName(const QString& originalName, int index) 
 
 void MultiRenameDialog::updatePreview() {
     m_preview->clear();
+    QSet<QString> seen;
     for (int i = 0; i < m_fileNames.size(); ++i) {
         const QString newName = buildNewName(m_fileNames[i], i);
-        const QString reason = newName == m_fileNames[i] ? QString() : filesystem::invalidNameReason(newName);
+        QString reason = newName == m_fileNames[i] ? QString() : filesystem::invalidNameReason(newName);
+        if (reason.isEmpty() && seen.contains(newName.toLower()))
+            reason = tr("otro archivo ya queda con ese nombre");
+        seen.insert(newName.toLower());
         const bool noTags = lacksTags(m_fileNames[i]);
         QString text = QStringLiteral("%1  →  %2").arg(m_fileNames[i], newName);
         if (!reason.isEmpty())
@@ -152,7 +202,9 @@ void MultiRenameDialog::performRename() {
 
         const QString oldPath = dir.filePath(m_fileNames[i]);
         const QString newPath = dir.filePath(newName);
-        if (QFile::exists(newPath)) {
+        // A change of letter case only ("a.txt" -> "A.txt") is the same file on Windows, not a clash.
+        const bool sameFile = oldPath.compare(newPath, Qt::CaseInsensitive) == 0;
+        if (!sameFile && QFile::exists(newPath)) {
             failures.append(tr("%1 (ya existe %2)").arg(m_fileNames[i], newName));
             continue;
         }

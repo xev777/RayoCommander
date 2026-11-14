@@ -10,6 +10,7 @@
 #include <QVector>
 
 class QCheckBox;
+class QComboBox;
 class QLineEdit;
 class QListWidget;
 class QSpinBox;
@@ -43,6 +44,11 @@ private:
     QLineEdit* m_replaceEdit;
     QLineEdit* m_templateEdit;
     mutable QHash<QString, filesystem::AudioTags> m_tagCache;
+    QCheckBox* m_regexCheck;
+    QCheckBox* m_tidyCheck;
+    QCheckBox* m_accentsCheck;
+    QComboBox* m_caseCombo;
+    QComboBox* m_dateCombo;
     QCheckBox* m_numberCheck;
     QSpinBox* m_startNumberSpin;
     QSpinBox* m_digitsSpin;

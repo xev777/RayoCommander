@@ -14,6 +14,7 @@ add_executable(rc_tests
     filesystem/DuplicateFinderTest.cpp
     filesystem/AudioTagsTest.cpp
     filesystem/EmptyFoldersAndVerifyTest.cpp
+    filesystem/NameTransformsTest.cpp
     filesystem/FileSearchEngineTest.cpp
     filesystem/DirectoryScannerTest.cpp
     filesystem/DirectorySyncTest.cpp

@@ -42,13 +42,19 @@ QList<HelpTopic> build() {
             "<h3>Teclas de función</h3>\n"
             "<table cellpadding=\"3\">\n"
             "<tr><td><b>F1</b></td><td>Ayuda (esta ventana)</td></tr>\n"
-            "<tr><td><b>F2</b></td><td>Menú de usuario (comandos propios)</td></tr>\n"
+            "<tr><td><b>F2</b></td><td>Renombrar (como en el Explorador; con varios marcados abre el renombrado múltiple)</td></tr>\n"
             "<tr><td><b>F3</b> / <b>F4</b></td><td>Ver (texto/hex) / Editar</td></tr>\n"
             "<tr><td><b>F5</b> / <b>F6</b></td><td>Copiar / Mover al panel contrario</td></tr>\n"
             "<tr><td><b>Mayús+F6</b></td><td>Renombrar rápido</td></tr>\n"
             "<tr><td><b>F7</b></td><td>Crear carpeta</td></tr>\n"
             "<tr><td><b>F8</b> o <b>Supr</b></td><td>Borrar (a la papelera)</td></tr>\n"
             "<tr><td><b>F9</b> / <b>F10</b></td><td>Menú / Salir</td></tr>\n"
+            "<tr><td><b>F11</b></td><td>Pantalla completa</td></tr>\n"
+            "<tr><td><b>F12</b></td><td>Menú de usuario (tus comandos propios)</td></tr>\n"
+            "<tr><td><b>Alt+Arriba</b></td><td>Subir a la carpeta padre</td></tr>\n"
+            "<tr><td><b>Ctrl+Mayús+N</b></td><td>Crear carpeta</td></tr>\n"
+            "<tr><td><b>Ctrl+L</b></td><td>Saltar a un directorio escribiendo su nombre</td></tr>\n"
+            "<tr><td><b>Ctrl+E</b></td><td>Buscar archivos</td></tr>\n"
             "</table>\n"
             "<h3>Moverse y marcar</h3>\n"
             "<table cellpadding=\"3\">\n"
@@ -236,7 +242,9 @@ QList<HelpTopic> build() {
         QT_TRANSLATE_NOOP("HelpContent",
             "<p><b>Para qué sirve:</b> renombrar decenas de archivos a la vez con un patrón (por ejemplo «Foto_001», «Foto_002»…).</p>\n"
             "<p><b>Cómo:</b> marca los archivos, pulsa Ctrl+M y define la regla: <b>buscar</b> un texto y <b>reemplazar</b> por otro, y/o <b>agregar numeración secuencial</b> (número inicial y dígitos). Revisa la <b>vista previa</b> antes de aplicar.\n"
-            "Para un solo archivo usa <b>Mayús+F6</b> (renombrar rápido).</p>\n"
+            "Para un solo archivo usa <b>F2</b> (o Mayús+F6): renombrar rápido.</p>\n"
+            "<p><b>Renombrado inteligente:</b> además de buscar/reemplazar (con expresiones regulares si las necesitas) puedes <b>limpiar</b> nombres («mi_archivo..final» → «mi archivo final»), <b>quitar acentos</b>, cambiar <b>mayúsculas/minúsculas</b> (MAYÚSCULAS, minúsculas, Primera Letra De Cada Palabra, Solo la primera) y <b>agregar la fecha de modificación</b> al inicio o al final. Todo se combina y se ve en la vista previa; los nombres repetidos se marcan en rojo y no se aplican.</p>\n"
+            "<p><b>Deshacer:</b> cada renombrado (simple o múltiple) queda en la lista de <b>Ctrl+Z</b>, que guarda las últimas 100 acciones: cada Ctrl+Z revierte una acción completa (todo el lote de golpe), la más reciente primero.</p>\n"
             "<p><b>Música MP3:</b> en «Plantilla con etiquetas MP3» escribe, por ejemplo, <code>[Pista] - [Artista] - [Título]</code> y cada archivo se llamará según sus etiquetas ID3 (también sirven [Álbum] y [Año]). Los archivos a los que les falte alguna etiqueta no se tocan y la vista previa lo indica.</p>\n"
             "<p>No se aplica nada hasta que confirmas; si dos nombres nuevos chocan o son inválidos, se avisa.</p>"));
 
@@ -252,7 +260,7 @@ QList<HelpTopic> build() {
             "<li><b>Saltar a directorio (NCD)</b>: escribe parte del nombre de una carpeta y salta a ella.</li>\n"
             "<li><b>Abrir ruta de red</b>: abre una carpeta compartida (<code>\\\\servidor\\recurso</code>).</li>\n"
             "<li><b>Símbolo del sistema aquí</b> (y como administrador) y la <b>terminal integrada</b> (Ctrl+`).</li>\n"
-            "<li><b>Menú de usuario (F2)</b>: tus propios comandos, con editor propio.</li>\n"
+            "<li><b>Menú de usuario (F12)</b>: tus propios comandos, con editor propio.</li>\n"
             "</ul>"));
 
     add(t, "transfers",
