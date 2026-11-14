@@ -1028,7 +1028,11 @@ void MainWindow::applyTheme() {
                 QStringLiteral("background-color: %1; border-radius: 6px; border: 1px solid %2;")
                     .arg(active ? QStringLiteral("#2ECC40") : QStringLiteral("#777777"), theme.menuBackground.name()));
             p.driveBar->setTheme(theme);
-            p.table->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
+            p.table->setStyleSheet(QStringLiteral("QTableView { background-color: %1; }"
+                                                  "QHeaderView::section { background-color: %2; color: %3; border: none;"
+                                                  " border-right: 1px solid %4; padding: 2px 4px; }")
+                                       .arg(theme.panelBackground.name(), theme.menuBackground.name(),
+                                            theme.menuForeground.name(), theme.inactivePanelBorder.name()));
             p.brief->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
             p.delegate->setTheme(theme);
             p.delegate->setCompact(m_settings.compactPanels());
@@ -1056,8 +1060,10 @@ void MainWindow::applyTheme() {
                                   .arg(theme.menuBackground.name(), theme.menuForeground.name(),
                                        theme.selectionBackground.name()));
     m_toolBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 2px; }"
+                                             "QToolButton { color: %3; }"
                                              "QToolButton:hover { background-color: %2; }")
-                                  .arg(theme.menuBackground.name(), theme.selectionBackground.name()));
+                                  .arg(theme.menuBackground.name(), theme.selectionBackground.name(),
+                                       theme.menuForeground.name()));
     refreshIcons();
     m_bookmarksBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 3px; }"
                                                   "QToolButton { color: %3; padding: 1px 6px; }"
