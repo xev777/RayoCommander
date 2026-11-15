@@ -81,6 +81,7 @@ QList<HelpTopic> build() {
             "<tr><td><b>Ctrl+D</b></td><td>Marcadores</td></tr>\n"
             "<tr><td><b>Ctrl+M</b></td><td>Renombrado múltiple</td></tr>\n"
             "<tr><td><b>Ctrl+Z</b></td><td>Deshacer (último borrado o movimiento)</td></tr>\n"
+            "<tr><td><b>Ctrl+Y</b> / <b>Ctrl+Mayús+Z</b></td><td>Rehacer un renombrado o movimiento que deshiciste</td></tr>\n"
             "<tr><td><b>Ctrl+C / Ctrl+X / Ctrl+V</b></td><td>Copiar / cortar / pegar (también desde el Explorador)</td></tr>\n"
             "<tr><td><b>Ctrl+Mayús+C</b></td><td>Copiar la ruta al portapapeles</td></tr>\n"
             "<tr><td><b>Ctrl+R</b> / <b>Ctrl+Mayús+R</b></td><td>Refrescar el panel / los dos</td></tr>\n"
@@ -253,7 +254,7 @@ QList<HelpTopic> build() {
             "<p><b>Cómo:</b> marca los archivos, pulsa Ctrl+M y define la regla: <b>buscar</b> un texto y <b>reemplazar</b> por otro, y/o <b>agregar numeración secuencial</b> (número inicial y dígitos). Revisa la <b>vista previa</b> antes de aplicar.\n"
             "Para un solo archivo usa <b>F2</b> (o Mayús+F6): renombrar rápido.</p>\n"
             "<p><b>Renombrado inteligente:</b> además de buscar/reemplazar (con expresiones regulares si las necesitas) puedes <b>limpiar</b> nombres («mi_archivo..final» → «mi archivo final»), <b>quitar acentos</b>, cambiar <b>mayúsculas/minúsculas</b> (MAYÚSCULAS, minúsculas, Primera Letra De Cada Palabra, Solo la primera) y <b>agregar la fecha de modificación</b> al inicio o al final. Todo se combina y se ve en la vista previa; los nombres repetidos se marcan en rojo y no se aplican.</p>\n"
-            "<p><b>Deshacer:</b> cada renombrado (simple o múltiple) queda en la lista de <b>Ctrl+Z</b>, que guarda las últimas 100 acciones: cada Ctrl+Z revierte una acción completa (todo el lote de golpe), la más reciente primero.</p>\n"
+            "<p><b>Deshacer:</b> cada renombrado (simple o múltiple) queda en la lista de <b>Ctrl+Z</b>, que guarda las últimas 100 acciones: cada Ctrl+Z revierte una acción completa (todo el lote de golpe), la más reciente primero. Si te arrepientes, <b>Ctrl+Y</b> vuelve a aplicar el renombrado o movimiento deshecho (no se puede rehacer una copia, un borrado ni una carpeta creada; y al hacer algo nuevo se pierde lo rehacible).</p>\n"
             "<p><b>Música MP3:</b> en «Plantilla con etiquetas MP3» escribe, por ejemplo, <code>[Pista] - [Artista] - [Título]</code> y cada archivo se llamará según sus etiquetas ID3 (también sirven [Álbum] y [Año]). Los archivos a los que les falte alguna etiqueta no se tocan y la vista previa lo indica.</p>\n"
             "<p>No se aplica nada hasta que confirmas; si dos nombres nuevos chocan o son inválidos, se avisa.</p>"));
 

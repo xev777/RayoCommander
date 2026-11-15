@@ -36,7 +36,9 @@ struct UndoAction {
 /// system trash's own UI is the more honest, robust way to undo a delete.
 class UndoManager {
 public:
+    /// A new action invalidates whatever could have been redone.
     void push(UndoAction action) {
+        m_redo.clear();
         m_stack.push_back(std::move(action));
         if (m_stack.size() > kMaxDepth)
             m_stack.pop_front();
@@ -52,11 +54,35 @@ public:
         return action;
     }
 
-    void clear() { m_stack.clear(); }
+    void clear() {
+        m_stack.clear();
+        m_redo.clear();
+    }
+
+    /// Redo (Ctrl+Y) exists only for renames and moves: redoing a copy would need the trashed copy back, and
+    /// a delete or a created folder would be re-done blindly. An undone action goes here once it was fully reverted.
+    static bool isRedoable(UndoActionKind kind) { return kind == UndoActionKind::Rename || kind == UndoActionKind::Move; }
+    void pushRedo(UndoAction action) { m_redo.push_back(std::move(action)); }
+    void clearRedo() { m_redo.clear(); }
+    bool canRedo() const { return !m_redo.isEmpty(); }
+    std::optional<UndoAction> popForRedo() {
+        if (m_redo.isEmpty())
+            return std::nullopt;
+        UndoAction action = m_redo.back();
+        m_redo.pop_back();
+        return action;
+    }
+    /// A redone action is undoable again (without clearing the rest of the redo list).
+    void restoreForUndo(UndoAction action) {
+        m_stack.push_back(std::move(action));
+        if (m_stack.size() > kMaxDepth)
+            m_stack.pop_front();
+    }
 
 private:
     static constexpr int kMaxDepth = 100;
     QVector<UndoAction> m_stack;
+    QVector<UndoAction> m_redo;
 };
 
 } // namespace rc::operations

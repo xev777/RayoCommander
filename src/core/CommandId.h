@@ -54,6 +54,7 @@ enum class CommandId {
     CustomizeToolbar, // Options menu: which toolbar buttons to show
     QuickFilter,      // Ctrl+F: filter the active panel by name
     ToggleFullScreen, // F11
+    Redo,             // Ctrl+Y: redo an undone rename or move
     PanelFontLarger,  // Ctrl++ / Ctrl+wheel up
     PanelFontSmaller, // Ctrl+- / Ctrl+wheel down
     PanelFontReset,   // Ctrl+0

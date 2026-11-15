@@ -1690,6 +1690,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::OpenCommandPromptHereElevated:
         openCommandPromptHere(true);
         break;
+    case CommandId::Redo:
+        redoLastAction();
+        break;
     case CommandId::Undo:
         undoLastAction();
         break;
@@ -3426,6 +3429,7 @@ QVector<CommandPaletteEntry> MainWindow::paletteEntries() {
         { CommandId::CustomizeToolbar, tr("Botones de la barra de herramientas..."), {} },
         { CommandId::QuickFilter, tr("Filtrar el panel por nombre"), {} },
         { CommandId::ToggleFullScreen, tr("Pantalla completa (F11)"), {} },
+        { CommandId::Redo, tr("Rehacer (Ctrl+Y)"), {} },
         { CommandId::PanelFontLarger, tr("Letra de los paneles más grande (Ctrl++)"), {} },
         { CommandId::PanelFontSmaller, tr("Letra de los paneles más pequeña (Ctrl+-)"), {} },
         { CommandId::PanelFontReset, tr("Letra de los paneles: tamaño original (Ctrl+0)"), {} },
@@ -3495,6 +3499,8 @@ void MainWindow::openDiskUsageAnalyzer(QString startPath) {
 void MainWindow::updateUndoAction() {
     if (m_undoAction)
         m_undoAction->setEnabled(m_undoManager.canUndo());
+    if (m_redoAction)
+        m_redoAction->setEnabled(m_undoManager.canRedo());
 }
 
 void MainWindow::undoLastAction() {
@@ -3562,6 +3568,13 @@ void MainWindow::undoLastAction() {
     }
     }
 
+    // Only a fully reverted rename/move can be redone; anything else drops what was redoable.
+    if (failed.isEmpty() && operations::UndoManager::isRedoable(action->kind))
+        m_undoManager.pushRedo(*action);
+    else
+        m_undoManager.clearRedo();
+    updateUndoAction();
+
     if (!failed.isEmpty()) {
         QMessageBox::warning(this, tr("Deshacer"),
                               tr("No se pudo deshacer del todo \"%1\":\n%2")
@@ -3570,6 +3583,41 @@ void MainWindow::undoLastAction() {
 
     // Undo can touch either panel regardless of which is active (e.g. undoing a move
     // affects both the source and destination side), so refresh both.
+    navigateTo(PanelSide::Left, panel(PanelSide::Left).model->currentPath());
+    navigateTo(PanelSide::Right, panel(PanelSide::Right).model->currentPath());
+}
+
+void MainWindow::redoLastAction() {
+    const auto action = m_undoManager.popForRedo();
+    if (!action)
+        return;
+
+    QStringList failed;
+    for (const auto& [from, to] : action->pairs) {
+        const bool caseOnly = from.compare(to, Qt::CaseInsensitive) == 0;
+        if (!QFile::exists(from) || (!caseOnly && QFile::exists(to))) {
+            failed << QFileInfo(from).fileName();
+            continue;
+        }
+        if (action->kind == operations::UndoActionKind::Move)
+            QDir().mkpath(QFileInfo(to).absolutePath());
+        // A same-drive rename is the usual case; a move across drives falls back to copy + remove.
+        const bool ok = QFile::rename(from, to)
+            || (action->kind == operations::UndoActionKind::Move && QFile::copy(from, to) && QFile::remove(from));
+        if (!ok)
+            failed << QFileInfo(from).fileName();
+    }
+    if (failed.isEmpty())
+        m_undoManager.restoreForUndo(*action);
+    updateUndoAction();
+
+    if (!failed.isEmpty()) {
+        QMessageBox::warning(this, tr("Rehacer"),
+                              tr("No se pudo rehacer del todo \"%1\":\n%2")
+                                  .arg(action->description, failed.join(QStringLiteral(", "))));
+    } else {
+        statusBar()->showMessage(tr("Rehecho: %1").arg(action->description), 4000);
+    }
     navigateTo(PanelSide::Left, panel(PanelSide::Left).model->currentPath());
     navigateTo(PanelSide::Right, panel(PanelSide::Right).model->currentPath());
 }

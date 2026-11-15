@@ -276,6 +276,7 @@ private:
     void openCommandPalette();
     void handleCommandLineInput(const QString& input);
     void undoLastAction();
+    void redoLastAction();
     void updateUndoAction();
 
     /// True (and navigates `side` there) if `input` looks like a filesystem path rather
@@ -323,6 +324,7 @@ private:
     QHash<operations::CopyJob*, std::optional<core::PanelSide>> m_pendingJobSourceSide;
     operations::UndoManager m_undoManager;
     QAction* m_undoAction = nullptr;
+    QAction* m_redoAction = nullptr;
     QFileSystemWatcher* m_fsWatcher = nullptr;
 
     ThemeManager m_themeManager;

@@ -27,7 +27,7 @@ struct Fixture {
 TEST_CASE("every icon draws something in the requested color", "[IconFactory]") {
     Fixture f;
     const QColor color(0x20, 0x60, 0xC0);
-    for (int i = static_cast<int>(Icon::Back); i <= static_cast<int>(Icon::Network); ++i) {
+    for (int i = static_cast<int>(Icon::Back); i <= static_cast<int>(Icon::Redo); ++i) {
         const QImage image = makeIcon(static_cast<Icon>(i), color).pixmap(32, 32).toImage();
         int painted = 0;
         for (int y = 0; y < image.height(); ++y)
@@ -41,7 +41,7 @@ TEST_CASE("every icon draws something in the requested color", "[IconFactory]") 
 
     const QByteArray sheetPath = qgetenv("RC_ICON_SHEET");
     if (!sheetPath.isEmpty()) {
-        const int count = static_cast<int>(Icon::Network);
+        const int count = static_cast<int>(Icon::Redo);
         const int cell = 64, perRow = 12, rows = (count + perRow - 1) / perRow;
         QImage sheet(cell * perRow, cell * rows * 2, QImage::Format_ARGB32);
         QPainter painter(&sheet);

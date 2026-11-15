@@ -14,7 +14,7 @@ enum class Icon {
     Back, Forward, Up, Refresh,
     View, Edit, Copy, Move, Paste, Undo, NewFolder, Delete, Rename, Properties,
     Search, Bookmarks, Disk, Terminal, QuickView, Sync, Zip, Server, Transfers, Commands, Settings,
-    Duplicates, EmptyFolder, Filter, Keyboard, Toolbar, Help, Update, Exit, Tabs, Compare, Folder, Network,
+    Duplicates, EmptyFolder, Filter, Keyboard, Toolbar, Help, Update, Exit, Tabs, Compare, Folder, Network, Redo,
 };
 
 /// A multi-size icon for `icon` drawn in `color`.

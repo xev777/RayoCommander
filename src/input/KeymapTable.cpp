@@ -42,6 +42,8 @@ const QVector<KeyBinding>& defaultBindings() {
         { QKeySequence(Qt::CTRL | Qt::Key_D), CommandId::Bookmarks },
         { QKeySequence(Qt::CTRL | Qt::Key_M), CommandId::MultiRename },
         { QKeySequence(Qt::CTRL | Qt::Key_Z), CommandId::Undo },
+        { QKeySequence(Qt::CTRL | Qt::Key_Y), CommandId::Redo },
+        { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z), CommandId::Redo },
         { QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft), CommandId::ToggleTerminal },
         { QKeySequence(Qt::CTRL | Qt::Key_T), CommandId::NewTab },
         { QKeySequence(Qt::CTRL | Qt::Key_W), CommandId::CloseTab },

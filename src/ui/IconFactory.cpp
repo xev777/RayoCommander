@@ -106,6 +106,14 @@ void draw(QPainter& p, Icon icon, const QColor& color) {
         arrowHead(p, {4.5, 9}, {4.5, 3.5}, {10, 9.5});
         break;
     }
+    case Icon::Redo: {
+        QPainterPath curve;
+        curve.moveTo(19.5, 9);
+        curve.cubicTo(13, 5, 4, 8, 4.5, 16);
+        p.drawPath(curve);
+        arrowHead(p, {19.5, 9}, {19.5, 3.5}, {14, 9.5});
+        break;
+    }
     case Icon::NewFolder:
         folderShape(p, 3, 4, 18, 15);
         polyline(p, {{12, 11}, {12, 17}});

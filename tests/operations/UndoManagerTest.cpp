@@ -43,3 +43,30 @@ TEST_CASE("UndoManager drops the oldest action once past its depth cap", "[UndoM
     REQUIRE(count == 100);
     REQUIRE(last == QStringLiteral("25")); // the oldest surviving entry, popped last
 }
+
+TEST_CASE("UndoManager redo works only for fully undone renames and moves, and a new action clears it", "[UndoManager]") {
+    UndoManager manager;
+    REQUIRE_FALSE(manager.canRedo());
+    REQUIRE(UndoManager::isRedoable(UndoActionKind::Rename));
+    REQUIRE(UndoManager::isRedoable(UndoActionKind::Move));
+    REQUIRE_FALSE(UndoManager::isRedoable(UndoActionKind::Copy));
+    REQUIRE_FALSE(UndoManager::isRedoable(UndoActionKind::Delete));
+    REQUIRE_FALSE(UndoManager::isRedoable(UndoActionKind::CreateDirectory));
+
+    manager.push({ UndoActionKind::Rename, { { QStringLiteral("/a"), QStringLiteral("/b") } }, QStringLiteral("r") });
+    auto undone = manager.popForUndo();
+    manager.pushRedo(*undone);
+    REQUIRE(manager.canRedo());
+    REQUIRE_FALSE(manager.canUndo());
+
+    auto redone = manager.popForRedo();
+    REQUIRE(redone.has_value());
+    manager.restoreForUndo(*redone); // undoable again
+    REQUIRE(manager.canUndo());
+    REQUIRE_FALSE(manager.canRedo());
+
+    undone = manager.popForUndo();
+    manager.pushRedo(*undone);
+    manager.push({ UndoActionKind::Move, { { QStringLiteral("/c"), QStringLiteral("/d") } }, QStringLiteral("m") });
+    REQUIRE_FALSE(manager.canRedo()); // a new action invalidates the redo list
+}
