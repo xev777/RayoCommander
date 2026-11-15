@@ -3837,152 +3837,152 @@ Open the download page?</translation>
         <translation>Multi-rename (Ctrl+M)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="33"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="35"/>
         <source>Usar expresión regular (avanzado; \1, \2... en «Reemplazar con»)</source>
         <translation>Use a regular expression (advanced; \1, \2... in &quot;Replace with&quot;)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="34"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="36"/>
         <source>Limpiar: «_» y «.» pasan a espacio, sin espacios dobles ni en los extremos</source>
         <translation>Tidy up: &quot;_&quot; and &quot;.&quot; become spaces, no double spaces or spaces at the ends</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="35"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="37"/>
         <source>Quitar acentos y tildes (é → e, ñ → n)</source>
         <translation>Remove accents and tildes (é → e, ñ → n)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="37"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="39"/>
         <source>Sin cambios</source>
         <translation>No change</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="38"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="40"/>
         <source>MAYÚSCULAS</source>
         <translation>UPPERCASE</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="39"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="41"/>
         <source>minúsculas</source>
         <translation>lowercase</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="40"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="42"/>
         <source>Primera Letra De Cada Palabra</source>
         <translation>Every Word Capitalized</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="41"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="43"/>
         <source>Solo la primera mayúscula</source>
         <translation>Only the first capital</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="43"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="45"/>
         <source>No agregar</source>
         <translation>Don&apos;t add</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="44"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="46"/>
         <source>Al inicio (AAAA-MM-DD nombre)</source>
         <translation>At the start (YYYY-MM-DD name)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="45"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="47"/>
         <source>Al final (nombre AAAA-MM-DD)</source>
         <translation>At the end (name YYYY-MM-DD)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="46"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="48"/>
         <source>Agrega la fecha de modificación del archivo al nombre.</source>
         <translation>Adds the file&apos;s modification date to the name.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="52"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="54"/>
         <source>Para música MP3: arma el nombre con las etiquetas del archivo. Se pueden usar [Pista], [Artista], [Título], [Álbum] y [Año]. Los archivos sin esa etiqueta no se tocan.</source>
         <translation>For MP3 music: builds the name from the file&apos;s tags. You can use [Track], [Artist], [Title], [Album] and [Year]. Files lacking that tag are left alone.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="54"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="56"/>
         <source>Agregar numeración secuencial</source>
         <translation>Add sequential numbering</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="71"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="73"/>
         <source>Plantilla con etiquetas MP3 (opcional):</source>
         <translation>MP3 tag template (optional):</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="72"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="74"/>
         <source>Buscar (texto, opcional):</source>
         <translation>Find (text, optional):</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="73"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="75"/>
         <source>Reemplazar con:</source>
         <translation>Replace with:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="77"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="79"/>
         <source>Mayúsculas / minúsculas:</source>
         <translation>Upper / lower case:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="78"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="80"/>
         <source>Fecha de modificación:</source>
         <translation>Modification date:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="80"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="82"/>
         <source>Empezar en:</source>
         <translation>Start at:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="81"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="83"/>
         <source>Dígitos:</source>
         <translation>Digits:</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="86"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="88"/>
         <source>Renombrar</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="95"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="97"/>
         <source>Vista previa (%1 archivo(s)):</source>
         <translation>Preview (%1 file(s)):</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="166"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="168"/>
         <source>otro archivo ya queda con ese nombre</source>
         <translation>another file would get that same name</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="171"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="173"/>
         <source>%1  →  %2 (no válido: %3)</source>
         <translation>%1  →  %2 (not valid: %3)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="173"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="175"/>
         <source>%1  (sin las etiquetas necesarias: no se cambia)</source>
         <translation>%1  (missing the tags it needs: not changed)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="199"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="201"/>
         <source>%1 (el resultado &quot;%2&quot; no es válido: %3)</source>
         <translation>%1 (the result &quot;%2&quot; is not valid: %3)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="208"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="210"/>
         <source>%1 (ya existe %2)</source>
         <translation>%1 (%2 already exists)</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="219"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="221"/>
         <source>%1 archivo(s) renombrado(s).</source>
         <translation>%1 file(s) renamed.</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="221"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="223"/>
         <source>
 
 No se pudieron renombrar:
@@ -3993,7 +3993,7 @@ Could not be renamed:
 %1</translation>
     </message>
     <message>
-        <location filename="../src/ui/MultiRenameDialog.cpp" line="222"/>
+        <location filename="../src/ui/MultiRenameDialog.cpp" line="224"/>
         <source>Renombrado múltiple</source>
         <translation>Multi-rename</translation>
     </message>
@@ -4806,14 +4806,19 @@ Could not be renamed:
 <context>
     <name>rc::ui::SplashWindow</name>
     <message>
-        <location filename="../src/ui/SplashWindow.cpp" line="42"/>
+        <location filename="../src/ui/SplashWindow.cpp" line="48"/>
         <source>Administrador de archivos de doble panel</source>
         <translation>Dual-panel file manager</translation>
     </message>
     <message>
-        <location filename="../src/ui/SplashWindow.cpp" line="47"/>
-        <source>por Fernando Erazo</source>
-        <translation>by Fernando Erazo</translation>
+        <location filename="../src/ui/SplashWindow.cpp" line="53"/>
+        <source>Rápido · Seguro · Pensado para el teclado</source>
+        <translation>Fast · Safe · Built for the keyboard</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SplashWindow.cpp" line="57"/>
+        <source>por Fernando Erazo · versión %1</source>
+        <translation>by Fernando Erazo · version %1</translation>
     </message>
 </context>
 <context>

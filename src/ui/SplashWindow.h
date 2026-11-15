@@ -2,6 +2,8 @@
 #pragma once
 
 #include <QWidget>
+
+class QProgressBar;
 #include <functional>
 
 namespace rc::ui {
@@ -18,6 +20,9 @@ public:
     /// Shows the splash, fades it in/holds/fades it out, then closes it and calls
     /// onDone() -- the caller reveals the main window from that callback.
     void showThenClose(std::function<void()> onDone);
+
+private:
+    QProgressBar* m_bar = nullptr;
 };
 
 } // namespace rc::ui

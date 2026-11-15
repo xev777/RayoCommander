@@ -28,7 +28,9 @@ namespace rc::ui {
 MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, QWidget* parent)
     : QDialog(parent), m_directory(std::move(directory)), m_fileNames(std::move(fileNames)) {
     setWindowTitle(tr("Renombrado múltiple (Ctrl+M)"));
-    setFixedSize(600, 680);
+    setMinimumSize(600, 620);
+    resize(780, 760);
+    setSizeGripEnabled(true); // resizable: a longer preview list is easier to check
 
     m_regexCheck = new QCheckBox(tr("Usar expresión regular (avanzado; \\1, \\2... en «Reemplazar con»)"), this);
     m_tidyCheck = new QCheckBox(tr("Limpiar: «_» y «.» pasan a espacio, sin espacios dobles ni en los extremos"), this);
