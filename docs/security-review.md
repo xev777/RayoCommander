@@ -47,6 +47,29 @@ Método: lectura del código, pruebas unitarias dirigidas y comprobaciones contr
   rápida) ni duplicados. Un valor corrupto en el archivo de ajustes solo produce una tecla sin efecto.
 - **Textos de Qt en español**: `qtbase_es.qm` se incluye en los recursos del programa (no se lee del disco).
 
+## Revisión de 2026-11-14 (renombrado, rehacer, tema, columnas)
+
+Encontrado y corregido:
+- **Renombrado múltiple sin protección**: a diferencia del renombrado simple, no consultaba `protectedPathReason` ni
+  el aviso de «archivo comprimido abierto». Ahora se niega a renombrar unidades o carpetas del sistema marcadas y no
+  actúa dentro de una copia de solo lectura de un archivo comprimido.
+- **Buscar duplicados / carpetas vacías**: se podían enviar a la Papelera DLL duplicadas o carpetas vacías dentro de
+  carpetas del sistema o de programas con una confirmación normal. Ahora, si algo marcado está en esa zona, la
+  pregunta lo advierte y por defecto es «No» (igual que F8); las carpetas protegidas nunca se eliminan.
+- **Carpeta temporal de archivos abiertos**: su nombre era predecible (`RayoCommander_zip_<pid>`), lo que en un
+  `/tmp` compartido (Linux/macOS) permitía a otro usuario crearla antes o leerla. Ahora el nombre lleva un sufijo
+  aleatorio y la carpeta es solo del propietario.
+
+Revisado sin hallazgos:
+- **Renombrar en el lugar / rehacer**: el nombre pasa por `invalidNameReason` (sin `/`, `..`, nombres reservados)
+  y el origen por `protectedPathReason`; rehacer solo repite renombrados y movimientos ya permitidos, comprueba que
+  el origen exista y que el destino no, y no sobrescribe nada.
+- **Ajustes nuevos** (anchos de columna, tamaño de letra, etiquetas de la barra): se leen con límites estrictos; un
+  valor corrupto se ignora.
+- **Expresión regular del renombrado múltiple**: es del propio usuario; un patrón patológico puede congelar la
+  ventana un rato (no hay efecto fuera del programa). Riesgo aceptado.
+- **Pantalla de inicio**: solo muestra texto e imagen de los recursos.
+
 ## Riesgos aceptados / pendientes
 
 - **Instalador sin firma digital**: SmartScreen mostrará "Editor desconocido". Requiere certificado de firma de código.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/DuplicatesDialog.h"
+#include "filesystem/PathSafety.h"
 
 #include "ui/HelpDialog.h"
 
@@ -282,10 +283,18 @@ void DuplicatesDialog::trashMarked() {
     }
     if (marked.isEmpty())
         return;
-    if (QMessageBox::question(this, windowTitle(),
-                              tr("¿Enviar %1 archivo(s) duplicado(s) a la Papelera? Se liberan %2 y se pueden recuperar de la Papelera.")
-                                  .arg(marked.size())
-                                  .arg(sizeText(bytes))) != QMessageBox::Yes)
+    // Duplicate DLLs and the like abound inside system and program folders: removing them can break Windows or
+    // an application, so there the question is sharper and defaults to "No".
+    bool inSystemArea = false;
+    for (QTreeWidgetItem* item : marked)
+        inSystemArea = inSystemArea || filesystem::isInsideSystemArea(item->data(0, kPathRole).toString());
+    QString question = tr("¿Enviar %1 archivo(s) duplicado(s) a la Papelera? Se liberan %2 y se pueden recuperar de la Papelera.")
+                           .arg(marked.size())
+                           .arg(sizeText(bytes));
+    if (inSystemArea)
+        question += tr("\n\n⚠ Esto está dentro de una carpeta del sistema o de programas instalados: borrarlo puede romper Windows o alguna aplicación.");
+    if (QMessageBox::question(this, windowTitle(), question, QMessageBox::Yes | QMessageBox::No,
+                              inSystemArea ? QMessageBox::No : QMessageBox::Yes) != QMessageBox::Yes)
         return;
 
     int failed = 0;

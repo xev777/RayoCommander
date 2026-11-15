@@ -90,6 +90,7 @@
 #include <QTabBar>
 #include <QStyle>
 #include <QTimer>
+#include <QUuid>
 #include <QToolBar>
 #include <QToolButton>
 #include <QUrl>
@@ -1172,7 +1173,13 @@ QString MainWindow::displayPathFor(const QString& path) const {
 void MainWindow::openArchiveAsFolder(PanelSide side, const QString& zipPath) {
     if (m_zipTempBase.isEmpty()) {
         const QDir temp(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
-        m_zipTempBase = temp.filePath(QStringLiteral("RayoCommander_zip_%1").arg(QCoreApplication::applicationPid()));
+        // Unpredictable name, owner-only permissions: on Linux/macOS a shared /tmp must not let another user
+        // pre-create (or later read) the folder where opened archives are unpacked.
+        m_zipTempBase = temp.filePath(QStringLiteral("RayoCommander_zip_%1_%2")
+                                          .arg(QCoreApplication::applicationPid())
+                                          .arg(QUuid::createUuid().toString(QUuid::Id128).left(12)));
+        QDir().mkpath(m_zipTempBase);
+        QFile::setPermissions(m_zipTempBase, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
         // A crash or forced kill skips the destructor's cleanup; sweep copies left by a
         // previous run (untouched for over a day, so never another live instance's).
         const auto stale = temp.entryInfoList({ QStringLiteral("RayoCommander_zip_*") }, QDir::Dirs | QDir::NoDotAndDotDot);
@@ -2867,6 +2874,11 @@ void MainWindow::openMultiRename() {
         return;
     }
 
+    if (!archivePathFor(p.model->currentPath()).isEmpty()) {
+        QMessageBox::warning(this, tr("Renombrado múltiple"),
+                              tr("Estás dentro de un archivo comprimido abierto (copia de solo lectura): los cambios no se guardarían en el archivo."));
+        return;
+    }
     MultiRenameDialog dialog(p.model->currentPath(), names, this);
     dialog.exec();
 

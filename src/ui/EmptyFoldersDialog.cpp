@@ -2,6 +2,7 @@
 #include "ui/EmptyFoldersDialog.h"
 
 #include "filesystem/EmptyFolders.h"
+#include "filesystem/PathSafety.h"
 #include "ui/HelpDialog.h"
 
 #include <QDialogButtonBox>
@@ -157,9 +158,17 @@ void EmptyFoldersDialog::trashChecked() {
         checked += m_list->item(i)->checkState() == Qt::Checked;
     if (checked == 0)
         return;
-    if (QMessageBox::question(this, windowTitle(),
-                              tr("¿Enviar %1 carpeta(s) vacía(s) a la Papelera? Se pueden recuperar desde la Papelera.").arg(checked)) !=
-        QMessageBox::Yes)
+    // Empty folders are normal inside system/program folders (some programs need them): sharper question there.
+    bool inSystemArea = false;
+    for (int i = 0; i < m_list->count(); ++i) {
+        if (m_list->item(i)->checkState() == Qt::Checked)
+            inSystemArea = inSystemArea || filesystem::isInsideSystemArea(m_list->item(i)->data(Qt::UserRole).toString());
+    }
+    QString question = tr("¿Enviar %1 carpeta(s) vacía(s) a la Papelera? Se pueden recuperar desde la Papelera.").arg(checked);
+    if (inSystemArea)
+        question += tr("\n\n⚠ Esto está dentro de una carpeta del sistema o de programas instalados: borrarlo puede romper Windows o alguna aplicación.");
+    if (QMessageBox::question(this, windowTitle(), question, QMessageBox::Yes | QMessageBox::No,
+                              inSystemArea ? QMessageBox::No : QMessageBox::Yes) != QMessageBox::Yes)
         return;
     int failed = 0;
     for (int i = m_list->count() - 1; i >= 0; --i) {
@@ -168,7 +177,7 @@ void EmptyFoldersDialog::trashChecked() {
             continue;
         const QString path = item->data(Qt::UserRole).toString();
         // Re-check right before deleting: something may have been saved into the folder since the search.
-        if (!filesystem::holdsNoFiles(path)) {
+        if (!filesystem::protectedPathReason(path).isEmpty() || !filesystem::holdsNoFiles(path)) {
             ++failed;
             continue;
         }

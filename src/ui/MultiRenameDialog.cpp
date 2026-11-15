@@ -204,6 +204,10 @@ void MultiRenameDialog::performRename() {
 
         const QString oldPath = dir.filePath(m_fileNames[i]);
         const QString newPath = dir.filePath(newName);
+        if (const QString reason = filesystem::protectedPathReason(oldPath); !reason.isEmpty()) {
+            failures.append(tr("%1 (%2)").arg(m_fileNames[i], reason));
+            continue;
+        }
         // A change of letter case only ("a.txt" -> "A.txt") is the same file on Windows, not a clash.
         const bool sameFile = oldPath.compare(newPath, Qt::CaseInsensitive) == 0;
         if (!sameFile && QFile::exists(newPath)) {
