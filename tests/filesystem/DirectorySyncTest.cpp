@@ -16,6 +16,7 @@ void write(const QString& path, const QByteArray& data, const QDateTime& mtime) 
     QFile f(path);
     REQUIRE(f.open(QIODevice::WriteOnly));
     f.write(data);
+    f.flush(); // on Linux the buffered write would otherwise update the mtime again at close()
     f.setFileTime(mtime, QFileDevice::FileModificationTime);
     f.close();
 }

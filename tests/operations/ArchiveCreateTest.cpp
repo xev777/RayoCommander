@@ -43,7 +43,15 @@ TEST_CASE("the system tar really writes both formats and can list them back", "[
     f.write("hello");
     f.close();
 
+    // GNU tar (Linux) cannot write 7z; bsdtar (Windows, macOS) can. The app only offers 7z where tar supports it.
+    QProcess probe;
+    probe.start(tar, {"--version"});
+    probe.waitForFinished(5000);
+    const bool gnuTar = probe.readAllStandardOutput().contains("GNU tar");
+
     for (ArchiveFormat format : {ArchiveFormat::SevenZip, ArchiveFormat::TarGz}) {
+        if (gnuTar && format == ArchiveFormat::SevenZip)
+            continue;
         const QString out = dir.filePath("packed" + archiveExtension(format));
         QProcess make;
         make.start(tar, tarCreateArgs(format, out, dir.path(), {"hello.txt"}));

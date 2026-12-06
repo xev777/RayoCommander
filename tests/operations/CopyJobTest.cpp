@@ -325,6 +325,7 @@ TEST_CASE("OverwriteIfNewer replaces only when the source is newer", "[CopyJob]"
         QFile f(path);
         REQUIRE(f.open(QIODevice::WriteOnly));
         f.write(data);
+        f.flush(); // a buffered write would otherwise update the mtime again at close() on Linux
         f.setFileTime(mtime, QFileDevice::FileModificationTime);
     };
     make(source.filePath("newer.txt"), "NEW", recent);
