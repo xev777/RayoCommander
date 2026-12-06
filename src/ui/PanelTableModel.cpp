@@ -105,7 +105,14 @@ void PanelTableModel::sortEntries(QVector<DirectoryEntry>& entries) const {
             relative = a.modified < b.modified ? -1 : (a.modified > b.modified ? 1 : 0);
             break;
         case ExtensionColumn:
-            relative = QFileInfo(a.name).suffix().compare(QFileInfo(b.name).suffix(), Qt::CaseInsensitive);
+            {
+                // Text after the last dot (QFileInfo::suffix() without building two QFileInfo per comparison).
+                const auto suffixOf = [](const QString& name) {
+                    const int dot = name.lastIndexOf(QLatin1Char('.'));
+                    return dot < 0 ? QStringView() : QStringView(name).mid(dot + 1);
+                };
+                relative = suffixOf(a.name).compare(suffixOf(b.name), Qt::CaseInsensitive);
+            }
             break;
         default:
             break; // NameColumn and AttributesColumn both fall back to the name tiebreak below

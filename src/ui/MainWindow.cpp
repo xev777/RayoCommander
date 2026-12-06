@@ -2758,9 +2758,17 @@ void MainWindow::compressSelectedToArchive() {
         return;
     }
 
+    // GNU tar (Linux) cannot write 7z; only bsdtar (Windows/macOS) can.
+    QProcess probe;
+    probe.start(tar, {QStringLiteral("--version")});
+    probe.waitForFinished(3000);
+    const bool gnuTar = QString::fromLocal8Bit(probe.readAllStandardOutput()).contains(QLatin1String("GNU tar"));
+    QStringList formats{QStringLiteral("tar.gz")};
+    if (!gnuTar)
+        formats.prepend(QStringLiteral("7z"));
+
     bool ok = false;
-    const QString choice = QInputDialog::getItem(this, title, tr("Formato:"),
-                                                  {QStringLiteral("7z"), QStringLiteral("tar.gz")}, 0, false, &ok);
+    const QString choice = QInputDialog::getItem(this, title, tr("Formato:"), formats, 0, false, &ok);
     if (!ok)
         return;
     const operations::ArchiveFormat format =

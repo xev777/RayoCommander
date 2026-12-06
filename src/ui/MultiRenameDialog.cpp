@@ -10,6 +10,7 @@
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTimer>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -60,8 +61,12 @@ MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, Q
     m_digitsSpin->setRange(1, 8);
     m_digitsSpin->setValue(3);
 
+    m_previewTimer = new QTimer(this);
+    m_previewTimer->setSingleShot(true);
+    m_previewTimer->setInterval(150);
+    connect(m_previewTimer, &QTimer::timeout, this, &MultiRenameDialog::updatePreview);
     for (QLineEdit* edit : { m_findEdit, m_replaceEdit, m_templateEdit })
-        connect(edit, &QLineEdit::textChanged, this, &MultiRenameDialog::updatePreview);
+        connect(edit, &QLineEdit::textChanged, this, [this]() { m_previewTimer->start(); });
     for (QCheckBox* box : { m_regexCheck, m_tidyCheck, m_accentsCheck, m_numberCheck })
         connect(box, &QCheckBox::toggled, this, &MultiRenameDialog::updatePreview);
     for (QComboBox* combo : { m_caseCombo, m_dateCombo })
@@ -83,6 +88,11 @@ MultiRenameDialog::MultiRenameDialog(QString directory, QStringList fileNames, Q
     form->addRow(tr("Dígitos:"), m_digitsSpin);
 
     m_preview = new QListWidget(this);
+    // Names already in the folder: a new name that lands on one of them (that is not itself being renamed) is a clash.
+    for (const QString& name : QDir(m_directory).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+        m_existingNames.insert(name.toLower());
+    for (const QString& name : std::as_const(m_fileNames))
+        m_selectedNames.insert(name.toLower());
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     buttons->button(QDialogButtonBox::Ok)->setText(tr("Renombrar"));
@@ -130,9 +140,12 @@ QString MultiRenameDialog::buildNewName(const QString& originalName, int index) 
     const QString find = m_findEdit->text();
     if (!find.isEmpty()) {
         if (m_regexCheck->isChecked()) {
-            const QRegularExpression rx(find);
-            if (rx.isValid())
-                base.replace(rx, m_replaceEdit->text());
+            if (m_regexSource != find) {
+                m_regex = QRegularExpression(find);
+                m_regexSource = find;
+            }
+            if (m_regex.isValid())
+                base.replace(m_regex, m_replaceEdit->text());
         } else {
             base.replace(find, m_replaceEdit->text());
         }
@@ -145,7 +158,10 @@ QString MultiRenameDialog::buildNewName(const QString& originalName, int index) 
     base = filesystem::applyCase(base, static_cast<filesystem::CaseMode>(m_caseCombo->currentData().toInt()));
 
     if (m_dateCombo->currentIndex() > 0) {
-        const QString date = QFileInfo(QDir(m_directory).filePath(originalName)).lastModified().toString(QStringLiteral("yyyy-MM-dd"));
+        auto it = m_dateCache.find(originalName);
+        if (it == m_dateCache.end())
+            it = m_dateCache.insert(originalName, QFileInfo(QDir(m_directory).filePath(originalName)).lastModified().toString(QStringLiteral("yyyy-MM-dd")));
+        const QString& date = it.value();
         base = m_dateCombo->currentIndex() == 1 ? date + QLatin1Char(' ') + base : base + QLatin1Char(' ') + date;
     }
 
@@ -166,6 +182,9 @@ void MultiRenameDialog::updatePreview() {
         QString reason = newName == m_fileNames[i] ? QString() : filesystem::invalidNameReason(newName);
         if (reason.isEmpty() && seen.contains(newName.toLower()))
             reason = tr("otro archivo ya queda con ese nombre");
+        if (reason.isEmpty() && newName != m_fileNames[i] && newName.compare(m_fileNames[i], Qt::CaseInsensitive) != 0
+            && m_existingNames.contains(newName.toLower()) && !m_selectedNames.contains(newName.toLower()))
+            reason = tr("ya existe un archivo con ese nombre");
         seen.insert(newName.toLower());
         const bool noTags = lacksTags(m_fileNames[i]);
         QString text = QStringLiteral("%1  →  %2").arg(m_fileNames[i], newName);

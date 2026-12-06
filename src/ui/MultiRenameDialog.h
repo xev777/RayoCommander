@@ -6,6 +6,8 @@
 #include <QDialog>
 #include <QHash>
 #include <QPair>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStringList>
 #include <QVector>
 
@@ -14,6 +16,7 @@ class QComboBox;
 class QLineEdit;
 class QListWidget;
 class QSpinBox;
+class QTimer;
 
 namespace rc::ui {
 
@@ -44,6 +47,12 @@ private:
     QLineEdit* m_replaceEdit;
     QLineEdit* m_templateEdit;
     mutable QHash<QString, filesystem::AudioTags> m_tagCache;
+    mutable QHash<QString, QString> m_dateCache;  // file name -> modification date text (one stat per file)
+    mutable QRegularExpression m_regex;           // compiled once per pattern, not once per file
+    mutable QString m_regexSource;
+    QSet<QString> m_existingNames;                // lower-case names already in the folder
+    QSet<QString> m_selectedNames;                // lower-case names being renamed
+    QTimer* m_previewTimer = nullptr;             // debounce: the preview is rebuilt once typing pauses
     QCheckBox* m_regexCheck;
     QCheckBox* m_tidyCheck;
     QCheckBox* m_accentsCheck;
