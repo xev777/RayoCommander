@@ -17,7 +17,7 @@ jobs:
             preset: windows-msvc
           - os: ubuntu-latest
             preset: linux-gcc
-          - os: macos-14
+          - os: macos-15
             preset: macos-clang
 
     runs-on: ${{ matrix.os }}
