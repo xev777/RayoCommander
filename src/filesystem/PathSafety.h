@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QString>
+#include <string>
 
 namespace rc::filesystem {
 
@@ -25,6 +26,11 @@ QString protectedPathReason(const QString& path);
 /// True for anything *inside* the operating system / installed-programs area (Windows, Program Files...).
 /// Not forbidden, but worth an extra warning before deleting there.
 bool isInsideSystemArea(const QString& path);
+
+#ifdef Q_OS_WIN
+/// Full path of cmd.exe (%SystemRoot%\System32\cmd.exe), so it is never looked up through the folder the user is in.
+std::wstring windowsCmdExe();
+#endif
 
 /// True when `candidate` is `folder` itself or lies anywhere below it (case-insensitive on Windows).
 /// Used to refuse copying/moving a folder into itself, which would recurse until the disk is full.

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/UserMenuDialog.h"
+
+#include "filesystem/PathSafety.h"
 #include "ui/UserMenuEditorDialog.h"
 
 #include <QDialogButtonBox>
@@ -71,7 +73,7 @@ void UserMenuDialog::runSelected() {
     // explanation; this is the exact same bug class in a second place that spawns cmd.exe.
     const std::wstring dirW = QDir::toNativeSeparators(m_workingDirectory).toStdWString();
     const std::wstring paramsW = QStringLiteral("/c %1").arg(entry.command).toStdWString();
-    const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"open", L"cmd.exe", paramsW.c_str(),
+    const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"open", filesystem::windowsCmdExe().c_str(), paramsW.c_str(),
                                             dirW.c_str(), SW_SHOWNORMAL);
     const bool started = reinterpret_cast<INT_PTR>(result) > 32;
 #else

@@ -87,6 +87,10 @@ void PanelTableView::restoreWidths(const QString& state) {
 void PanelTableView::wheelEvent(QWheelEvent* event) {
     // Ctrl + wheel changes the size of the panels' letters (like in a browser).
     if (event->modifiers() & Qt::ControlModifier) {
+        if (event->angleDelta().y() == 0) {
+            event->accept();
+            return;
+        }
         emit commandRequested(event->angleDelta().y() > 0 ? core::CommandId::PanelFontLarger
                                                           : core::CommandId::PanelFontSmaller);
         event->accept();
@@ -118,7 +122,7 @@ void PanelTableView::mousePressEvent(QMouseEvent* event) {
         m_dragOrigin = clicked.isValid() ? QPoint() : event->pos();
         m_dragging = false;
         m_marksBeforeDrag.clear();
-        if (auto* model = qobject_cast<PanelTableModel*>(this->model())) {
+        if (auto* model = qobject_cast<PanelTableModel*>(this->model()); model && !clicked.isValid()) {
             for (int row = 0; row < model->rowCount(); ++row) {
                 if (model->isMarked(row))
                     m_marksBeforeDrag.insert(row);
@@ -203,14 +207,17 @@ void PanelTableView::updateMarksForRubberBand(const QRect& rect, bool addToExist
             spanned.insert(row);
     }
 
+    QVector<int> toMark, toUnmark;
     for (int row = 0; row < model->rowCount(); ++row) {
         // ".." can't be marked for an operation (see selectedPaths()) -- a rubber-band
         // drag that merely passes over it shouldn't mark it either.
         const bool shouldBeMarked = !model->entryAt(row).isParentDir
             && (spanned.contains(row) || (addToExisting && m_marksBeforeDrag.contains(row)));
         if (model->isMarked(row) != shouldBeMarked)
-            model->setMarked(row, shouldBeMarked);
+            (shouldBeMarked ? toMark : toUnmark).append(row);
     }
+    model->setMarkedRows(toMark, true);
+    model->setMarkedRows(toUnmark, false);
 }
 
 } // namespace rc::ui

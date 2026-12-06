@@ -88,3 +88,13 @@ TEST_CASE("name templates fill tokens in both languages and flag missing values"
     applyNameTemplate("[Pista] [Álbum]", t, &missing);
     CHECK(missing);
 }
+
+TEST_CASE("a hostile extended-header size cannot move the parser out of the tag", "[AudioTags]") {
+    // ID3v2.3, extended-header flag set, extended size 0xFFFFFFF0: the old code wrapped `pos` negative and read out of bounds.
+    QByteArray head = QByteArray("ID3") + char(3) + char(0) + char(0x40) + synchsafeBytes(100);
+    head += beBytes(0xFFFFFFF0u);
+    head += QByteArray(100, 'A');
+    const AudioTags tags = parseAudioTags(head, QByteArray());
+    CHECK(tags.title.isEmpty());
+    CHECK(tags.artist.isEmpty());
+}

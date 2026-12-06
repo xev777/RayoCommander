@@ -74,7 +74,9 @@ void parseV2(const QByteArray& head, AudioTags& tags) {
     const qint64 end = qMin<qint64>(10 + tagSize, head.size());
     int pos = 10;
     if (major >= 3 && (flags & 0x40) && pos + 4 <= end) { // extended header: skip it
-        const quint32 ext = major == 4 ? synchsafe(head, pos) : bigEndian(head, pos, 4) + 4;
+        const qint64 ext = major == 4 ? qint64(synchsafe(head, pos)) : qint64(bigEndian(head, pos, 4)) + 4;
+        if (ext < 4 || ext > end - pos)
+            return; // a corrupt or hostile size must never move `pos` backwards or past the tag
         pos += int(ext);
     }
     const int idLen = major == 2 ? 3 : 4;

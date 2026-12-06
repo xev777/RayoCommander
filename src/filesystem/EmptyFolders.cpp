@@ -15,6 +15,9 @@ constexpr int kMaxDepth = 256; // far deeper than Windows paths allow; stops run
 bool scan(const QString& dir, QStringList& out, const std::atomic<bool>& cancel, int depth) {
     if (cancel.load(std::memory_order_relaxed) || depth > kMaxDepth)
         return false; // when in doubt, treat as content: nothing gets offered for deletion
+    // A folder we cannot read lists as empty; that must never be mistaken for "no files".
+    if (!QFileInfo(dir).isReadable())
+        return false;
     const QFileInfoList entries = QDir(dir).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
     bool hasContent = false;
     QStringList emptyChildren;

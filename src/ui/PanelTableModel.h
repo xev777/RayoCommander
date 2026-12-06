@@ -47,6 +47,9 @@ public:
     bool isMarked(int row) const;
     void toggleMarked(int row);
     void setMarked(int row, bool marked);
+    /// Marks/unmarks many rows with one change notification (SelectAll, rubber band, filter): per-row
+    /// notifications made the status bar recount every row each time, O(n^2) on big folders.
+    void setMarkedRows(const QVector<int>& rows, bool marked);
     void clearMarks();
     int markedCount() const { return m_markedRows.size(); }
     qint64 markedSizeBytes() const;

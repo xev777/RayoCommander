@@ -16,6 +16,7 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QProcess>
+#include <QSet>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStandardPaths>

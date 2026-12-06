@@ -70,6 +70,35 @@ Revisado sin hallazgos:
   ventana un rato (no hay efecto fuera del programa). Riesgo aceptado.
 - **Pantalla de inicio**: solo muestra texto e imagen de los recursos.
 
+## Revisión de 2026-12-06 (antes de hacer público el repositorio)
+
+Historial y archivos: sin secretos, claves ni rutas personales (solo la identidad de autor de los commits y el
+usuario de GitHub, que son públicos por naturaleza). El servidor FTP de prueba solo escucha en `127.0.0.1`.
+
+Corregido:
+- **Instalador**: el desinstalador borraba toda la carpeta de instalación (`[UninstallDelete]`); si el usuario había
+  elegido una carpeta con sus propios archivos, se perdían. Se quitó: Inno ya elimina exactamente lo que instaló.
+- **Etiquetas ID3 (renombrado con plantilla MP3)**: un tamaño de cabecera extendida hostil (≥ 0x7FFFFFFC) hacía
+  retroceder la posición de lectura y leer fuera del búfer. Ahora se rechaza cualquier tamaño fuera de la etiqueta.
+- **SFTP**: `scp` se invoca con `-s` (fuerza el protocolo SFTP); el protocolo scp antiguo (OpenSSH < 9) permitía que
+  un servidor hostil escribiera otros archivos en la carpeta de destino (CVE-2019-6111).
+- **Descargas remotas**: además de `/`, `\`, `:` y `..`, se rechazan nombres reservados de Windows (CON, NUL, COM1…),
+  nombres que terminan en punto o espacio y los que acaban en `.rcpart` (archivo temporal de descarga).
+- **`cmd.exe`**: se lanza con la ruta completa de `%SystemRoot%\System32`, no por nombre, para que nunca se resuelva
+  a un `cmd.exe` plantado en la carpeta donde está el usuario.
+- **Integración continua**: las acciones de GitHub se fijan por commit (una de ellas apuntaba a `master`) y el
+  `GITHUB_TOKEN` queda de solo lectura.
+- **Carpetas vacías**: una carpeta sin permiso de lectura se listaba como vacía y se ofrecía a la Papelera; ahora
+  cuenta como «con contenido».
+
+Rendimiento (sin riesgo de seguridad, pero un congelamiento es una denegación de servicio local): marcar muchos
+archivos (Ctrl+A, rectángulo de selección, filtro) recontaba la barra de estado por cada fila (O(n²)); ahora emite
+un solo cambio. Los estilos y los iconos solo se reasignan si cambian (antes en cada cambio de foco), y Detener en
+«Buscar duplicados» interrumpe también el cálculo de un archivo enorme.
+
+Revisado y aceptado: copiar un enlace simbólico *a archivo* copia su contenido (como el Explorador); los enlaces a
+carpetas y las uniones se omiten.
+
 ## Riesgos aceptados / pendientes
 
 - **Instalador sin firma digital**: SmartScreen mostrará "Editor desconocido". Requiere certificado de firma de código.

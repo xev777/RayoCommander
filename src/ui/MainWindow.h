@@ -309,6 +309,7 @@ private:
     QToolBar* m_bookmarksBar = nullptr;
     filesystem::FileIndex* m_fileIndex = nullptr;
     QLabel* m_freeSpaceLabel = nullptr;
+    QString m_iconThemeKey; // last theme the toolbar/menu icons were drawn for
     QComboBox* m_zoomCombo = nullptr; // panel letter size (same as Ctrl+wheel)
     QPointer<operations::CopyJob> m_activeJob;
     TransferQueueDialog* m_transferQueue = nullptr; // lazily created on the first F5/F6

@@ -219,11 +219,12 @@ void PanelTableModel::setNameFilter(const QString& text) {
         m_nameFilterRegex = QRegularExpression(QRegularExpression::wildcardToRegularExpression(m_nameFilter),
                                                QRegularExpression::CaseInsensitiveOption);
     // Whatever was marked and is now hidden is unmarked: marks must always be visible things.
-    const QSet<int> marked = m_markedRows;
-    for (int row : marked) {
+    QVector<int> hidden;
+    for (int row : std::as_const(m_markedRows)) {
         if (isFilteredOut(row))
-            setMarked(row, false);
+            hidden.append(row);
     }
+    setMarkedRows(hidden, false);
 }
 
 bool PanelTableModel::isFilteredOut(int row) const {
@@ -245,6 +246,25 @@ void PanelTableModel::setMarked(int row, bool marked) {
     else
         m_markedRows.remove(row);
     emit dataChanged(index(row, 0), index(row, ColumnCount - 1));
+}
+
+void PanelTableModel::setMarkedRows(const QVector<int>& rows, bool marked) {
+    int first = -1, last = -1;
+    for (int row : rows) {
+        if (row < 0 || row >= rowCount() || (marked && isFilteredOut(row)))
+            continue;
+        const bool changed = marked ? !m_markedRows.contains(row) : m_markedRows.contains(row);
+        if (!changed)
+            continue;
+        if (marked)
+            m_markedRows.insert(row);
+        else
+            m_markedRows.remove(row);
+        first = first < 0 ? row : qMin(first, row);
+        last = qMax(last, row);
+    }
+    if (first >= 0)
+        emit dataChanged(index(first, 0), index(last, ColumnCount - 1));
 }
 
 void PanelTableModel::clearMarks() {

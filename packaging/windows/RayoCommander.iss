@@ -54,5 +54,5 @@ Name: "{autodesktop}\RayoCommander"; Filename: "{app}\{#MyAppExeName}"; Tasks: d
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Iniciar RayoCommander ahora"; Flags: nowait postinstall skipifsilent
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}"
+; (No [UninstallDelete] of {app}: the user may have installed into a folder that holds their own files;
+; Inno removes exactly what it installed.)

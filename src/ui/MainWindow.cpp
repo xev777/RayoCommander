@@ -1026,6 +1026,13 @@ void MainWindow::rebuildBookmarksBar() {
     connect(manage, &QAction::triggered, this, [this]() { openBookmarks(); });
 }
 
+// Re-assigning an identical style sheet still makes Qt re-polish the widget; applyTheme() runs on every
+// focus change and zoom step, so only touch widgets whose style really changed.
+static void setStyleIfChanged(QWidget* widget, const QString& style) {
+    if (widget->styleSheet() != style)
+        widget->setStyleSheet(style);
+}
+
 void MainWindow::applyTheme() {
     const Theme& theme = m_themeManager.current();
     // The panels' letters can be made bigger/smaller (Ctrl+wheel, Ctrl++/-); the rest of the window keeps the theme's size.
@@ -1047,40 +1054,40 @@ void MainWindow::applyTheme() {
         // Only the active tab of each side shows the "which panel is active" styling; every
         // OTHER tab (including background tabs on the currently-focused side) is painted as
         // inactive, since it isn't the one the keyboard is pointed at.
-        t.tabBar->setStyleSheet(QStringLiteral(
+        setStyleIfChanged(t.tabBar, QStringLiteral(
             "QTabBar { background-color: %1; }"
             "QTabBar::tab { background-color: %1; color: %2; padding: 5px 12px; border: 1px solid %4; border-bottom: none; }"
             "QTabBar::tab:selected { background-color: %3; color: %5; }"
             "QTabBar::tab:hover:!selected { background-color: %4; }")
                                     .arg(theme.menuBackground.name(), theme.menuForeground.name(), theme.selectionBackground.name(),
                                          theme.inactivePanelBorder.name(), theme.selectionForeground.name()));
-        t.newTabButton->setStyleSheet(QStringLiteral("QToolButton { background-color: %1; color: %2; border: none; padding: 4px 10px; }"
+        setStyleIfChanged(t.newTabButton, QStringLiteral("QToolButton { background-color: %1; color: %2; border: none; padding: 4px 10px; }"
                                                       "QToolButton:hover { background-color: %3; }")
                                           .arg(theme.menuBackground.name(), theme.menuForeground.name(), theme.selectionBackground.name()));
         for (int i = 0; i < t.tabs.size(); ++i) {
             Panel& p = t.tabs[i];
             const bool active = side == m_activeSide && i == t.activeIndex;
             const QColor border = active ? theme.activePanelBorder : theme.inactivePanelBorder;
-            p.frame->setStyleSheet(QStringLiteral("QFrame { background-color: %1; border: 2px solid %2; }")
+            setStyleIfChanged(p.frame, QStringLiteral("QFrame { background-color: %1; border: 2px solid %2; }")
                                         .arg(theme.panelBackground.name(), border.name()));
-            p.pathLabel->setStyleSheet(QStringLiteral("color: %1; background-color: %2;")
+            setStyleIfChanged(p.pathLabel, QStringLiteral("color: %1; background-color: %2;")
                                             .arg(theme.menuForeground.name(), theme.menuBackground.name()));
             p.pathLabel->setFont(panelTheme.monospaceFont);
             // The "which panel is active" light: a bright green dot for the active panel, a
             // dim gray one for the other -- an explicit indicator alongside the border-color
             // change, for at-a-glance clarity independent of theme/border contrast.
-            p.activeLight->setStyleSheet(
+            setStyleIfChanged(p.activeLight, 
                 QStringLiteral("background-color: %1; border-radius: 6px; border: 1px solid %2;")
                     .arg(active ? QStringLiteral("#2ECC40") : QStringLiteral("#777777"), theme.menuBackground.name()));
             p.driveBar->setTheme(theme);
             static_cast<PanelHeaderView*>(p.table->horizontalHeader())->setArrowColor(theme.menuForeground);
-            p.table->setStyleSheet(QStringLiteral("QTableView { background-color: %1; }"
+            setStyleIfChanged(p.table, QStringLiteral("QTableView { background-color: %1; }"
                                                   "QHeaderView::section { background-color: %2; color: %3; border: none;"
                                                   " border-right: 1px solid %4; padding: 2px 4px; }"
                                                   "QHeaderView::up-arrow, QHeaderView::down-arrow { image: none; width: 0px; height: 0px; }")
                                        .arg(theme.panelBackground.name(), theme.menuBackground.name(),
                                             theme.menuForeground.name(), theme.inactivePanelBorder.name()));
-            p.brief->setStyleSheet(QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
+            setStyleIfChanged(p.brief, QStringLiteral("background-color: %1;").arg(theme.panelBackground.name()));
             p.delegate->setTheme(panelTheme);
             p.table->horizontalHeader()->setFont(panelTheme.monospaceFont);
             p.delegate->setCompact(m_settings.compactPanels());
@@ -1107,13 +1114,17 @@ void MainWindow::applyTheme() {
                                              "QMenuBar::item:selected { background-color: %3; }")
                                   .arg(theme.menuBackground.name(), theme.menuForeground.name(),
                                        theme.selectionBackground.name()));
-    m_toolBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 2px; }"
+    setStyleIfChanged(m_toolBar, QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 2px; }"
                                              "QToolButton { color: %3; }"
                                              "QToolButton:hover { background-color: %2; }")
                                   .arg(theme.menuBackground.name(), theme.selectionBackground.name(),
                                        theme.menuForeground.name()));
-    refreshIcons();
-    m_bookmarksBar->setStyleSheet(QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 3px; }"
+    const QString iconKey = theme.id + menuIconColor().name() + theme.menuForeground.name();
+    if (iconKey != m_iconThemeKey) { // icons only change with the theme, not with focus or zoom
+        m_iconThemeKey = iconKey;
+        refreshIcons();
+    }
+    setStyleIfChanged(m_bookmarksBar, QStringLiteral("QToolBar { background-color: %1; border: none; spacing: 3px; }"
                                                   "QToolButton { color: %3; padding: 1px 6px; }"
                                                   "QToolButton:hover { background-color: %2; }"
                                                   "QLabel { color: %3; }")
@@ -1595,10 +1606,12 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
         break;
     case CommandId::SelectAll: {
         PanelTableModel* model = panel(m_activeSide).model;
+        QVector<int> rows;
         for (int row = 0; row < model->rowCount(); ++row) {
             if (!model->entryAt(row).isParentDir)
-                model->setMarked(row, true);
+                rows.append(row);
         }
+        model->setMarkedRows(rows, true);
         break;
     }
     case CommandId::Quit:
@@ -2100,11 +2113,13 @@ void MainWindow::quickRename() {
     edit->show();
     edit->setFocus();
     edit->setSelection(0, baseLength > 0 ? baseLength : oldName.size());
-    edit->onDone = [this, side, oldName, edit](bool commit) {
+    // The tab can change while the box is open: remember which folder this rename belongs to.
+    const QString folder = p.model->currentPath();
+    edit->onDone = [this, side, oldName, edit, folder](bool commit) {
         const QString newName = edit->text();
         edit->deleteLater();
         panel(side).view->setFocus();
-        if (commit && !newName.isEmpty() && newName != oldName)
+        if (commit && !newName.isEmpty() && newName != oldName && panel(side).model->currentPath() == folder)
             commitRename(side, oldName, newName);
     };
 }
@@ -3270,7 +3285,7 @@ void MainWindow::runShellCommand(const QString& command) {
     // command-line strip -- just delegated to a real terminal instead of an in-app one.
     const std::wstring dirW = QDir::toNativeSeparators(workingDir).toStdWString();
     const std::wstring paramsW = QStringLiteral("/k %1").arg(command).toStdWString();
-    const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"open", L"cmd.exe", paramsW.c_str(),
+    const HINSTANCE result = ShellExecuteW(reinterpret_cast<HWND>(winId()), L"open", filesystem::windowsCmdExe().c_str(), paramsW.c_str(),
                                             dirW.c_str(), SW_SHOWNORMAL);
     if (reinterpret_cast<INT_PTR>(result) <= 32)
         QMessageBox::warning(this, tr("Ejecutar comando"), tr("No se pudo ejecutar el comando."));
@@ -3352,7 +3367,7 @@ void MainWindow::openCommandPromptHere(bool elevated, QString startPath) {
     const std::wstring paramsW = params.toStdWString();
     const wchar_t* verb = elevated ? L"runas" : L"open";
     const HINSTANCE result =
-        ShellExecuteW(reinterpret_cast<HWND>(winId()), verb, L"cmd.exe", paramsW.c_str(), dirW.c_str(), SW_SHOWNORMAL);
+        ShellExecuteW(reinterpret_cast<HWND>(winId()), verb, filesystem::windowsCmdExe().c_str(), paramsW.c_str(), dirW.c_str(), SW_SHOWNORMAL);
     // > 32 means success; anything else is an error code, most commonly ERROR_CANCELLED if
     // the user simply dismissed the UAC prompt on the elevated path -- not worth a scary
     // error dialog for that specific, deliberate case.
@@ -3605,6 +3620,7 @@ void MainWindow::redoLastAction() {
         return;
 
     QStringList failed;
+    QVector<QPair<QString, QString>> applied;
     for (const auto& [from, to] : action->pairs) {
         const bool caseOnly = from.compare(to, Qt::CaseInsensitive) == 0;
         if (!QFile::exists(from) || (!caseOnly && QFile::exists(to))) {
@@ -3616,11 +3632,17 @@ void MainWindow::redoLastAction() {
         // A same-drive rename is the usual case; a move across drives falls back to copy + remove.
         const bool ok = QFile::rename(from, to)
             || (action->kind == operations::UndoActionKind::Move && QFile::copy(from, to) && QFile::remove(from));
-        if (!ok)
+        if (ok)
+            applied.push_back({ from, to });
+        else
             failed << QFileInfo(from).fileName();
     }
-    if (failed.isEmpty())
-        m_undoManager.restoreForUndo(*action);
+    // Whatever was re-applied can be undone again, even when part of the batch failed.
+    if (!applied.isEmpty()) {
+        operations::UndoAction redone = *action;
+        redone.pairs = applied;
+        m_undoManager.restoreForUndo(std::move(redone));
+    }
     updateUndoAction();
 
     if (!failed.isEmpty()) {

@@ -110,7 +110,9 @@ std::optional<QStringList> buildScpArguments(const RemoteTarget& target, const Q
     const int port = target.port ? target.port : 22;
     const QString host = target.host.contains(QLatin1Char(':')) ? QStringLiteral("[%1]").arg(target.host) : target.host;
     const QString remote = QStringLiteral("%1@%2:%3").arg(target.user, host, remotePath);
-    QStringList args = { QStringLiteral("-B"),
+    // "-s" forces the SFTP protocol: the legacy scp protocol (OpenSSH < 9) lets a hostile server write other files
+    // into the destination folder (CVE-2019-6111).
+    QStringList args = { QStringLiteral("-B"), QStringLiteral("-s"),
                          QStringLiteral("-o"), QStringLiteral("BatchMode=yes"),
                          QStringLiteral("-o"), QStringLiteral("StrictHostKeyChecking=accept-new"),
                          QStringLiteral("-o"), QStringLiteral("ConnectTimeout=20"),

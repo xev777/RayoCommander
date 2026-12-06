@@ -119,6 +119,13 @@ QString protectedPathReason(const QString& path) {
     return {};
 }
 
+#ifdef Q_OS_WIN
+std::wstring windowsCmdExe() {
+    const QString root = qEnvironmentVariable("SystemRoot", QStringLiteral("C:\Windows"));
+    return QDir::toNativeSeparators(QDir(root).filePath(QStringLiteral("System32/cmd.exe"))).toStdWString();
+}
+#endif
+
 bool isInsideSystemArea(const QString& path) {
     const QString p = normalized(path);
     for (const QString& folder : systemFolders()) {

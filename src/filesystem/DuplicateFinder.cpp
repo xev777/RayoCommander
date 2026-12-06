@@ -19,13 +19,15 @@ namespace {
 constexpr qint64 kPrefixBytes = 64 * 1024;
 
 /// SHA-256 of the first `limit` bytes (or of the whole file when limit < 0). Empty on read errors.
-QByteArray hashOf(const QString& path, qint64 limit) {
+QByteArray hashOf(const QString& path, qint64 limit, const std::atomic<bool>& cancel) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return {};
     QCryptographicHash hash(QCryptographicHash::Sha256);
     qint64 remaining = limit;
     while (!file.atEnd() && (limit < 0 || remaining > 0)) {
+        if (cancel.load(std::memory_order_relaxed))
+            return {}; // Stop must not wait for a multi-GB file to finish hashing
         const QByteArray buffer = file.read(limit < 0 ? (1 << 20) : qMin<qint64>(1 << 20, remaining));
         if (buffer.isEmpty())
             return {};
@@ -77,7 +79,7 @@ QVector<DuplicateGroup> findDuplicates(const QString& root, qint64 minSize, cons
         for (const QString& path : sameSize) {
             if (cancel.load(std::memory_order_relaxed))
                 return result;
-            const QByteArray h = hashOf(path, kPrefixBytes);
+            const QByteArray h = hashOf(path, kPrefixBytes, cancel);
             if (!h.isEmpty())
                 byPrefix[h].append(path);
             if (progress)
@@ -91,7 +93,7 @@ QVector<DuplicateGroup> findDuplicates(const QString& root, qint64 minSize, cons
                 if (cancel.load(std::memory_order_relaxed))
                     return result;
                 // A file no longer than the prefix was already hashed completely.
-                const QByteArray h = g.key() <= kPrefixBytes ? hashOf(path, kPrefixBytes) : hashOf(path, -1);
+                const QByteArray h = g.key() <= kPrefixBytes ? hashOf(path, kPrefixBytes, cancel) : hashOf(path, -1, cancel);
                 if (!h.isEmpty())
                     byFull[h].append(path);
             }
