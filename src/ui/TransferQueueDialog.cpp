@@ -155,8 +155,11 @@ void TransferRowWidget::onProgress(const CopyProgress& progress) {
     m_currentFileBar->setValue(filePercent);
     setElidedText(m_currentFileLabel, progress.currentFile.isEmpty() ? tr("...") : progress.currentFile);
 
-    const int overallPercent =
-        progress.totalFiles > 0 ? static_cast<int>(progress.filesCopied * 100 / progress.totalFiles) : 0;
+    // Overall bar follows the volume (bytes), the same basis as the "x/y" byte label beside it.
+    // Falls back to the file count only when every file is empty (no bytes to measure).
+    const int overallPercent = progress.totalBytes > 0
+        ? static_cast<int>(qMin<qint64>(100, progress.bytesProcessed * 100 / progress.totalBytes))
+        : (progress.totalFiles > 0 ? static_cast<int>(progress.filesCopied * 100 / progress.totalFiles) : 0);
     m_overallBar->setValue(overallPercent);
 
     // Speed from the delta since the last progress tick -- coarse (one sample, not a

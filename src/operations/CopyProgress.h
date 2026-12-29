@@ -13,6 +13,9 @@ struct CopyProgress {
     qint64 filesCopied = 0;
     qint64 totalBytes = 0;
     qint64 bytesCopied = 0;
+    /// Bytes of the files already finished, copied or skipped: the basis of the overall percentage
+    /// (volume, not file count, so a few huge files and many tiny ones read correctly).
+    qint64 bytesProcessed = 0;
     QString currentFile;
 
     /// Progress within the file(s) presently being copied (chunked read/write), for a

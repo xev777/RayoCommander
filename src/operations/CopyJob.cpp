@@ -11,12 +11,35 @@
 #include <QLocale>
 #include <QRunnable>
 #include <QStorageInfo>
+
+#ifdef Q_OS_WIN
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
+#include <QStorageInfo>
 #include <QStack>
 #include <QThread>
 
 namespace rc::operations {
 
 namespace {
+
+/// True when `path` lives on a removable drive (USB flash drive, memory card, ...). Only Windows
+/// tells this apart cheaply; elsewhere it reports false and the normal parallelism applies.
+bool isRemovableDrive(const QString& path) {
+#ifdef Q_OS_WIN
+    const QString root = QStorageInfo(path).rootPath(); // e.g. "E:/"
+    if (root.isEmpty())
+        return false;
+    const std::wstring wroot = QDir::toNativeSeparators(root).toStdWString();
+    return GetDriveTypeW(wroot.c_str()) == DRIVE_REMOVABLE;
+#else
+    Q_UNUSED(path)
+    return false;
+#endif
+}
 
 /// Removes `path` and any subdirectory of it that's actually empty, bottom-up, but
 /// never touches a file. Used to sweep leftover source directories after a move: files
@@ -107,7 +130,8 @@ public:
     }
 
 private:
-    static constexpr qint64 kChunkSize = 1024 * 1024; // 1 MiB
+    // 4 MiB: fewer read/write calls than 1 MiB, which matters most on USB flash and external disks.
+    static constexpr qint64 kChunkSize = 4 * 1024 * 1024;
 
     void copyChunked() {
         QFile source(m_source);
@@ -126,6 +150,8 @@ private:
         QElapsedTimer chunkReportTimer;
         chunkReportTimer.start();
 
+        // One buffer per file, reused for every chunk: no allocation per read.
+        QByteArray buffer(kChunkSize, Qt::Uninitialized);
         while (!source.atEnd()) {
             if (m_cancelled->load(std::memory_order_relaxed)) {
                 dest.close();
@@ -142,23 +168,25 @@ private:
             while (m_paused->load(std::memory_order_relaxed) && !m_cancelled->load(std::memory_order_relaxed))
                 QThread::msleep(100);
 
-            const QByteArray chunk = source.read(kChunkSize);
-            if (chunk.isEmpty() && source.error() != QFile::NoError) {
+            const qint64 readBytes = source.read(buffer.data(), kChunkSize);
+            if (readBytes <= 0 && source.error() != QFile::NoError) {
                 m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
                 m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
                 report(0, false, filesystem::explainFileFailure(m_source, filesystem::FileAccess::Read, QStringLiteral("Error al leer el archivo de origen")));
                 return;
             }
-            if (dest.write(chunk) != chunk.size()) {
+            if (readBytes <= 0)
+                break;
+            if (dest.write(buffer.constData(), readBytes) != readBytes) {
                 m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
                 m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
                 report(0, false, filesystem::explainFileFailure(m_dest, filesystem::FileAccess::Write, QStringLiteral("Error al escribir el archivo de destino (¿disco lleno?)")));
                 return;
             }
 
-            written += chunk.size();
-            m_inFlightBytesCopied->fetch_add(chunk.size(), std::memory_order_relaxed);
-            m_rateLimiter->throttle(chunk.size());
+            written += readBytes;
+            m_inFlightBytesCopied->fetch_add(readBytes, std::memory_order_relaxed);
+            m_rateLimiter->throttle(readBytes);
 
             if (chunkReportTimer.elapsed() >= 100) {
                 chunkReportTimer.restart();
@@ -192,9 +220,14 @@ private:
         // The *actual* dest -- may differ from the ctor's if renamed on conflict. Empty
         // when nothing was written (Skip), so it's never mistaken for a real completion.
         QString dest = written ? m_dest : QString();
+        // Volume that is "done" for the overall bar: a skipped file counts too (it needs no copying),
+        // otherwise the percentage would stall below 100 % on any copy with a skipped conflict.
+        const qint64 processed = ok ? m_sizeBytes : 0;
         QMetaObject::invokeMethod(
             job,
-            [job, bytes, ok, source, dest, message]() { job->handleFileCompleted(bytes, ok, source, dest, message); },
+            [job, bytes, processed, ok, source, dest, message]() {
+                job->handleFileCompleted(bytes, processed, ok, source, dest, message);
+            },
             Qt::QueuedConnection);
     }
 
@@ -220,7 +253,12 @@ CopyJob::CopyJob(QVector<QString> sourcePaths, QString destinationDir, CopyOptio
     , m_options(options)
     , m_cancelled(std::make_shared<std::atomic<bool>>(false))
     , m_paused(std::make_shared<std::atomic<bool>>(false)) {
-    m_pool.setMaxThreadCount(m_options.maxDegreeOfParallelism);
+    // Many simultaneous writers make USB flash drives and external disks slower overall (the
+    // controller keeps switching between files), so removable destinations get at most 2 workers.
+    const int parallelism = isRemovableDrive(m_destinationDir)
+        ? qMin(2, m_options.maxDegreeOfParallelism)
+        : m_options.maxDegreeOfParallelism;
+    m_pool.setMaxThreadCount(qMax(1, parallelism));
 }
 
 void CopyJob::cancel() {
@@ -327,9 +365,10 @@ void CopyJob::start() {
     }
 }
 
-void CopyJob::handleFileCompleted(qint64 bytesCopied, bool ok, const QString& path, const QString& dest,
-                                   const QString& message) {
+void CopyJob::handleFileCompleted(qint64 bytesCopied, qint64 bytesProcessed, bool ok, const QString& path,
+                                   const QString& dest, const QString& message) {
     m_lastCompletedFile = path; // only ever touched here, which always runs on this object's own thread
+    m_bytesProcessed.fetch_add(bytesProcessed, std::memory_order_relaxed);
     if (ok) {
         m_filesCopied.fetch_add(1, std::memory_order_relaxed);
         m_bytesCopied.fetch_add(bytesCopied, std::memory_order_relaxed);
@@ -363,6 +402,7 @@ void CopyJob::emitProgress(bool force) {
     progress.filesCopied = m_filesCompleted.load(std::memory_order_relaxed);
     progress.totalBytes = m_totalBytes;
     progress.bytesCopied = m_bytesCopied.load(std::memory_order_relaxed);
+    progress.bytesProcessed = m_bytesProcessed.load(std::memory_order_relaxed);
     progress.currentFileTotalBytes = m_inFlightTotalBytes->load(std::memory_order_relaxed);
     progress.currentFileBytesCopied = m_inFlightBytesCopied->load(std::memory_order_relaxed);
     progress.currentFile = m_lastCompletedFile;

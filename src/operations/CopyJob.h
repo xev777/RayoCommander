@@ -56,8 +56,8 @@ public:
     /// anonymous namespace in the .cpp) needs to reach it. Not meant for direct use.
     /// `dest` is the *actual* destination the file was written to (post-rename-on-conflict
     /// if that applied); only meaningful when `ok` is true.
-    void handleFileCompleted(qint64 bytesCopied, bool ok, const QString& path, const QString& dest,
-                              const QString& message);
+    void handleFileCompleted(qint64 bytesCopied, qint64 bytesProcessed, bool ok, const QString& path,
+                              const QString& dest, const QString& message);
 
     /// Called (queued, throttled) while a chunked copy is in progress, so the "current
     /// file" bar in the UI moves smoothly on large files instead of jumping straight
@@ -96,6 +96,7 @@ private:
     std::atomic<qint64> m_filesCompleted{ 0 };
     std::atomic<qint64> m_filesCopied{ 0 };
     std::atomic<qint64> m_bytesCopied{ 0 };
+    std::atomic<qint64> m_bytesProcessed{ 0 }; // bytes of finished files, copied or skipped (drives the overall %)
 
     // Sum of sizes / bytes-written-so-far across files currently mid-copy (added when a
     // runnable starts writing, subtracted -- by that same runnable, its own contribution
