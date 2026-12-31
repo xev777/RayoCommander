@@ -224,6 +224,26 @@ QList<HelpTopic> build() {
             "<p><b>Ejemplo:</b> selecciona <code>index.html</code> y <code>estilo.css</code>, abre esta ventana, elige «Subir» y ruta <code>public_html</code> en tu servidor.</p>\n"
             "<p><i>Límites:</i> solo se copian <b>archivos</b> (las carpetas se omiten) y no hay panel remoto para renombrar o borrar. Usa <code>curl.exe</code> y <code>scp</code> de Windows 10/11.</p>"));
 
+    add(t, "share",
+        QT_TRANSLATE_NOOP("HelpContent", "Enviar a otro equipo"),
+        QT_TRANSLATE_NOOP("HelpContent", "Pasar archivos a otro ordenador de tu red, sin cables ni servidores."),
+        QT_TRANSLATE_NOOP("HelpContent",
+            "<p><b>Para qué sirve:</b> mandar archivos y carpetas a otro ordenador con RayoCommander que esté en <b>tu misma red</b> (el mismo Wi-Fi o cable), "
+            "de forma parecida a AirDrop. No necesita internet, cuentas ni configurar nada.</p>\n"
+            "<p><b>Cómo funciona:</b></p>\n"
+            "<ol>\n"
+            "<li>En el equipo que va a <b>recibir</b>, abre <b>Comandos → «Recibir archivos de otros equipos»</b>. Viene <b>desactivado</b> y se recuerda; mientras está apagado, nadie puede enviarte nada. Con «Carpeta de recepción…» eliges dónde se guarda (por defecto, <code>Descargas\\RayoCommander</code>).</li>\n"
+            "<li>En el equipo que <b>envía</b>, marca archivos o carpetas y elige <b>Comandos → «Enviar a otro equipo…»</b>. Aparece la lista de equipos de la red; elige uno y pulsa <b>Enviar</b>.</li>\n"
+            "<li><b>La primera vez</b> hay que emparejar los equipos: el receptor muestra un <b>código de 8 letras y números</b> (vale una sola vez) y lo escribes en el emisor. Después quedan como equipos de confianza y no se vuelve a pedir.</li>\n"
+            "<li>El receptor siempre ve <b>quién envía, cuántos archivos y cuánto ocupan</b>, y decide Aceptar o Rechazar. Hasta entonces no se escribe nada en su disco.</li>\n"
+            "</ol>\n"
+            "<p><b>Ejemplo:</b> marcas la carpeta «Fotos» en el portátil, eliges «Enviar a otro equipo…», seleccionas «Sobremesa», escribes el código que sale en la otra pantalla y, al aceptar allí, se copia a su carpeta de recepción.</p>\n"
+            "<p><b>Seguridad (léelo):</b> cada mensaje va <b>firmado</b> (HMAC-SHA256) con una clave que solo conocen los dos equipos emparejados: nadie puede alterar ni inyectar archivos. "
+            "Pero en esta versión el contenido <b>no va cifrado</b>: alguien con acceso a tu red podría leerlo. Empareja y envía solo en redes de confianza (tu casa, tu oficina), no en Wi-Fi públicos. "
+            "El código vale una vez y un código erróneo no empareja nada. «Olvidar emparejamiento» (en la ventana de envío) quita a un equipo de tu lista de confianza.</p>\n"
+            "<p><i>Límites:</i> hasta 20 000 archivos por envío (para más, comprímelos en un ZIP); los archivos recibidos <b>nunca sobrescriben</b> otros (si existe uno igual se guarda como «nombre (2)»); "
+            "se omiten los enlaces simbólicos y los nombres no seguros; ambos equipos deben tener RayoCommander y estar en la misma red. Si el firewall pregunta, permite RayoCommander en redes privadas.</p>"));
+
     add(t, "archives",
         QT_TRANSLATE_NOOP("HelpContent", "Archivos comprimidos"),
         QT_TRANSLATE_NOOP("HelpContent", "Entrar a ZIP, 7z, tar y más como si fueran carpetas."),

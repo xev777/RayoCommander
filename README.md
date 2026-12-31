@@ -460,6 +460,29 @@ omiten. La contraseña no se guarda y se entrega a `curl` por stdin, no por la l
 servidor/usuario/ruta se validan y escapan (hay pruebas) para que nada se pueda colar como opción
 o directiva. No se agrega ninguna biblioteca de red.
 
+## Enviar a otro equipo (tipo AirDrop, por la red local)
+
+Menú Comandos → *Enviar a otro equipo...* y *Recibir archivos de otros equipos*. Pasa archivos y
+carpetas entre dos RayoCommander de la **misma red**, sin internet ni cuentas.
+
+- **Recibir está apagado por defecto**: hasta que lo actives, la aplicación no escucha nada en la red.
+  Mientras está activo envía una baliza UDP (puerto 47021: id, nombre y puerto TCP, nada más) para
+  que otros equipos te vean; la carpeta de destino se elige en *Carpeta de recepción...*.
+- **Emparejamiento la primera vez**: el receptor muestra un código de un solo uso (8 símbolos, ~39
+  bits, sin caracteres ambiguos) que se escribe en el emisor. De ahí sale un secreto de pareja que
+  se guarda en ambos y evita pedir código después. Un código erróneo no empareja nada.
+- **Siempre confirmas**: el receptor ve quién envía, cuántos archivos y cuánto ocupan; hasta que
+  acepta no se escribe nada. Nada se sobrescribe (si existe, se guarda como `nombre (2)`), se
+  comprueba el espacio libre y se rechazan rutas inseguras (`..`, absolutas, nombres de dispositivo
+  de Windows, enlaces simbólicos). Máximo 20 000 archivos por envío.
+- **Seguridad, con sus límites**: cada trama lleva una firma HMAC-SHA256 con numeración (nadie puede
+  alterar, inyectar, repetir ni reordenar), pero **el contenido no va cifrado** (Qt no trae AES ni
+  genera certificados TLS; el transporte queda aislado en `src/share/ShareChannel` para poder añadir
+  TLS más adelante). Quien capture el emparejamiento podría probar códigos sin conexión: empareja
+  solo en redes de confianza. Los secretos se guardan en la configuración del usuario, sin cifrar.
+- Código en `src/share/` (cripto, canal, descubrimiento, emisor, receptor) con pruebas de extremo a
+  extremo por loopback en `tests/share/`; la interfaz está en `ShareService` y `SendToDeviceDialog`.
+
 ## Archivo que ya existe (F5 / F6)
 
 Por defecto ("Preguntar" en Opciones), si al copiar o mover algo ya existe en el destino aparece

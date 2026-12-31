@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC OFF)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Test LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network Test LinguistTools)
 
 option(RAYOCOMMANDER_BUILD_TESTS "Build unit tests" ON)
 
@@ -17,6 +17,7 @@ add_subdirectory(src/input)
 add_subdirectory(src/operations)
 add_subdirectory(src/i18n)
 add_subdirectory(src/settings)
+add_subdirectory(src/share)
 add_subdirectory(src/ui)
 
 if(RAYOCOMMANDER_BUILD_TESTS)

@@ -118,6 +118,10 @@ enum class CommandId {
     /// Shift+F6 (Total Commander's binding): rename the current row in place, immediately
     /// -- see MultiRename (Ctrl+M) for renaming many files at once by pattern instead.
     QuickRename,
+
+    /// Comandos -> "Enviar a otro equipo...": send the marked files to another RayoCommander on the
+    /// same network (see share::ShareSender and ui::SendToDeviceDialog).
+    SendToDevice,
 };
 
 } // namespace rc::core

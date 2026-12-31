@@ -27,6 +27,7 @@ add_executable(rc_tests
     operations/RemoteCommandTest.cpp
     operations/UpdateCheckTest.cpp
     operations/ArchiveCreateTest.cpp
+    share/ShareTest.cpp
     input/KeyRemapTest.cpp
     ui/ShortcutsDialogTest.cpp
     ui/NameFilterTest.cpp
@@ -59,7 +60,9 @@ target_link_libraries(rc_tests PRIVATE
     rc_input
     rc_operations
     rc_settings
+    rc_share
     Qt6::Core
+    Qt6::Network
     Qt6::Gui
     Qt6::GuiPrivate
     Qt6::Widgets

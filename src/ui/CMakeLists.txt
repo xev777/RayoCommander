@@ -39,6 +39,8 @@ set(RC_UI_SOURCES
     ConflictDialog.cpp
     VolumeMonitor.cpp
     RemoteCopyDialog.cpp
+    ShareService.cpp
+    SendToDeviceDialog.cpp
     SyncDirsDialog.cpp
     TerminalPanel.cpp
     theme/Theme.h
@@ -69,6 +71,7 @@ target_link_libraries(rayocommander_app PRIVATE
     rc_operations
     rc_i18n
     rc_settings
+    rc_share
     Qt6::Widgets
     # QZipReader/QZipWriter (ZipOperations.cpp) are QtGui *private* API: undocumented,
     # no ABI/API stability guarantee across Qt versions -- accepted deliberately to avoid

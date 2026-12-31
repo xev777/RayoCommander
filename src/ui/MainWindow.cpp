@@ -34,6 +34,8 @@
 #include "ui/ImageFormats.h"
 #include "ui/QuickViewWidget.h"
 #include "ui/RemoteCopyDialog.h"
+#include "ui/SendToDeviceDialog.h"
+#include "ui/ShareService.h"
 #include "ui/SyncDirsDialog.h"
 #include "ui/PanelBriefView.h"
 #include "ui/PanelTableView.h"
@@ -327,6 +329,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 void MainWindow::buildUi() {
     setWindowTitle(tr("RayoCommander"));
     resize(1000, 620);
+    m_share = new ShareService(this);
+    connect(m_share, &ShareService::statusMessage, this, [this](const QString& text) { statusBar()->showMessage(text, 6000); });
+    connect(m_share, &ShareService::filesReceived, this, [this](const QString&) { execute(CommandId::RefreshAll, m_activeSide); });
     buildAppMenu();
     buildToolBar();
 
@@ -820,6 +825,23 @@ void MainWindow::buildAppMenu() {
     add(commandsMenu, tr("Comparar directorios"), CommandId::CompareDirectories, Icon::Compare);
     add(commandsMenu, tr("Sincronizar directorios...\tCtrl+Shift+S"), CommandId::SyncDirectories, Icon::Sync);
     add(commandsMenu, tr("Copiar desde/hacia servidor FTP/SFTP...\tCtrl+Shift+F"), CommandId::RemoteCopy, Icon::Server);
+    add(commandsMenu, tr("Enviar a otro equipo..."), CommandId::SendToDevice, Icon::Network)
+        ->setStatusTip(tr("Envía los archivos marcados a otro equipo con RayoCommander de tu misma red"));
+    QAction* receiveAction = commandsMenu->addAction(tr("Recibir archivos de otros equipos"));
+    receiveAction->setCheckable(true);
+    receiveAction->setChecked(m_share->receiving());
+    receiveAction->setStatusTip(tr("Permite que otros equipos de tu red te envíen archivos (siempre te pedirá confirmación). Desactivado por defecto"));
+    connect(receiveAction, &QAction::toggled, this, [this, receiveAction](bool on) {
+        if (!m_share->setReceiving(on)) {
+            const QSignalBlocker blocker(receiveAction);
+            receiveAction->setChecked(false);
+            QMessageBox::warning(this, tr("Recibir archivos"), tr("No se pudo abrir un puerto de red para recibir."));
+            return;
+        }
+        statusBar()->showMessage(on ? tr("Recibiendo archivos de otros equipos: activado") : tr("Recibiendo archivos de otros equipos: desactivado"), 4000);
+    });
+    commandsMenu->addAction(tr("Carpeta de recepción..."), this, [this]() { chooseReceiveFolder(); })
+        ->setStatusTip(tr("Elige dónde se guardan los archivos que recibes de otros equipos"));
     commandsMenu->addSeparator();
     add(commandsMenu, tr("Menú de usuario...\tF12"), CommandId::UserMenu, Icon::Commands);
     add(commandsMenu, tr("Símbolo del sistema aquí"), CommandId::OpenCommandPromptHere, Icon::Terminal);
@@ -1660,6 +1682,9 @@ void MainWindow::execute(CommandId command, PanelSide requestingSide) {
     case CommandId::RemoteCopy:
         remoteCopy();
         break;
+    case CommandId::SendToDevice:
+        sendToDevice();
+        break;
     case CommandId::SyncDirectories:
         syncDirectories();
         break;
@@ -2386,6 +2411,23 @@ void MainWindow::remoteCopy() {
     RemoteCopyDialog dialog(p.model->currentPath(), QStringList(selected.begin(), selected.end()), this);
     dialog.exec();
     navigateTo(m_activeSide, p.model->currentPath()); // pick up anything just downloaded
+}
+
+void MainWindow::sendToDevice() {
+    const QVector<QString> selected = selectedPaths(panel(m_activeSide));
+    if (selected.isEmpty()) {
+        statusBar()->showMessage(tr("Marca los archivos o carpetas que quieres enviar a otro equipo."), 5000);
+        return;
+    }
+    SendToDeviceDialog dialog(m_share, QStringList(selected.begin(), selected.end()), this);
+    dialog.exec();
+}
+
+void MainWindow::chooseReceiveFolder() {
+    const QString dir = QFileDialog::getExistingDirectory(this, tr("Carpeta donde guardar lo que recibas"),
+                                                          m_share->store().receiveDirectory());
+    if (!dir.isEmpty())
+        m_share->store().setReceiveDirectory(dir);
 }
 
 void MainWindow::syncDirectories() {
@@ -3440,6 +3482,7 @@ QVector<CommandPaletteEntry> MainWindow::paletteEntries() {
         { CommandId::CompareDirectories, tr("Comparar directorios"), {} },
         { CommandId::SyncDirectories, tr("Sincronizar directorios"), {} },
         { CommandId::RemoteCopy, tr("Copiar desde/hacia servidor FTP/SFTP"), {} },
+        { CommandId::SendToDevice, tr("Enviar a otro equipo"), {} },
         { CommandId::CopyPath, tr("Copiar ruta completa (Ctrl+Shift+C)"), {} },
         { CommandId::CopyName, tr("Copiar nombre"), {} },
         { CommandId::ViewFull, tr("Vista completa del panel (Ctrl+F3)"), {} },

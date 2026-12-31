@@ -51,6 +51,7 @@ class FunctionKeyBar;
 class PanelItemDelegate;
 class PanelTableModel;
 class TerminalPanel;
+class ShareService;
 class TransferQueueDialog;
 class PanelTableView;
 class PanelBriefView;
@@ -121,6 +122,8 @@ private:
     /// The row of one-click folder buttons under the toolbar (see AppSettings::bookmarks()).
     void rebuildBookmarksBar();
     void remoteCopy();
+    void sendToDevice();
+    void chooseReceiveFolder();
     /// Ctrl+Shift+C / context menu: puts the selected items' full paths (or just names) on the
     /// clipboard as text, one per line.
     void copySelectedText(bool fullPath);
@@ -298,6 +301,7 @@ private:
     FunctionKeyBar* m_functionKeyBar = nullptr;
     CommandLineWidget* m_commandLine = nullptr;
     TerminalPanel* m_terminalPanel = nullptr;
+    ShareService* m_share = nullptr; // "Enviar a otro equipo": identity, receiver, discovery
     QuickViewWidget* m_quickView = nullptr;
     /// Opened-zip temp mounts: "<tempBase>/<id>" (the mount's parent -- what ".." from the
     /// mount root lands on) -> the zip file it was extracted from. The extracted content
