@@ -17,6 +17,7 @@
 #    define NOMINMAX
 #  endif
 #  include <windows.h>
+#  include <winioctl.h>
 #endif
 #include <QStorageInfo>
 #include <QStack>
@@ -26,15 +27,38 @@ namespace rc::operations {
 
 namespace {
 
-/// True when `path` lives on a removable drive (USB flash drive, memory card, ...). Only Windows
-/// tells this apart cheaply; elsewhere it reports false and the normal parallelism applies.
+/// True when `path` lives on a removable or USB-attached drive (flash drive, memory card, external
+/// USB disk or SSD). Only Windows tells this apart cheaply; elsewhere it reports false and the
+/// normal parallelism applies.
 bool isRemovableDrive(const QString& path) {
 #ifdef Q_OS_WIN
     const QString root = QStorageInfo(path).rootPath(); // e.g. "E:/"
     if (root.isEmpty())
         return false;
     const std::wstring wroot = QDir::toNativeSeparators(root).toStdWString();
-    return GetDriveTypeW(wroot.c_str()) == DRIVE_REMOVABLE;
+    if (GetDriveTypeW(wroot.c_str()) == DRIVE_REMOVABLE)
+        return true;
+
+    // External USB hard disks and SSDs report DRIVE_FIXED, so also ask the storage stack which bus
+    // the volume sits on. Opening with no access rights needs no administrator privileges.
+    if (root.size() < 2 || root.at(1) != QLatin1Char(':'))
+        return false; // UNC share or mount point: not a plain drive letter
+    const std::wstring device = QStringLiteral("\\\\.\\%1:").arg(root.at(0)).toStdWString();
+    const HANDLE handle = CreateFileW(device.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                      0, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return false;
+    STORAGE_PROPERTY_QUERY query{};
+    query.PropertyId = StorageDeviceProperty;
+    query.QueryType = PropertyStandardQuery;
+    alignas(STORAGE_DEVICE_DESCRIPTOR) BYTE buffer[1024] = {};
+    DWORD returned = 0;
+    const BOOL ok = DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), buffer,
+                                    sizeof(buffer), &returned, nullptr);
+    CloseHandle(handle);
+    if (!ok || returned < sizeof(STORAGE_DEVICE_DESCRIPTOR))
+        return false;
+    return reinterpret_cast<const STORAGE_DEVICE_DESCRIPTOR*>(buffer)->BusType == BusTypeUsb;
 #else
     Q_UNUSED(path)
     return false;
