@@ -126,6 +126,10 @@ public:
         }
 
         QDir().mkpath(QFileInfo(m_dest).absolutePath());
+#ifdef Q_OS_WIN
+        if (copyNative())
+            return; // handled (copied, failed or cancelled); false = fall back to the portable loop
+#endif
         copyChunked();
     }
 
@@ -199,7 +203,99 @@ private:
         m_inFlightBytesCopied->fetch_sub(written, std::memory_order_relaxed);
         source.close();
         dest.close();
+        finishMoveAndReport();
+    }
 
+#ifdef Q_OS_WIN
+    /// State shared with the CopyFileExW progress callback (which runs on this same worker thread).
+    struct NativeContext {
+        CopyFileRunnable* self = nullptr;
+        qint64 last = 0; // cumulative bytes already accounted for
+        QElapsedTimer reportTimer;
+    };
+
+    static DWORD CALLBACK nativeProgress(LARGE_INTEGER /*totalSize*/, LARGE_INTEGER totalTransferred,
+                                         LARGE_INTEGER /*streamSize*/, LARGE_INTEGER /*streamTransferred*/,
+                                         DWORD /*streamNumber*/, DWORD /*reason*/, HANDLE /*src*/, HANDLE /*dst*/,
+                                         LPVOID data) {
+        auto* ctx = static_cast<NativeContext*>(data);
+        CopyFileRunnable* self = ctx->self;
+        if (self->m_cancelled->load(std::memory_order_relaxed))
+            return PROGRESS_CANCEL;
+        // Pausing blocks this worker only; cancel is still checked so a pause can't trap the transfer.
+        while (self->m_paused->load(std::memory_order_relaxed) && !self->m_cancelled->load(std::memory_order_relaxed))
+            Sleep(100);
+        if (self->m_cancelled->load(std::memory_order_relaxed))
+            return PROGRESS_CANCEL;
+
+        const qint64 total = totalTransferred.QuadPart;
+        const qint64 delta = total - ctx->last;
+        if (delta > 0) {
+            ctx->last = total;
+            self->m_inFlightBytesCopied->fetch_add(delta, std::memory_order_relaxed);
+            self->m_rateLimiter->throttle(delta);
+        }
+        if (ctx->reportTimer.elapsed() >= 100) {
+            ctx->reportTimer.restart();
+            CopyJob* job = self->m_job;
+            QMetaObject::invokeMethod(job, [job]() { job->handleChunkProgress(); }, Qt::QueuedConnection);
+        }
+        return PROGRESS_CONTINUE;
+    }
+
+    /// Copies with the system's own CopyFileExW (faster than a hand-written loop: it keeps
+    /// timestamps/attributes and uses the OS's tuned I/O path). Returns true when the file was
+    /// handled (success, failure or cancel -- already reported) and false when the caller should
+    /// fall back to copyChunked() (very long paths, or the OS says the operation is unsupported).
+    bool copyNative() {
+        const std::wstring src = QDir::toNativeSeparators(m_source).toStdWString();
+        const std::wstring dst = QDir::toNativeSeparators(m_dest).toStdWString();
+        if (src.size() >= 240 || dst.size() >= 240)
+            return false; // beyond MAX_PATH: Qt's file layer handles these paths
+
+        NativeContext ctx;
+        ctx.self = this;
+        ctx.reportTimer.start();
+        m_inFlightTotalBytes->fetch_add(m_sizeBytes, std::memory_order_relaxed);
+
+        // The destination only pre-exists for the overwrite policies; Rename/Skip never overwrite.
+        DWORD flags = COPY_FILE_ALLOW_DECRYPTED_DESTINATION;
+        if (m_overwrite == OverwritePolicy::Rename || m_overwrite == OverwritePolicy::Skip)
+            flags |= COPY_FILE_FAIL_IF_EXISTS;
+
+        BOOL cancelFlag = FALSE;
+        const BOOL ok = CopyFileExW(src.c_str(), dst.c_str(), &nativeProgress, &ctx, &cancelFlag, flags);
+        const DWORD error = ok ? 0 : GetLastError();
+
+        m_inFlightTotalBytes->fetch_sub(m_sizeBytes, std::memory_order_relaxed);
+        m_inFlightBytesCopied->fetch_sub(ctx.last, std::memory_order_relaxed);
+
+        if (!ok) {
+            if (error == ERROR_REQUEST_ABORTED || m_cancelled->load(std::memory_order_relaxed)) {
+                QFile::remove(m_dest); // don't leave a truncated partial file behind
+                report(0, false, QStringLiteral("Cancelado"));
+                return true;
+            }
+            if (error == ERROR_NOT_SUPPORTED)
+                return false;
+            if (error == ERROR_DISK_FULL || error == ERROR_HANDLE_DISK_FULL) {
+                report(0, false, filesystem::explainFileFailure(m_dest, filesystem::FileAccess::Write, QStringLiteral("Error al escribir el archivo de destino (¿disco lleno?)")));
+                return true;
+            }
+            // Tell a source-side problem from a destination-side one the same way the portable loop does.
+            if (!QFile(m_source).open(QIODevice::ReadOnly))
+                report(0, false, filesystem::explainFileFailure(m_source, filesystem::FileAccess::Read, QStringLiteral("No se pudo abrir el archivo de origen")));
+            else
+                report(0, false, filesystem::explainFileFailure(m_dest, filesystem::FileAccess::Write, QStringLiteral("No se pudo crear el archivo de destino")));
+            return true;
+        }
+        finishMoveAndReport();
+        return true;
+    }
+#endif
+
+    /// Shared tail of every successful copy: for a move, removes the source, then reports.
+    void finishMoveAndReport() {
         if (m_move && !QFile::remove(m_source)) {
             // The copy itself succeeded, so the data is safe either way, but reporting
             // this as a failure (rather than silently swallowing it) is what keeps
